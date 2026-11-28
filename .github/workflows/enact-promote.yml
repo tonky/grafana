@@ -1,0 +1,140 @@
+name: enact-promote
+
+on:
+  push:
+    branches:
+      - enact
+
+concurrency:
+  group: enact-promote-${{ github.ref }}
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+  actions: read
+
+jobs:
+  promote-pr:
+    name: Promote PR Reach Footprints
+    environment: enact-publisher
+    runs-on: ubuntu-26.04
+    timeout-minutes: 15
+    env:
+      ENACT_BIN_TAG: enact-bin-c139e9261c9480ef
+      ENACT_BIN_SHA256: f63a1609f278b4e3111960a114c4204272191e0711860b24f252ce3ba53ce87e
+      ENACT_WORKFLOW_SHA256: sha256:f482dbb359de5dde12958619eb8cada926d53871c0e4b5ce226d2e7055fdc44f
+    steps:
+      - name: Fetch and verify enact binary
+        timeout-minutes: 5
+        run: |
+          set -euo pipefail
+          case "${ENACT_BIN_SHA256}" in
+            ""|*[!0-9a-fA-F]*)
+              echo "::error::ENACT_BIN_SHA256 must be a pinned 64-char hex SHA-256 (got '${ENACT_BIN_SHA256}')" >&2
+              exit 1
+              ;;
+          esac
+          if [ "${#ENACT_BIN_SHA256}" -ne 64 ]; then
+            echo "::error::ENACT_BIN_SHA256 must be a pinned 64-char hex SHA-256 (got '${ENACT_BIN_SHA256}')" >&2
+            exit 1
+          fi
+          mkdir -p bin/linux-x86_64
+          base="https://github.com/${GITHUB_REPOSITORY}/releases/download/${ENACT_BIN_TAG}"
+          curl -fsSL "$base/enact-linux-x86_64" -o bin/linux-x86_64/enact
+          printf '%s  bin/linux-x86_64/enact\n' "${ENACT_BIN_SHA256}" | sha256sum -c -
+          chmod +x bin/linux-x86_64/enact
+
+      - name: Download pre-merge gate attestation
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          attestation_path="${RUNNER_TEMP}/enact-gate-attestation.json"
+          commit_json=$(gh api "repos/${GITHUB_REPOSITORY}/commits/${GITHUB_SHA}")
+          pr_head_sha=$(printf '%s' "$commit_json" | jq -r '.parents[1].sha // empty')
+          if [ -z "$pr_head_sha" ]; then
+            pr_head_sha=$(gh api "repos/${GITHUB_REPOSITORY}/commits/${GITHUB_SHA}/pulls" \
+              --jq '[.[] | select(.merged_at != null)] | first | .head.sha // empty')
+          fi
+          if [ -z "$pr_head_sha" ]; then
+            echo "::error::enact-promote: cannot resolve merged PR head SHA for ${GITHUB_SHA}" >&2
+            exit 1
+          fi
+
+          runs_json=$(gh api "repos/${GITHUB_REPOSITORY}/actions/runs?head_sha=${pr_head_sha}&event=pull_request&status=completed&per_page=100")
+          run_entry=$(printf '%s' "$runs_json" | jq -c '[.workflow_runs[] | select(.path == ".github/workflows/ci.yml" and .conclusion == "success")] | sort_by(.run_number, .run_attempt) | last // empty')
+          if [ -z "$run_entry" ]; then
+            echo "::error::enact-promote: no green .github/workflows/ci.yml pull_request run found for PR head ${pr_head_sha}" >&2
+            exit 1
+          fi
+          run_id=$(printf '%s' "$run_entry" | jq -r '.id')
+          run_attempt=$(printf '%s' "$run_entry" | jq -r '.run_attempt')
+
+          gate_ok=$(gh api --paginate "repos/${GITHUB_REPOSITORY}/actions/runs/${run_id}/attempts/${run_attempt}/jobs?per_page=100" \
+            --jq '[.jobs[] | select(.name == "enact-gate" and .conclusion == "success")] | length')
+          if [ "${gate_ok:-0}" -lt 1 ]; then
+            echo "::error::enact-promote: run ${run_id} attempt ${run_attempt} has no green enact-gate job" >&2
+            exit 1
+          fi
+
+          artifacts_json=$(gh api --paginate "repos/${GITHUB_REPOSITORY}/actions/runs/${run_id}/artifacts?per_page=100")
+          gate_art_name="enact-gate-attestation-a${run_attempt}"
+          gate_art=$(printf '%s' "$artifacts_json" | jq -c --arg name "$gate_art_name" '[.artifacts[] | select(.name == $name and (.expired | not))] | last // empty')
+          if [ -z "$gate_art" ]; then
+            echo "::error::enact-promote: missing non-expired pre-merge ${gate_art_name} artifact in run ${run_id} (fail-closed)" >&2
+            exit 1
+          fi
+          gate_art_id=$(printf '%s' "$gate_art" | jq -r '.id')
+          gate_art_bytes=$(printf '%s' "$gate_art" | jq -r '.size_in_bytes // 0')
+          if [ "$gate_art_bytes" -le 0 ] || [ "$gate_art_bytes" -gt 1048576 ]; then
+            echo "::error::enact-promote: ${gate_art_name} artifact ${gate_art_id} size ${gate_art_bytes} out of bounds (1..1048576)" >&2
+            exit 1
+          fi
+
+          tmp_zip="${RUNNER_TEMP}/enact-gate-attestation.zip"
+          tmp_dir="${RUNNER_TEMP}/enact-gate-attestation-dir"
+          rm -rf "$tmp_zip" "$tmp_dir" "$attestation_path"
+          mkdir -p "$tmp_dir"
+          gh api "repos/${GITHUB_REPOSITORY}/actions/artifacts/${gate_art_id}/zip" > "$tmp_zip"
+          zip_bytes=$(wc -c < "$tmp_zip")
+          if [ "$zip_bytes" -le 0 ] || [ "$zip_bytes" -gt 1048576 ]; then
+            echo "::error::enact-promote: downloaded enact-gate-attestation zip size ${zip_bytes} out of bounds" >&2
+            exit 1
+          fi
+
+          # Bounded, safe extraction: require exactly enact-gate-attestation.json with no path traversal.
+          entries=$(unzip -Z1 "$tmp_zip")
+          if [ "$entries" != "enact-gate-attestation.json" ]; then
+            echo "::error::enact-promote: unexpected archive entries in enact-gate-attestation: ${entries}" >&2
+            exit 1
+          fi
+          unzip -oq "$tmp_zip" "enact-gate-attestation.json" -d "$tmp_dir"
+          extracted="${tmp_dir}/enact-gate-attestation.json"
+          if [ ! -f "$extracted" ] || [ -L "$extracted" ]; then
+            echo "::error::enact-promote: enact-gate-attestation.json missing or symlink after extraction" >&2
+            exit 1
+          fi
+          extracted_bytes=$(wc -c < "$extracted")
+          if [ "$extracted_bytes" -le 0 ] || [ "$extracted_bytes" -gt 1048576 ]; then
+            echo "::error::enact-promote: extracted enact-gate-attestation.json size ${extracted_bytes} out of bounds" >&2
+            exit 1
+          fi
+          cp "$extracted" "$attestation_path"
+
+      - name: Promote verified PR footprints to R2
+        env:
+          AWS_ACCESS_KEY_ID: ${{ secrets.R2_ACCESS_KEY_ID }}
+          AWS_ENDPOINT_URL: ${{ secrets.R2_ENDPOINT }}
+          AWS_REGION: auto
+          AWS_SECRET_ACCESS_KEY: ${{ secrets.R2_SECRET_ACCESS_KEY }}
+          ENACT_R2_BUCKET: ${{ secrets.R2_BUCKET }}
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          ./bin/linux-x86_64/enact reach store promote-pr \
+            --merge-sha "${{ github.sha }}" \
+            --branch enact \
+            --repo "${{ github.repository }}" \
+            --workflow-path .github/workflows/ci.yml \
+            --workflow-sha256 "${ENACT_WORKFLOW_SHA256}" \
+            --gate-attestation "${RUNNER_TEMP}/enact-gate-attestation.json"
