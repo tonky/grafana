@@ -131,7 +131,11 @@ jobs:
     permissions:
       actions: read
       contents: read
-    runs-on: ubuntu-26.04
+    runs-on:
+    - self-hosted
+    - Linux
+    - tonky-ci
+    - tonky-ci-c2m6g
     timeout-minutes: 10
     outputs:
       builds: ${{ steps.diff.outputs.builds }}
@@ -584,17 +588,23 @@ jobs:
       timeout-minutes: 5
       run: |
         set -euo pipefail
-        mkdir -p bin/linux-x86_64
+        arch="$(uname -m)"
+        case "$arch" in
+          x86_64|amd64) arch="x86_64" ;;
+          aarch64|arm64) arch="aarch64" ;;
+          *) echo "unsupported arch: $arch" >&2; exit 1 ;;
+        esac
+        mkdir -p "bin/linux-${arch}"
         base="https://github.com/tonky/grafana/releases/download/enact-bin-c139e9261c9480ef"
-        curl -fsSL "$base/enact-linux-x86_64" -o bin/linux-x86_64/enact & _enact_fetch_p1=$!
-        curl -fsSL "$base/enve-linux-x86_64" -o bin/linux-x86_64/enve & _enact_fetch_p2=$!
-        curl -fsSL "$base/enact-ebpf-loader-linux-x86_64" -o bin/linux-x86_64/enact-ebpf-loader & _enact_fetch_p3=$!
+        curl -fsSL "$base/enact-linux-${arch}" -o "bin/linux-${arch}/enact" & _enact_fetch_p1=$!
+        curl -fsSL "$base/enve-linux-${arch}" -o "bin/linux-${arch}/enve" & _enact_fetch_p2=$!
+        curl -fsSL "$base/enact-ebpf-loader-linux-${arch}" -o "bin/linux-${arch}/enact-ebpf-loader" & _enact_fetch_p3=$!
         _enact_fetch_rc=0
         wait "$_enact_fetch_p1" || _enact_fetch_rc=$?
         wait "$_enact_fetch_p2" || _enact_fetch_rc=$?
         wait "$_enact_fetch_p3" || _enact_fetch_rc=$?
         [ "$_enact_fetch_rc" -eq 0 ] || exit "$_enact_fetch_rc"
-        chmod +x bin/linux-x86_64/enact bin/linux-x86_64/enve bin/linux-x86_64/enact-ebpf-loader
+        chmod +x "bin/linux-${arch}/enact" "bin/linux-${arch}/enve" "bin/linux-${arch}/enact-ebpf-loader"
     - name: Install committed enact & enve builds
       run: |
         P="$(uname -s | tr '[:upper:]' '[:lower:]' | sed 's/^darwin$/macos/')-$(uname -m | sed 's/^arm64$/aarch64/')"
@@ -965,7 +975,11 @@ jobs:
     - build-outputs
     - test-built
     if: always()
-    runs-on: ubuntu-26.04
+    runs-on:
+    - self-hosted
+    - Linux
+    - tonky-ci
+    - tonky-ci-c2m6g
     timeout-minutes: 5
     steps:
     - name: Checkout Tested Tree Metadata
@@ -1222,7 +1236,7 @@ jobs:
         path: ${{ runner.temp }}/enact-gate-attestation.json
         retention-days: "30"
   preflight:
-    name: "Stage: Preflight"
+    name: "Stage: Preflight [enact-prefer=ibp8;wait=15]"
     env:
       ENACT_OBSERVATIONS_ENABLED: "1"
     permissions:
@@ -1230,7 +1244,11 @@ jobs:
       contents: read
     needs:
     - detect
-    runs-on: ubuntu-26.04
+    runs-on:
+    - self-hosted
+    - Linux
+    - tonky-ci
+    - tonky-ci-c6m12g
     timeout-minutes: 90
     steps:
     - name: Probe Runner Caches
@@ -1913,17 +1931,23 @@ jobs:
       timeout-minutes: 5
       run: |
         set -euo pipefail
-        mkdir -p bin/linux-x86_64
+        arch="$(uname -m)"
+        case "$arch" in
+          x86_64|amd64) arch="x86_64" ;;
+          aarch64|arm64) arch="aarch64" ;;
+          *) echo "unsupported arch: $arch" >&2; exit 1 ;;
+        esac
+        mkdir -p "bin/linux-${arch}"
         base="https://github.com/tonky/grafana/releases/download/enact-bin-c139e9261c9480ef"
-        curl -fsSL "$base/enact-linux-x86_64" -o bin/linux-x86_64/enact & _enact_fetch_p1=$!
-        curl -fsSL "$base/enve-linux-x86_64" -o bin/linux-x86_64/enve & _enact_fetch_p2=$!
-        curl -fsSL "$base/enact-ebpf-loader-linux-x86_64" -o bin/linux-x86_64/enact-ebpf-loader & _enact_fetch_p3=$!
+        curl -fsSL "$base/enact-linux-${arch}" -o "bin/linux-${arch}/enact" & _enact_fetch_p1=$!
+        curl -fsSL "$base/enve-linux-${arch}" -o "bin/linux-${arch}/enve" & _enact_fetch_p2=$!
+        curl -fsSL "$base/enact-ebpf-loader-linux-${arch}" -o "bin/linux-${arch}/enact-ebpf-loader" & _enact_fetch_p3=$!
         _enact_fetch_rc=0
         wait "$_enact_fetch_p1" || _enact_fetch_rc=$?
         wait "$_enact_fetch_p2" || _enact_fetch_rc=$?
         wait "$_enact_fetch_p3" || _enact_fetch_rc=$?
         [ "$_enact_fetch_rc" -eq 0 ] || exit "$_enact_fetch_rc"
-        chmod +x bin/linux-x86_64/enact bin/linux-x86_64/enve bin/linux-x86_64/enact-ebpf-loader
+        chmod +x "bin/linux-${arch}/enact" "bin/linux-${arch}/enve" "bin/linux-${arch}/enact-ebpf-loader"
     - name: Install committed enact & enve builds
       run: |
         P="$(uname -s | tr '[:upper:]' '[:lower:]' | sed 's/^darwin$/macos/')-$(uname -m | sed 's/^arm64$/aarch64/')"
@@ -2006,6 +2030,7 @@ jobs:
         ENACT_PIN_REACH_MAP_SHA256: ${{ inputs.pin_reach_map_sha256 }}
         ENACT_R2_BUCKET: ${{ secrets.R2_BUCKET || env.R2_BUCKET }}
         ENACT_REACH_PULLED: "1"
+        ENACT_RUNNER_ALLOCATION: "{\"cpus\":6.0,\"memory_mb\":12288,\"runtime_reserve_mb\":2048}"
         ENACT_SAME_REPO_PR: ${{ github.event.pull_request.head.repo.full_name == github.repository }}
         GITHUB_HEAD_REF: ${{ github.head_ref }}
         GITHUB_HEAD_SHA: ${{ github.event.pull_request.head.sha }}
@@ -2093,6 +2118,7 @@ jobs:
         ENACT_PIN_REACH_MAP_SHA256: ${{ inputs.pin_reach_map_sha256 }}
         ENACT_R2_BUCKET: ${{ secrets.R2_BUCKET || env.R2_BUCKET }}
         ENACT_REACH_PULLED: "1"
+        ENACT_RUNNER_ALLOCATION: "{\"cpus\":6.0,\"memory_mb\":12288,\"runtime_reserve_mb\":2048}"
         ENACT_SAME_REPO_PR: ${{ github.event.pull_request.head.repo.full_name == github.repository }}
         GITHUB_HEAD_REF: ${{ github.head_ref }}
         GITHUB_HEAD_SHA: ${{ github.event.pull_request.head.sha }}
@@ -2177,7 +2203,11 @@ jobs:
     - build-outputs
     - test-built
     if: "!cancelled()"
-    runs-on: ubuntu-26.04
+    runs-on:
+    - self-hosted
+    - Linux
+    - tonky-ci
+    - tonky-ci-c2m6g
     timeout-minutes: 15
     steps:
     - name: Probe Runner Caches
@@ -2516,17 +2546,23 @@ jobs:
       timeout-minutes: 5
       run: |
         set -euo pipefail
-        mkdir -p bin/linux-x86_64
+        arch="$(uname -m)"
+        case "$arch" in
+          x86_64|amd64) arch="x86_64" ;;
+          aarch64|arm64) arch="aarch64" ;;
+          *) echo "unsupported arch: $arch" >&2; exit 1 ;;
+        esac
+        mkdir -p "bin/linux-${arch}"
         base="https://github.com/tonky/grafana/releases/download/enact-bin-c139e9261c9480ef"
-        curl -fsSL "$base/enact-linux-x86_64" -o bin/linux-x86_64/enact & _enact_fetch_p1=$!
-        curl -fsSL "$base/enve-linux-x86_64" -o bin/linux-x86_64/enve & _enact_fetch_p2=$!
-        curl -fsSL "$base/enact-ebpf-loader-linux-x86_64" -o bin/linux-x86_64/enact-ebpf-loader & _enact_fetch_p3=$!
+        curl -fsSL "$base/enact-linux-${arch}" -o "bin/linux-${arch}/enact" & _enact_fetch_p1=$!
+        curl -fsSL "$base/enve-linux-${arch}" -o "bin/linux-${arch}/enve" & _enact_fetch_p2=$!
+        curl -fsSL "$base/enact-ebpf-loader-linux-${arch}" -o "bin/linux-${arch}/enact-ebpf-loader" & _enact_fetch_p3=$!
         _enact_fetch_rc=0
         wait "$_enact_fetch_p1" || _enact_fetch_rc=$?
         wait "$_enact_fetch_p2" || _enact_fetch_rc=$?
         wait "$_enact_fetch_p3" || _enact_fetch_rc=$?
         [ "$_enact_fetch_rc" -eq 0 ] || exit "$_enact_fetch_rc"
-        chmod +x bin/linux-x86_64/enact bin/linux-x86_64/enve bin/linux-x86_64/enact-ebpf-loader
+        chmod +x "bin/linux-${arch}/enact" "bin/linux-${arch}/enve" "bin/linux-${arch}/enact-ebpf-loader"
     - name: Install committed enact & enve builds
       run: |
         P="$(uname -s | tr '[:upper:]' '[:lower:]' | sed 's/^darwin$/macos/')-$(uname -m | sed 's/^arm64$/aarch64/')"
@@ -2649,3 +2685,864 @@ jobs:
       seed_caches: ${{ inputs.seed_caches }}
       warm_reach: ${{ inputs.warm_reach }}
     secrets: inherit
+  warm-hosted-caches:
+    name: Warm Hosted L1 Caches
+    if: ${{ github.event_name != 'pull_request' && (github.event_name == 'push' && github.ref_name == github.event.repository.default_branch || github.event_name == 'workflow_dispatch' && inputs.seed_caches == 'true') }}
+    runs-on: ubuntu-26.04
+    timeout-minutes: 90
+    steps:
+    - name: Probe Runner Caches
+      id: runner_caches
+      run: |
+        set -euo pipefail
+        host="${ENACT_HOST_CACHE:-}"
+        if [ -n "$host" ] && ! { [ -d "$host/repo" ] && [ -w "$host/repo" ]; }; then
+            echo "::warning::ENACT_HOST_CACHE=$host has no writable repo/ directory; using GitHub's cache"
+            host=""
+        fi
+        if [ -n "$host" ]; then
+            mkdir -p "$host/repo/git" "$host/repo/outputs"
+            echo "ENACT_GIT_MIRROR=$host/repo/git/${GITHUB_REPOSITORY##*/}.git" >> "$GITHUB_ENV"
+            echo "ENACT_OUTPUTS_CACHE=$host/repo/outputs" >> "$GITHUB_ENV"
+        fi
+        echo "ENACT_HOST_CACHE=$host" >> "$GITHUB_ENV"
+        printf 'host=%s\n' "$host" >> "$GITHUB_OUTPUT"
+        printf 'Host cache: %s\n' "${host:-none}"
+    - name: Checkout Repository (sparse) from the Host Mirror
+      id: host_checkout
+      if: ${{ steps.runner_caches.outputs.host != '' }}
+      continue-on-error: true
+      run: |
+        set -euo pipefail
+        url="$GITHUB_SERVER_URL/$GITHUB_REPOSITORY"
+        mirror="$ENACT_GIT_MIRROR"
+        target_sha="$GITHUB_SHA"
+        scored_control=0
+        if [ "${GITHUB_EVENT_NAME:-}" = "workflow_dispatch" ] && [ "${ENACT_CONTROL_PIN_REQUIRED:-}" = "true" ]; then
+            scored_control=1
+        fi
+        if [ -n "${ENACT_CONTROL_CHECKOUT_SHA:-}" ]; then
+            if [ "$scored_control" -ne 1 ]; then
+                echo "::error::control_checkout_sha override is refused outside scored-control workflow_dispatch (control_pin_required=true)" >&2
+                exit 1
+            fi
+            case "$ENACT_CONTROL_CHECKOUT_SHA" in
+                *[!0-9a-fA-F]*)
+                    echo "::error::ENACT_CONTROL_CHECKOUT_SHA must be 40-char hex, got '$ENACT_CONTROL_CHECKOUT_SHA'" >&2
+                    exit 1
+                    ;;
+            esac
+            if [ "${#ENACT_CONTROL_CHECKOUT_SHA}" -ne 40 ]; then
+                echo "::error::ENACT_CONTROL_CHECKOUT_SHA must be 40-char hex, got '$ENACT_CONTROL_CHECKOUT_SHA'" >&2
+                exit 1
+            fi
+            target_sha="$ENACT_CONTROL_CHECKOUT_SHA"
+        elif [ "$scored_control" -eq 1 ]; then
+            echo "::error::scored-control dispatch requires non-empty control_checkout_sha" >&2
+            exit 1
+        fi
+        export GIT_CONFIG_COUNT=2
+        export GIT_CONFIG_KEY_0=safe.directory
+        export GIT_CONFIG_VALUE_0="$GITHUB_WORKSPACE"
+        export GIT_CONFIG_KEY_1=safe.directory
+        export GIT_CONFIG_VALUE_1="$mirror"
+        header="AUTHORIZATION: basic $(printf 'x-access-token:%s' "$ENACT_GIT_TOKEN" | base64 | tr -d '\n')"
+        base_ref="${GITHUB_BASE_REF:-${ENACT_BASE_REF:-}}"
+        depth="${ENACT_HOST_FETCH_DEPTH:-50}"
+        fetch_args=(--no-tags)
+        if [ "$depth" != "0" ]; then
+            fetch_args+=("--depth=$depth")
+        fi
+        refs=()
+        case "${GITHUB_REF:-}" in
+            refs/heads/*|refs/pull/*|refs/tags/*) refs+=("+$GITHUB_REF:$GITHUB_REF") ;;
+        esac
+        if [ -n "$base_ref" ] && [ "refs/heads/$base_ref" != "${GITHUB_REF:-}" ]; then
+            refs+=("+refs/heads/$base_ref:refs/heads/$base_ref")
+        fi
+        (
+            flock 9
+            if [ ! -f "$mirror/HEAD" ]; then
+                git init -q --bare "$mirror"
+                git -C "$mirror" config uploadpack.allowAnySHA1InWant true
+                git -C "$mirror" config gc.auto 0
+            fi
+            ref_current=""
+            case "${GITHUB_REF:-}" in
+                refs/heads/*|refs/pull/*|refs/tags/*) ref_current=$(git -C "$mirror" rev-parse --verify -q "$GITHUB_REF^{commit}" 2>/dev/null || true) ;;
+                *) ref_current="$target_sha" ;;
+            esac
+            base_missing=0
+            if [ -n "$base_ref" ] && ! git -C "$mirror" rev-parse --verify -q "refs/heads/$base_ref^{commit}" >/dev/null 2>&1; then
+                base_missing=1
+            fi
+            if [ -z "$(find "$mirror/HEAD" -mmin -1 2>/dev/null || true)" ] || [ "$ref_current" != "$target_sha" ] || [ "$base_missing" = 1 ] || ! git -C "$mirror" cat-file -e "$target_sha^{commit}" 2>/dev/null; then
+                if [ "${#refs[@]}" -gt 0 ]; then
+                    git -C "$mirror" -c "http.extraheader=$header" fetch -q "${fetch_args[@]}" "$url" "${refs[@]}" \
+                        || git -C "$mirror" -c "http.extraheader=$header" fetch -q "${fetch_args[@]}" "$url" "$target_sha"
+                else
+                    git -C "$mirror" -c "http.extraheader=$header" fetch -q "${fetch_args[@]}" "$url" "$target_sha"
+                fi
+                if ! git -C "$mirror" cat-file -e "$target_sha^{commit}" 2>/dev/null; then
+                    git -C "$mirror" -c "http.extraheader=$header" fetch -q "${fetch_args[@]}" "$url" "$target_sha"
+                fi
+            fi
+            touch "$mirror" "$mirror/HEAD" 2>/dev/null || true
+        ) 9>"$mirror.lock"
+        cd "$GITHUB_WORKSPACE"
+        trap 'rm -rf "$GITHUB_WORKSPACE/.git"' ERR
+        find . -mindepth 1 -maxdepth 1 -exec rm -rf {} +
+        git init -q .
+        echo "$mirror/objects" > .git/objects/info/alternates
+        [ ! -f "$mirror/shallow" ] || cp "$mirror/shallow" .git/shallow
+        git remote add origin "$url"
+        git config --local "http.$GITHUB_SERVER_URL/.extraheader" "$header"
+        git config --local gc.auto 0
+        mirror_branches=()
+        case "${GITHUB_REF:-}" in
+            refs/heads/*) mirror_branches+=("${GITHUB_REF#refs/heads/}") ;;
+        esac
+        if [ -n "$base_ref" ] && [ "refs/heads/$base_ref" != "${GITHUB_REF:-}" ]; then
+            mirror_branches+=("$base_ref")
+        fi
+        if [ "${#mirror_branches[@]}" -gt 0 ]; then
+            for ref_branch in "${mirror_branches[@]}"; do
+                ref_sha=$(git -C "$mirror" rev-parse --verify -q "refs/heads/$ref_branch^{commit}" 2>/dev/null || true)
+                if [ -n "$ref_sha" ]; then
+                    git update-ref "refs/remotes/origin/$ref_branch" "$ref_sha"
+                fi
+            done
+        fi
+        if [ -n "${ENACT_SPARSE_CONE:-}" ]; then
+            raw_cone=()
+            for _cone_src in "$ENACT_SPARSE_CONE" "${ENACT_SPARSE_CONE_EXTRA:-}"; do
+                [ -n "$_cone_src" ] || continue
+                while IFS= read -r entry; do
+                    entry="${entry#"${entry%%[![:space:]]*}"}"
+                    entry="${entry%"${entry##*[![:space:]]}"}"
+                    [ -n "$entry" ] && raw_cone+=("$entry")
+                done <<<"$_cone_src"
+            done
+            cone=()
+            to_check=()
+            if [ "${#raw_cone[@]}" -gt 0 ]; then
+                for entry in "${raw_cone[@]}"; do
+                    case "$entry" in
+                        */.enact-direct-files)
+                            cone+=("$entry")
+                            ;;
+                        *)
+                            to_check+=("$entry")
+                            ;;
+                    esac
+                done
+            fi
+            if [ "${#to_check[@]}" -gt 0 ]; then
+                idx=0
+                while IFS= read -r kind; do
+                    entry="${to_check[$idx]}"
+                    idx=$((idx + 1))
+                    if [ "$kind" = "blob" ]; then
+                        case "$entry" in
+                            */*) cone+=("${entry%/*}/.enact-direct-files") ;;
+                        esac
+                    else
+                        cone+=("$entry")
+                    fi
+                done < <(
+                    for entry in "${to_check[@]}"; do
+                        printf '%s:%s\n' "${target_sha:-$GITHUB_SHA}" "$entry"
+                    done | git cat-file --batch-check='%(objecttype)'
+                )
+            fi
+            if [ "${#cone[@]}" -gt 0 ]; then
+                git sparse-checkout set --cone "${cone[@]}"
+            fi
+        fi
+        if [ -n "${ENACT_CONTROL_CHECKOUT_SHA:-}" ]; then
+            git checkout -q --force --detach "$target_sha"
+        else
+            case "${GITHUB_REF:-}" in
+                refs/heads/*) git checkout -q --force -B "${GITHUB_REF#refs/heads/}" "$target_sha" ;;
+                *) git checkout -q --force --detach "$target_sha" ;;
+            esac
+        fi
+        checked_commit=$(git rev-parse HEAD)
+        checked_tree=$(git rev-parse "HEAD^{tree}")
+        if [ "$checked_commit" != "$target_sha" ]; then
+            echo "::error::host checkout commit mismatch: expected $target_sha, got $checked_commit" >&2
+            exit 1
+        fi
+        echo "Checked out $checked_commit (tree $checked_tree) through the host mirror"
+      env:
+        ENACT_CONTROL_CHECKOUT_SHA: ${{ inputs.control_checkout_sha }}
+        ENACT_CONTROL_PIN_REQUIRED: ${{ inputs.control_pin_required }}
+        ENACT_GIT_TOKEN: ${{ github.token }}
+        ENACT_SPARSE_CONE: |-
+          .enact
+          cue.mod
+          .github
+          bin
+          enve.cue
+          enve.lock
+          helpers
+          public/app/plugins/datasource/azuremonitor
+          packages/grafana-test-utils
+          apps/dashboard/pkg/migration/conversion/testdata/input
+          apps/shorturl/plugin/src
+          conf
+          e2e-playwright/test-plugins
+          packages
+          packages/grafana-api-clients
+          packages/grafana-data
+          packages/grafana-e2e-selectors
+          packages/grafana-i18n
+          packages/grafana-plugin-configs
+          packages/grafana-runtime
+          packages/grafana-schema
+          packages/grafana-ui
+          patches
+          pkg/tests/apis/openapi_snapshots
+          public
+          scripts
+          public/app/plugins/datasource/grafana-testdata-datasource
+          public/app/plugins/datasource/graphite
+          packages/grafana-alerting
+          packages/grafana-eslint-rules
+          packages/grafana-flamegraph
+          packages/grafana-o11y-ds-frontend
+          packages/grafana-plugin-compat
+          packages/grafana-openapi
+          packages/grafana-sql
+          pkg
+          apps
+          kinds
+          emails
+          public/emails
+          public/views
+          public/dashboards
+          public/maps
+          public/img/logo_transparent_400x.png
+          public/app/plugins
+          public/api-enterprise-spec.json
+          public/api-merged.json
+          packages/grafana-schema/src
+          packages/grafana-data/src/types/featureToggles.gen.ts
+          packages/grafana-runtime/src/internal/openFeature
+          docs/sources/setup-grafana/configure-grafana/feature-toggles/index.md
+          devenv
+          hack
+          embed.go
+          devenv/dev-dashboards
+          devenv/dev-dashboards-without-uid
+          devenv/docker/blocks
+          devenv/jsonnet
+          devenv/scopes
+          devenv/secrets
+          .citools
+          conf/defaults.ini
+          public/dashboards/default.json
+          tools
+          pkg/apimachinery
+          pkg/apiserver
+          pkg/build/wire
+          pkg/codegen
+          pkg/infra/features
+          pkg/plugins
+          pkg/plugins/codegen
+          pkg/storage/unified/resource/kv
+          pkg/storage/unified/resourcepb
+          pkg/util/sqlite
+          docs/sources/visualizations/panels-visualizations/query-transform-data/transform-data/index.md
+          e2e-playwright
+          playwright.config.ts
+          playwright.storybook.config.ts
+          Makefile
+          go.mod
+          go.sum
+          go.work
+          go.work.sum
+          helpers/playwright.sh
+          helpers/e2e-build.sh
+          public/app
+          public/app/plugins/panel
+          public/app/plugins/datasource
+          public/test
+          scripts/tests
+          .golangci.yml
+          .air.toml
+          pkg/ruleguard.rules.go
+          scripts/ci/backend-tests
+          scripts/go-workspace
+          scripts/modowners
+          scripts/openapi3
+          helpers/go-packages.sh
+          helpers/go-test.sh
+          helpers/go-lint.sh
+          package.json
+          pnpm-lock.yaml
+          pnpm-workspace.yaml
+          nx.json
+          project.json
+          .nvmrc
+          .browserslistrc
+          tsconfig.json
+          tsconfig.smoke.json
+          jest.config.js
+          jest.config.codeowner.js
+          eslint.config.js
+          eslint-suppressions.json
+          .prettierrc.js
+          .prettierignore
+          stylelint.config.js
+          knip.config.ts
+          i18next.config.ts
+          .madgerc
+          .levignore.js
+          .nxignore
+          scripts/tsconfig.base.json
+          scripts/webpack
+          scripts/rspack
+          scripts/release
+          scripts/cli
+          scripts/codemods
+          scripts/codeowners-manifest
+          scripts/validate-npm-packages.sh
+          scripts/docs
+          packages/README.md
+          packages/rollup.config.parts.ts
+          packages/get-document
+          packages/mapbox-jsonlint-lines-primitives
+          packages/grafana-runtime/src/services/pluginExtensions/usePluginComponents.ts
+          packages/grafana-test-utils/src/matchers
+          packages/grafana-api-clients/src/clients/rtkq/folder/v1beta1
+          public/app/core/app_events.ts
+          public/app/features/dashboard/api/DashboardAPIVersionResolver.ts
+          public/app/features/dashboard-scene/saving/__mocks__/createDetectChangesWorker.ts
+          public/app/features/plugins/extensions/useLoadAppPlugins.tsx
+          public/app/features/plugins/extensions/usePluginComponents.tsx
+          helpers/jest.sh
+          helpers/jest-related.sh
+          helpers/jest-filter.cjs
+          helpers/jest-attribution.cjs
+          helpers/frontend-lint.sh
+          helpers/plugin-typecheck.sh
+          LICENSE
+          docs
+          contribute
+          .changelog-archive
+          .claude
+          .vscode
+          .zed
+          .vim
+          local
+          packaging
+          grafana-mixin
+          scripts/catalog-plugins-defaults
+          scripts/build
+          scripts/grafana-server
+          scripts/helpers
+          scripts/verify-repo-update
+          scripts/ci
+          Dockerfile
+          .dockerignore
+          .policy.yml
+          .policy.yml.tmpl
+          .vale.ini
+          crowdin.yml
+          relyance.yaml
+          latest.json
+          lefthook.yml
+          lefthook.rc
+          mise.toml
+          apps/dashboard/Makefile
+          apps/dashboard/go.mod
+          apps/dashboard/go.sum
+          apps/dashboard/pkg/apis
+          apps/dashboard/pkg/migration
+          helpers/dashboard-golden.sh
+          public/app/features/dashboard/api/ResponseTransformersToBackend.test.ts
+          public/app/features/dashboard/state/DashboardMigratorSingleVersion.test.ts
+          public/app/features/dashboard/state/DashboardMigratorToBackend.devDashboards.test.ts
+          public/app/features/dashboard/state/DashboardMigratorToBackend.test.ts
+          public/app/features/dashboard-scene/serialization/transformSaveModelV1ToV2.test.ts
+          public/app/features/dashboard-scene/serialization/transformSaveModelV2ToV1.test.ts
+          public/app/features/dashboard-scene/v2schema/dashboardV2Schema.corpus.test.ts
+          devenv/docker/blocks/mysql_tests
+          devenv/docker/blocks/postgres_tests
+          .enact/ci.cue
+    - name: Checkout Repository (sparse)
+      id: sparse_checkout
+      if: ${{ steps.runner_caches.outputs.host == '' || steps.host_checkout.outcome == 'failure' }}
+      run: |
+        set -euo pipefail
+        url="$GITHUB_SERVER_URL/$GITHUB_REPOSITORY"
+        target_sha="$GITHUB_SHA"
+        scored_control=0
+        if [ "${GITHUB_EVENT_NAME:-}" = "workflow_dispatch" ] && [ "${ENACT_CONTROL_PIN_REQUIRED:-}" = "true" ]; then
+            scored_control=1
+        fi
+        if [ -n "${ENACT_CONTROL_CHECKOUT_SHA:-}" ]; then
+            if [ "$scored_control" -ne 1 ]; then
+                echo "::error::control_checkout_sha override is refused outside scored-control workflow_dispatch (control_pin_required=true)" >&2
+                exit 1
+            fi
+            case "$ENACT_CONTROL_CHECKOUT_SHA" in
+                *[!0-9a-fA-F]*)
+                    echo "::error::ENACT_CONTROL_CHECKOUT_SHA must be 40-char hex, got '$ENACT_CONTROL_CHECKOUT_SHA'" >&2
+                    exit 1
+                    ;;
+            esac
+            if [ "${#ENACT_CONTROL_CHECKOUT_SHA}" -ne 40 ]; then
+                echo "::error::ENACT_CONTROL_CHECKOUT_SHA must be 40-char hex, got '$ENACT_CONTROL_CHECKOUT_SHA'" >&2
+                exit 1
+            fi
+            target_sha="$ENACT_CONTROL_CHECKOUT_SHA"
+        elif [ "$scored_control" -eq 1 ]; then
+            echo "::error::scored-control dispatch requires non-empty control_checkout_sha" >&2
+            exit 1
+        fi
+        export GIT_CONFIG_COUNT=1
+        export GIT_CONFIG_KEY_0=safe.directory
+        export GIT_CONFIG_VALUE_0="$GITHUB_WORKSPACE"
+        header="AUTHORIZATION: basic $(printf 'x-access-token:%s' "$ENACT_GIT_TOKEN" | base64 | tr -d '\n')"
+        cd "$GITHUB_WORKSPACE"
+        # shellcheck disable=SC2015
+        find . -mindepth 1 -maxdepth 1 -exec rm -rf {} +
+        git init -q .
+        git remote add origin "$url"
+        git config --local "http.$GITHUB_SERVER_URL/.extraheader" "$header"
+        git config --local protocol.version 2
+        git config --local fetch.parallel 0
+        git config --local checkout.workers 0
+        git config --local index.threads 0
+        git config --local advice.detachedHead false
+        git config --local gc.auto 0
+        cone=()
+        if [ -n "${ENACT_SPARSE_CONE:-}" ]; then
+            for _cone_src in "$ENACT_SPARSE_CONE" "${ENACT_SPARSE_CONE_EXTRA:-}"; do
+                [ -n "$_cone_src" ] || continue
+                while IFS= read -r entry; do
+                    entry="${entry#"${entry%%[![:space:]]*}"}"
+                    entry="${entry%"${entry##*[![:space:]]}"}"
+                    [ -n "$entry" ] && cone+=("$entry")
+                done <<<"$_cone_src"
+            done
+        fi
+        depth="${ENACT_FETCH_DEPTH:-1}"
+        fetch_args=(--no-tags --no-recurse-submodules)
+        if [ "$depth" != "0" ]; then
+            fetch_args+=("--depth=$depth")
+        fi
+        narrow_cone=0
+        if [ "${#cone[@]}" -gt 0 ] && [ "${#cone[@]}" -le 8 ]; then
+            narrow_cone=1
+            for entry in "${cone[@]}"; do
+                case "$entry" in
+                    . | ./ | .. | ../*)
+                        narrow_cone=0
+                        break
+                        ;;
+                    .* | cue.mod | cue.mod/* | bin | bin/* | */*)
+                        ;;
+                    *)
+                        narrow_cone=0
+                        break
+                        ;;
+                esac
+            done
+        fi
+        if [ "$narrow_cone" = 1 ]; then
+            fetch_args+=(--filter=blob:none)
+        fi
+        if [ -n "${ENACT_CONTROL_CHECKOUT_SHA:-}" ]; then
+            git fetch -q "${fetch_args[@]}" origin "$target_sha"
+        else
+            git fetch -q "${fetch_args[@]}" origin "$target_sha" 2>/dev/null \
+                || git fetch -q "${fetch_args[@]}" origin "$GITHUB_REF"
+        fi
+        if [ "${#cone[@]}" -gt 0 ]; then
+            normalized=()
+            for entry in "${cone[@]}"; do
+                case "$entry" in
+                    */.enact-direct-files)
+                        normalized+=("$entry")
+                        ;;
+                    *)
+                        kind=$(git cat-file -t "$target_sha:$entry" 2>/dev/null || true)
+                        if [ "$kind" = "blob" ]; then
+                            case "$entry" in
+                                */*) normalized+=("${entry%/*}/.enact-direct-files") ;;
+                            esac
+                        else
+                            normalized+=("$entry")
+                        fi
+                        ;;
+                esac
+            done
+            if [ "${#normalized[@]}" -gt 0 ]; then
+                git sparse-checkout set --cone "${normalized[@]}"
+            fi
+        fi
+        if [ -n "${ENACT_CONTROL_CHECKOUT_SHA:-}" ]; then
+            git checkout -q --force --detach "$target_sha"
+        else
+            case "$GITHUB_REF" in
+                refs/heads/*) git checkout -q --force -B "${GITHUB_REF#refs/heads/}" "$target_sha" ;;
+                *) git checkout -q --force --detach "$target_sha" ;;
+            esac
+        fi
+        checked_commit=$(git rev-parse HEAD)
+        checked_tree=$(git rev-parse "HEAD^{tree}")
+        if [ "$checked_commit" != "$target_sha" ]; then
+            echo "::error::shallow sparse checkout commit mismatch: expected $target_sha, got $checked_commit" >&2
+            exit 1
+        fi
+        echo "Checked out $checked_commit (tree $checked_tree) (shallow sparse)"
+      env:
+        ENACT_CONTROL_CHECKOUT_SHA: ${{ inputs.control_checkout_sha }}
+        ENACT_CONTROL_PIN_REQUIRED: ${{ inputs.control_pin_required }}
+        ENACT_FETCH_DEPTH: "1"
+        ENACT_GIT_TOKEN: ${{ github.token }}
+        ENACT_SPARSE_CONE: |-
+          .enact
+          cue.mod
+          .github
+          bin
+          enve.cue
+          enve.lock
+          helpers
+          public/app/plugins/datasource/azuremonitor
+          packages/grafana-test-utils
+          apps/dashboard/pkg/migration/conversion/testdata/input
+          apps/shorturl/plugin/src
+          conf
+          e2e-playwright/test-plugins
+          packages
+          packages/grafana-api-clients
+          packages/grafana-data
+          packages/grafana-e2e-selectors
+          packages/grafana-i18n
+          packages/grafana-plugin-configs
+          packages/grafana-runtime
+          packages/grafana-schema
+          packages/grafana-ui
+          patches
+          pkg/tests/apis/openapi_snapshots
+          public
+          scripts
+          public/app/plugins/datasource/grafana-testdata-datasource
+          public/app/plugins/datasource/graphite
+          packages/grafana-alerting
+          packages/grafana-eslint-rules
+          packages/grafana-flamegraph
+          packages/grafana-o11y-ds-frontend
+          packages/grafana-plugin-compat
+          packages/grafana-openapi
+          packages/grafana-sql
+          pkg
+          apps
+          kinds
+          emails
+          public/emails
+          public/views
+          public/dashboards
+          public/maps
+          public/img/logo_transparent_400x.png
+          public/app/plugins
+          public/api-enterprise-spec.json
+          public/api-merged.json
+          packages/grafana-schema/src
+          packages/grafana-data/src/types/featureToggles.gen.ts
+          packages/grafana-runtime/src/internal/openFeature
+          docs/sources/setup-grafana/configure-grafana/feature-toggles/index.md
+          devenv
+          hack
+          embed.go
+          devenv/dev-dashboards
+          devenv/dev-dashboards-without-uid
+          devenv/docker/blocks
+          devenv/jsonnet
+          devenv/scopes
+          devenv/secrets
+          .citools
+          conf/defaults.ini
+          public/dashboards/default.json
+          tools
+          pkg/apimachinery
+          pkg/apiserver
+          pkg/build/wire
+          pkg/codegen
+          pkg/infra/features
+          pkg/plugins
+          pkg/plugins/codegen
+          pkg/storage/unified/resource/kv
+          pkg/storage/unified/resourcepb
+          pkg/util/sqlite
+          docs/sources/visualizations/panels-visualizations/query-transform-data/transform-data/index.md
+          e2e-playwright
+          playwright.config.ts
+          playwright.storybook.config.ts
+          Makefile
+          go.mod
+          go.sum
+          go.work
+          go.work.sum
+          helpers/playwright.sh
+          helpers/e2e-build.sh
+          public/app
+          public/app/plugins/panel
+          public/app/plugins/datasource
+          public/test
+          scripts/tests
+          .golangci.yml
+          .air.toml
+          pkg/ruleguard.rules.go
+          scripts/ci/backend-tests
+          scripts/go-workspace
+          scripts/modowners
+          scripts/openapi3
+          helpers/go-packages.sh
+          helpers/go-test.sh
+          helpers/go-lint.sh
+          package.json
+          pnpm-lock.yaml
+          pnpm-workspace.yaml
+          nx.json
+          project.json
+          .nvmrc
+          .browserslistrc
+          tsconfig.json
+          tsconfig.smoke.json
+          jest.config.js
+          jest.config.codeowner.js
+          eslint.config.js
+          eslint-suppressions.json
+          .prettierrc.js
+          .prettierignore
+          stylelint.config.js
+          knip.config.ts
+          i18next.config.ts
+          .madgerc
+          .levignore.js
+          .nxignore
+          scripts/tsconfig.base.json
+          scripts/webpack
+          scripts/rspack
+          scripts/release
+          scripts/cli
+          scripts/codemods
+          scripts/codeowners-manifest
+          scripts/validate-npm-packages.sh
+          scripts/docs
+          packages/README.md
+          packages/rollup.config.parts.ts
+          packages/get-document
+          packages/mapbox-jsonlint-lines-primitives
+          packages/grafana-runtime/src/services/pluginExtensions/usePluginComponents.ts
+          packages/grafana-test-utils/src/matchers
+          packages/grafana-api-clients/src/clients/rtkq/folder/v1beta1
+          public/app/core/app_events.ts
+          public/app/features/dashboard/api/DashboardAPIVersionResolver.ts
+          public/app/features/dashboard-scene/saving/__mocks__/createDetectChangesWorker.ts
+          public/app/features/plugins/extensions/useLoadAppPlugins.tsx
+          public/app/features/plugins/extensions/usePluginComponents.tsx
+          helpers/jest.sh
+          helpers/jest-related.sh
+          helpers/jest-filter.cjs
+          helpers/jest-attribution.cjs
+          helpers/frontend-lint.sh
+          helpers/plugin-typecheck.sh
+          LICENSE
+          docs
+          contribute
+          .changelog-archive
+          .claude
+          .vscode
+          .zed
+          .vim
+          local
+          packaging
+          grafana-mixin
+          scripts/catalog-plugins-defaults
+          scripts/build
+          scripts/grafana-server
+          scripts/helpers
+          scripts/verify-repo-update
+          scripts/ci
+          Dockerfile
+          .dockerignore
+          .policy.yml
+          .policy.yml.tmpl
+          .vale.ini
+          crowdin.yml
+          relyance.yaml
+          latest.json
+          lefthook.yml
+          lefthook.rc
+          mise.toml
+          apps/dashboard/Makefile
+          apps/dashboard/go.mod
+          apps/dashboard/go.sum
+          apps/dashboard/pkg/apis
+          apps/dashboard/pkg/migration
+          helpers/dashboard-golden.sh
+          public/app/features/dashboard/api/ResponseTransformersToBackend.test.ts
+          public/app/features/dashboard/state/DashboardMigratorSingleVersion.test.ts
+          public/app/features/dashboard/state/DashboardMigratorToBackend.devDashboards.test.ts
+          public/app/features/dashboard/state/DashboardMigratorToBackend.test.ts
+          public/app/features/dashboard-scene/serialization/transformSaveModelV1ToV2.test.ts
+          public/app/features/dashboard-scene/serialization/transformSaveModelV2ToV1.test.ts
+          public/app/features/dashboard-scene/v2schema/dashboardV2Schema.corpus.test.ts
+          devenv/docker/blocks/mysql_tests
+          devenv/docker/blocks/postgres_tests
+          .enact/ci.cue
+    - name: Fetch enact & enve
+      timeout-minutes: 5
+      run: |
+        set -euo pipefail
+        arch="$(uname -m)"
+        case "$arch" in
+          x86_64|amd64) arch="x86_64" ;;
+          aarch64|arm64) arch="aarch64" ;;
+          *) echo "unsupported arch: $arch" >&2; exit 1 ;;
+        esac
+        mkdir -p "bin/linux-${arch}"
+        base="https://github.com/tonky/grafana/releases/download/enact-bin-c139e9261c9480ef"
+        curl -fsSL "$base/enact-linux-${arch}" -o "bin/linux-${arch}/enact" & _enact_fetch_p1=$!
+        curl -fsSL "$base/enve-linux-${arch}" -o "bin/linux-${arch}/enve" & _enact_fetch_p2=$!
+        curl -fsSL "$base/enact-ebpf-loader-linux-${arch}" -o "bin/linux-${arch}/enact-ebpf-loader" & _enact_fetch_p3=$!
+        _enact_fetch_rc=0
+        wait "$_enact_fetch_p1" || _enact_fetch_rc=$?
+        wait "$_enact_fetch_p2" || _enact_fetch_rc=$?
+        wait "$_enact_fetch_p3" || _enact_fetch_rc=$?
+        [ "$_enact_fetch_rc" -eq 0 ] || exit "$_enact_fetch_rc"
+        chmod +x "bin/linux-${arch}/enact" "bin/linux-${arch}/enve" "bin/linux-${arch}/enact-ebpf-loader"
+    - name: Install committed enact & enve builds
+      run: |
+        P="$(uname -s | tr '[:upper:]' '[:lower:]' | sed 's/^darwin$/macos/')-$(uname -m | sed 's/^arm64$/aarch64/')"
+        E="${GITHUB_WORKSPACE:-$PWD}/bin/$P/enact"
+        [ -f "$E" ] || E="${GITHUB_WORKSPACE:-$PWD}/bin/enact"
+        [ -f "$E" ] || E="$(command -v enact || echo "$HOME/.cargo/bin/enact")"
+        chmod +x "$E" 2>/dev/null || true
+        "$E" --version >/dev/null 2>&1 || { echo "::error title=No enact for $P::$E does not run on this $P runner; commit its build as bin/$P/enact"; exit 1; }
+        "$E" ci install-binaries
+    - name: Ensure enve & enact CLI on PATH
+      id: setup-runner
+      run: enact ci setup-runner
+    - parallel:
+      - name: Restore Node dependency cache
+        id: node_l1_cache
+        if: ${{ steps.runner_caches.outputs.host == '' }}
+        continue-on-error: true
+        uses: actions/cache/restore@v6
+        with:
+          key: ${{ runner.os }}-${{ runner.arch }}-node-v4-${{ hashFiles('package.json', 'pnpm-lock.yaml', 'enve.lock', 'pnpm-workspace.yaml') }}
+          path: |-
+            .enact/state/pnpm-store
+            .enact/state/pnpm-cache
+            node_modules/.cache
+          restore-keys: ${{ runner.os }}-${{ runner.arch }}-node-v4-
+      - name: Restore Go build & module seed cache
+        id: go_l1_cache
+        if: hashFiles('go.mod', 'go.sum', 'go.work', 'go.work.sum', 'enve.lock') != '' && steps.runner_caches.outputs.host == ''
+        continue-on-error: true
+        uses: actions/cache/restore@v6
+        with:
+          key: ${{ runner.os }}-${{ runner.arch }}-go-seed-${{ hashFiles('go.mod', 'go.sum', 'go.work', 'go.work.sum', 'enve.lock') }}
+          path: |-
+            /tmp/go-build
+            /tmp/go/pkg/mod
+          restore-keys: ${{ runner.os }}-${{ runner.arch }}-go-seed-
+    - name: Record Restored Package Caches
+      if: steps.runner_caches.outputs.host == '' && steps.node_l1_cache.outputs.cache-hit != 'true' && github.event_name != 'pull_request'
+      continue-on-error: true
+      run: enact ci cache-delta record
+      env:
+        ENACT_CACHE_DELTA: |-
+          node_l1_cache .enact/state/pnpm-store
+          node_l1_cache .enact/state/pnpm-cache
+          node_l1_cache node_modules/.cache
+        ENACT_CACHE_HITS: node_l1_cache=${{ steps.node_l1_cache.outputs.cache-hit }}
+    - name: Pull Dependencies via enve
+      if: ${{ steps.node_l1_cache.outputs.cache-hit != 'true' || steps.go_l1_cache.outputs.cache-hit != 'true' && hashFiles('**/go.mod', '**/go.sum') != '' }}
+      run: enact ci deps pull --remote signed
+      env:
+        AWS_ACCESS_KEY_ID: ${{ secrets.R2_READ_ACCESS_KEY_ID || env.R2_READ_ACCESS_KEY_ID }}
+        AWS_REGION: auto
+        AWS_SECRET_ACCESS_KEY: ${{ secrets.R2_READ_SECRET_ACCESS_KEY || env.R2_READ_SECRET_ACCESS_KEY }}
+        ENACT_ENVIRONMENT_DIRS: "[\".\",\"e2e-playwright\",\"packages/grafana-alerting\",\"packages/grafana-api-clients\",\"packages/grafana-data\",\"packages/grafana-e2e-selectors\",\"packages/grafana-eslint-rules\",\"packages/grafana-flamegraph\",\"packages/grafana-i18n\",\"packages/grafana-o11y-ds-frontend\",\"packages/grafana-openapi\",\"packages/grafana-plugin-compat\",\"packages/grafana-plugin-configs\",\"packages/grafana-runtime\",\"packages/grafana-schema\",\"packages/grafana-sql\",\"packages/grafana-test-utils\",\"packages/grafana-ui\",\"public/app/plugins/datasource/azuremonitor\",\"public/app/plugins/datasource/grafana-testdata-datasource\",\"public/app/plugins/datasource/graphite\"]"
+        ENACT_ENVIRONMENT_FILES: "[]"
+        ENACT_JOB_SERVICES: mysql,postgres
+        ENACT_PREPARE_ENVIRONMENT_FILES: "[\"enve.cue\"]"
+        ENACT_R2_BUCKET: ${{ secrets.R2_BUCKET || env.R2_BUCKET }}
+        ENVE_CACHE_CONCURRENCY: "16"
+    - name: Check enve Stores into the Host Cache
+      if: ${{ steps.runner_caches.outputs.host != '' && (steps.node_l1_cache.outputs.cache-hit != 'true' || steps.go_l1_cache.outputs.cache-hit != 'true' && hashFiles('**/go.mod', '**/go.sum') != '') }}
+      run: enact ci check-store
+    - name: Install Project Dependencies
+      if: ${{ steps.node_l1_cache.outputs.cache-hit != 'true' }}
+      run: enact ci deps install node --manager pnpm
+      env:
+        ENACT_ENVIRONMENT_FILE: enve.cue
+    - name: Warm Go Build & Module Cache
+      id: go_l1_seed
+      if: ${{ steps.go_l1_cache.outputs.cache-hit != 'true' && hashFiles('**/go.mod', '**/go.sum') != '' }}
+      continue-on-error: true
+      run: |-
+        set -eu
+        run_go() {
+          if command -v enve >/dev/null 2>&1 && [ -f "enve.lock" ]; then
+            enve run --locked -- sh -eu
+          else
+            sh -eu
+          fi
+        }
+        run_go <<'ENACT_GO_SEED_EOF'
+        if [ -f go.work ]; then
+          go mod download
+        fi
+        find . -maxdepth 4 -name go.mod -not -path '*/node_modules/*' -not -path '*/.git/*' -not -path '*/vendor/*' | sort | while IFS= read -r mod; do
+          dir=$(dirname "$mod")
+          (cd "$dir" && go mod download)
+        done
+        if [ -f go.mod ]; then
+          go test -vet=off -run='^$' ./...
+        else
+          find . -maxdepth 4 -name go.mod -not -path '*/node_modules/*' -not -path '*/.git/*' -not -path '*/vendor/*' | sort | while IFS= read -r mod; do
+            dir=$(dirname "$mod")
+            (cd "$dir" && go test -vet=off -run='^$' ./...)
+          done
+        fi
+        ENACT_GO_SEED_EOF
+    - name: Check Package Caches for New Entries
+      id: cache_delta
+      if: ${{ !cancelled() && steps.runner_caches.outputs.host == '' && steps.node_l1_cache.outputs.cache-hit != 'true' && github.event_name != 'pull_request' && github.event_name != 'pull_request' }}
+      continue-on-error: true
+      run: enact ci cache-delta check
+      env:
+        ENACT_CACHE_DELTA: |-
+          node_l1_cache .enact/state/pnpm-store
+          node_l1_cache .enact/state/pnpm-cache
+          node_l1_cache node_modules/.cache
+        ENACT_CACHE_HITS: node_l1_cache=${{ steps.node_l1_cache.outputs.cache-hit }}
+    - parallel:
+      - name: Save Node dependency cache
+        if: (github.event_name != 'pull_request' && steps.cache_delta.outputs.node_l1_cache == 'true' && steps.runner_caches.outputs.host == '') && github.event_name != 'pull_request' && steps.node_l1_cache.outputs.cache-hit != 'true'
+        continue-on-error: true
+        uses: actions/cache/save@v6
+        with:
+          key: ${{ steps.node_l1_cache.outputs.cache-primary-key }}
+          path: |-
+            .enact/state/pnpm-store
+            .enact/state/pnpm-cache
+            node_modules/.cache
+      - name: Save Go build & module seed cache
+        if: (github.event_name != 'pull_request' && hashFiles('go.mod', 'go.sum', 'go.work', 'go.work.sum', 'enve.lock') != '' && steps.runner_caches.outputs.host == '') && github.event_name != 'pull_request' && steps.go_l1_cache.outputs.cache-hit != 'true'
+        continue-on-error: true
+        uses: actions/cache/save@v6
+        with:
+          key: ${{ steps.go_l1_cache.outputs.cache-primary-key }}
+          path: |-
+            /tmp/go-build
+            /tmp/go/pkg/mod

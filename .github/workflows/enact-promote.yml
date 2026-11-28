@@ -22,7 +22,7 @@ jobs:
     env:
       ENACT_BIN_TAG: enact-bin-c139e9261c9480ef
       ENACT_BIN_SHA256: f63a1609f278b4e3111960a114c4204272191e0711860b24f252ce3ba53ce87e
-      ENACT_WORKFLOW_SHA256: sha256:f482dbb359de5dde12958619eb8cada926d53871c0e4b5ce226d2e7055fdc44f
+      ENACT_WORKFLOW_SHA256: sha256:9baadbf133bbc04357ef37d4227014d6f6bed334821c0473ca1931e4904dcb06
     steps:
       - name: Fetch and verify enact binary
         timeout-minutes: 5

@@ -66,7 +66,6 @@ jobs:
     if: ${{ inputs.matrix != '{"include":[]}' && inputs.matrix != '[]' && inputs.matrix != '' }}
     strategy:
       fail-fast: false
-      max-parallel: 20
       matrix: ${{ fromJson(inputs.matrix) }}
     runs-on: ${{ matrix.runs_on }}
     timeout-minutes: 90
@@ -428,17 +427,23 @@ jobs:
       timeout-minutes: 5
       run: |
         set -euo pipefail
-        mkdir -p bin/linux-x86_64
+        arch="$(uname -m)"
+        case "$arch" in
+          x86_64|amd64) arch="x86_64" ;;
+          aarch64|arm64) arch="aarch64" ;;
+          *) echo "unsupported arch: $arch" >&2; exit 1 ;;
+        esac
+        mkdir -p "bin/linux-${arch}"
         base="https://github.com/tonky/grafana/releases/download/enact-bin-c139e9261c9480ef"
-        curl -fsSL "$base/enact-linux-x86_64" -o bin/linux-x86_64/enact & _enact_fetch_p1=$!
-        curl -fsSL "$base/enve-linux-x86_64" -o bin/linux-x86_64/enve & _enact_fetch_p2=$!
-        curl -fsSL "$base/enact-ebpf-loader-linux-x86_64" -o bin/linux-x86_64/enact-ebpf-loader & _enact_fetch_p3=$!
+        curl -fsSL "$base/enact-linux-${arch}" -o "bin/linux-${arch}/enact" & _enact_fetch_p1=$!
+        curl -fsSL "$base/enve-linux-${arch}" -o "bin/linux-${arch}/enve" & _enact_fetch_p2=$!
+        curl -fsSL "$base/enact-ebpf-loader-linux-${arch}" -o "bin/linux-${arch}/enact-ebpf-loader" & _enact_fetch_p3=$!
         _enact_fetch_rc=0
         wait "$_enact_fetch_p1" || _enact_fetch_rc=$?
         wait "$_enact_fetch_p2" || _enact_fetch_rc=$?
         wait "$_enact_fetch_p3" || _enact_fetch_rc=$?
         [ "$_enact_fetch_rc" -eq 0 ] || exit "$_enact_fetch_rc"
-        chmod +x bin/linux-x86_64/enact bin/linux-x86_64/enve bin/linux-x86_64/enact-ebpf-loader
+        chmod +x "bin/linux-${arch}/enact" "bin/linux-${arch}/enve" "bin/linux-${arch}/enact-ebpf-loader"
     - name: Install committed enact & enve builds
       run: |
         P="$(uname -s | tr '[:upper:]' '[:lower:]' | sed 's/^darwin$/macos/')-$(uname -m | sed 's/^arm64$/aarch64/')"
@@ -827,6 +832,7 @@ jobs:
         ENACT_PREEMPTION_NOTICE_SEC: ${{ matrix.preemption_notice_sec }}
         ENACT_R2_BUCKET: ${{ secrets.R2_BUCKET || env.R2_BUCKET }}
         ENACT_RECORD: ${{ (github.event_name == 'workflow_dispatch' && inputs.warm_reach == 'true' && inputs.control_pin_required != 'true' && github.ref_name == github.event.repository.default_branch) && 'every' || (github.event_name == 'push' && github.ref_name == github.event.repository.default_branch || github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository && github.head_ref != github.event.repository.default_branch) && 'auto' || 'off' }}
+        ENACT_RUNNER_ALLOCATION: ${{ matrix.env.ENACT_RUNNER_ALLOCATION }}
         ENACT_RUNNER_TIER: ${{ matrix.runner_tier }}
         ENACT_SAME_REPO_PR: ${{ github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository && github.head_ref != github.event.repository.default_branch }}
         ENACT_SHARD_WEIGHTS: ${{ matrix.env.ENACT_SHARD_WEIGHTS || '' }}

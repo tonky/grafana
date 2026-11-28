@@ -58,25 +58,93 @@ pipeline: schema.#Pipeline & {
 			inputs: [".enact/ci.cue"]
 			fetch: """
 				set -euo pipefail
-				mkdir -p bin/linux-x86_64
+				arch="$(uname -m)"
+				case "$arch" in
+				  x86_64|amd64) arch="x86_64" ;;
+				  aarch64|arm64) arch="aarch64" ;;
+				  *) echo "unsupported arch: $arch" >&2; exit 1 ;;
+				esac
+				mkdir -p "bin/linux-${arch}"
 				base="https://github.com/tonky/grafana/releases/download/enact-bin-c139e9261c9480ef"
-				curl -fsSL "$base/enact-linux-x86_64" -o bin/linux-x86_64/enact
-				curl -fsSL "$base/enve-linux-x86_64" -o bin/linux-x86_64/enve
-				curl -fsSL "$base/enact-ebpf-loader-linux-x86_64" -o bin/linux-x86_64/enact-ebpf-loader
-				chmod +x bin/linux-x86_64/enact bin/linux-x86_64/enve bin/linux-x86_64/enact-ebpf-loader
+				curl -fsSL "$base/enact-linux-${arch}" -o "bin/linux-${arch}/enact"
+				curl -fsSL "$base/enve-linux-${arch}" -o "bin/linux-${arch}/enve"
+				curl -fsSL "$base/enact-ebpf-loader-linux-${arch}" -o "bin/linux-${arch}/enact-ebpf-loader"
+				chmod +x "bin/linux-${arch}/enact" "bin/linux-${arch}/enve" "bin/linux-${arch}/enact-ebpf-loader"
 				"""
 		}
 		allow_broad: branch_prefixes: ["mirror-broad/"]
+		budget: {enforce: false, untraced_tests: 100, wall_minutes: 30}
 		// Runner pools calibrated from measured Grafana/PostHog/n8n runs (agentic/KNOWLEDGE.md tonky-ci).
 		workers: {
-			standard: {
-				// Standard public capacity; one declared image shares the account quota.
+			github: {
+				// Standard x86_64 public capacity (20-VM quota_group). Public spill uses x64 only;
+				// self-hosted keeps mac1 ARM64 + ibp8/l7 x64 (avoids noisy ubuntu-24.04-arm VMs).
 				preset: "github-public", labels: ["ubuntu-26.04"], quota_group: "github-public"
 				tier: "on_demand", available: 20, cost_per_min: 0
 				// Calibrated from measured 58-87s cold preparation on ubuntu-24.04.
 				setup_overhead_sec: 80
 				throughput:         0.75
 				timeout_minutes:    90
+			}
+			"mac1": {
+				labels:          ["self-hosted", "Linux", "ARM64", "tonky-ci"]
+				host_id:         "mac1"
+				tier:            "dedicated"
+				available:       1
+				cost_per_min:    0.010
+				throughput:      1.35
+				timeout_minutes: 90
+				pool: {
+					cpus:      16
+					memory_mb: 36864
+					quantization: {
+						label_prefix:       "tonky-ci"
+						cpu_step:           1
+						memory_step_mb:     1024
+						runtime_reserve_mb: 2048
+						min: {cpus: 1, memory_mb: 4096}
+						max: {cpus: 6, memory_mb: 13312}
+						control: {cpus: 2, memory_mb: 6144}
+					}
+				}
+			}
+			"standard": {
+				labels:          ["self-hosted", "Linux", "X64", "tonky-ci"]
+				host_id:         "ibp8"
+				tier:            "dedicated"
+				available:       1
+				cost_per_min:    0.010
+				timeout_minutes: 90
+				pool: {
+					cpus:      14
+					memory_mb: 28672
+					quantization: {
+						label_prefix:       "tonky-ci"
+						cpu_step:           1
+						memory_step_mb:     1024
+						runtime_reserve_mb: 2048
+						min: {cpus: 1, memory_mb: 4096}
+						max: {cpus: 6, memory_mb: 13312}
+						control: {cpus: 2, memory_mb: 6144}
+					}
+				}
+			}
+			l7: {
+				// A second X64 host (16t, ~13 GiB free), up to 8c/8G allocations when idle.
+				// A gate lane holding l7 drains its dispatcher to zero.
+				labels: ["self-hosted", "Linux", "X64", "tonky-ci"], host_id: "l7", tier: "dedicated", available: 1, cost_per_min: 0.006, throughput: 0.95, timeout_minutes: 90
+				pool: {
+					cpus: 16, memory_mb: 13312
+					quantization: {
+						label_prefix:       "tonky-ci"
+						cpu_step:           1
+						memory_step_mb:     1024
+						runtime_reserve_mb: 2048
+						min: {cpus: 1, memory_mb: 4096}
+						max: {cpus: 8, memory_mb: 8192}
+						control: {cpus: 2, memory_mb: 6144}
+					}
+				}
 			}
 		}
 	}
