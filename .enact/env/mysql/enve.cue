@@ -17,7 +17,7 @@ profiles: dev: schema.#Profile & {
 		mysql: {
 			port:      3316
 			command:   "mysqld --no-defaults --datadir=\"$DATA_DIR\" --port=$PORT --socket=\"$SOCKET_DIR/mysql.sock\" --pid-file=\"$DATA_DIR/mysqld.pid\" --mysqlx=OFF --bind-address=127.0.0.1 --max-connections=500 --innodb-flush-log-at-trx-commit=0 --innodb-doublewrite=0 --innodb-flush-method=nosync --innodb-file-per-table=0 --skip-log-bin"
-			lifecycle: postStart: "helpers/mysql-setup.sh $PORT"
+			lifecycle: postStart: "../../../helpers/mysql-setup.sh $PORT"
 		}
 	}
 	environment: {

@@ -19,7 +19,7 @@ profiles: dev: schema.#Profile & {
 			extensions: [{pname: "pgvector", attr: "postgresql17Packages.pgvector"}]
 			port:       5442
 			command:    "postgres -D \"$DATA_DIR\" -k \"$SOCKET_DIR\" -p $PORT -c max_connections=200 -c fsync=off -c full_page_writes=off -c synchronous_commit=off"
-			lifecycle: postStart: "helpers/postgres-setup.sh $PORT"
+			lifecycle: postStart: "../../../helpers/postgres-setup.sh $PORT"
 		}
 	}
 	environment: {
