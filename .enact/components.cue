@@ -355,7 +355,7 @@ pipeline: {
 				"go.mod", "go.sum", "go.work", "go.work.sum", "Makefile", ".golangci.yml", ".air.toml",
 				".citools/**", "pkg/ruleguard.rules.go", "hack/**", "tools/**",
 				"scripts/ci/backend-tests/**", "scripts/go-workspace/**", "scripts/modowners/**", "scripts/openapi3/**",
-				"helpers/go-packages.sh", "helpers/go-test.sh", "helpers/go-lint.sh",
+				"helpers/go-packages.sh", "helpers/go-test.sh", "helpers/go-lint.sh", "helpers/k8s-codegen.sh",
 			]
 			depends_on:      ["root"]
 			workspace_scope: include: [
@@ -480,7 +480,7 @@ pipeline: {
 					},
 					{name: "swagger", command: "bash -c 'trap \"git checkout -- public/api-merged.json 2>/dev/null || true; rm -f public/api-spec.json\" EXIT; make swagger-gen'", filter: {include: ["pkg/api/**", "pkg/server/**", "pkg/services/ngalert/api/**"], on_empty: "skip"}, timeout: "15m"},
 					{name: "feature-toggles", command: "go test -run '^TestFeatureToggleFiles$' ./pkg/services/featuremgmt/ && git diff --exit-code -- pkg/services/featuremgmt/ ':!pkg/services/featuremgmt/toggles_gen_test.go' packages/grafana-data/src/types/featureToggles.gen.ts packages/grafana-runtime/src/internal/openFeature/ docs/sources/setup-grafana/configure-grafana/feature-toggles/index.md", filter: {include: ["pkg/services/featuremgmt/**"], on_empty: "skip"}, timeout: "5m"},
-					{name: "k8s-codegen", command: "bash -c 'pkgs=$(printf \"%s\\n\" {changed_files} | sed -n \"s|^pkg/apis/\\([^/]*\\)/.*|\\1|p; s|^apps/\\([^/]*\\)/pkg/.*|\\1|p; s|^apps/alerting/\\([^/]*\\)/pkg/.*|\\1|p\" | sort -u); if [ -n \"$pkgs\" ]; then for p in $pkgs; do ./hack/update-codegen.sh \"$p\"; done; else ./hack/update-codegen.sh; fi && git diff --exit-code -- pkg/apis pkg/generated apps'", filter: {include: ["pkg/apis/**", "pkg/generated/**", "apps/*/pkg/{apis,generated}/**", "apps/alerting/*/pkg/{apis,generated}/**"], on_empty: "skip"}, timeout: "15m"},
+					{name: "k8s-codegen", command: "helpers/k8s-codegen.sh {changed_files}", filter: {include: ["pkg/apis/**", "pkg/generated/**", "apps/*/pkg/{apis,generated}/**", "apps/alerting/*/pkg/{apis,generated}/**"], on_empty: "skip"}, timeout: "15m"},
 				]
 			}).out
 			test: {command: "helpers/go-test.sh backend {shard_index} {shard_total} {targets}", timeout: "45m"}

@@ -1562,6 +1562,7 @@ jobs:
           helpers/go-packages.sh
           helpers/go-test.sh
           helpers/go-lint.sh
+          helpers/k8s-codegen.sh
           package.json
           pnpm-lock.yaml
           pnpm-workspace.yaml
@@ -1873,6 +1874,7 @@ jobs:
           helpers/go-packages.sh
           helpers/go-test.sh
           helpers/go-lint.sh
+          helpers/k8s-codegen.sh
           package.json
           pnpm-lock.yaml
           pnpm-workspace.yaml
@@ -3002,6 +3004,7 @@ jobs:
           helpers/go-packages.sh
           helpers/go-test.sh
           helpers/go-lint.sh
+          helpers/k8s-codegen.sh
           package.json
           pnpm-lock.yaml
           pnpm-workspace.yaml
@@ -3328,6 +3331,7 @@ jobs:
           helpers/go-packages.sh
           helpers/go-test.sh
           helpers/go-lint.sh
+          helpers/k8s-codegen.sh
           package.json
           pnpm-lock.yaml
           pnpm-workspace.yaml
