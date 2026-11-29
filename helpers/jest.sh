@@ -109,6 +109,25 @@ all_test_files() {
     return 0
 }
 
+if [[ ${#targets[@]} -eq 0 && -n "${ENACT_FOOTPRINT_DIR:-}" && "$(uname -s)" == Linux && "${JEST_LIST:-}" != 1 ]]; then
+    list_args=("${args[@]}" "--shard=${shard_index}/${shard_total}")
+    [[ "${shard_index}" -gt 1 ]] && list_args+=(--passWithNoTests)
+    project_pwd="$(pwd -P)"
+    while IFS= read -r listed_file; do
+        [[ -n "${listed_file}" ]] || continue
+        listed_file="${listed_file#"${project_pwd}/"}"
+        [[ -f "${listed_file}" ]] && targets+=("${listed_file}")
+    done < <(pnpm exec jest "${list_args[@]}" --listTests)
+    if [[ ${#targets[@]} -eq 0 ]]; then
+        if [[ "${shard_index}" -gt 1 ]]; then
+            echo "jest.sh: shard ${shard_index}/${shard_total} drew no test file (more shards than files): ran nothing" >&2
+            exit 0
+        fi
+        echo "jest.sh: shard ${shard_index}/${shard_total} listed no test files" >&2
+        exit 1
+    fi
+fi
+
 if [[ ${#targets[@]} -gt 0 ]]; then
     echo "🧪 jest (${project}): tests related to ${#targets[@]} file(s)" >&2
     # Recording: each wanted target traced alone; jest-attribution.cjs tells enact the tests
@@ -121,7 +140,7 @@ if [[ ${#targets[@]} -gt 0 ]]; then
         # (e.g. conf/defaults.ini) never forces 280+ cold per-file Jest boots per shard.
         # Full warm/bootstrap runs set ENACT_RECORD=every (or ENACT_JEST_MAX_TRACE=0).
         max_trace="${ENACT_JEST_MAX_TRACE:-4}"
-        [[ "${ENACT_RECORD:-}" == "every" || -z "${ENACT_FOOTPRINT_TARGETS:-}" ]] && max_trace=0
+        [[ "${ENACT_RECORD:-}" == "every" ]] && max_trace=0
         for target in "${targets[@]}"; do
             rel_target="${target#./}"
             [[ "${project}" == "." ]] || rel_target="${project}/${rel_target}"
