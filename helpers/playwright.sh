@@ -117,6 +117,17 @@ allocate_port() {
 # What e2e:build builds (this component's `build` job, which `test` needs): enact builds it
 # once per run, or restores it in CI, before any shard starts.
 require_built() {
+    # data/plugins-bundled is cached separately via `catalog-plugins-data` (not inside the
+    # e2e:build outputs archive). Verify the exact host OS/arch stamp; if missed or evicted,
+    # rebuild cleanly here.
+    local goos goarch platform_stamp
+    goos="$(go env GOOS)"
+    goarch="$(go env GOARCH)"
+    platform_stamp="data/plugins-bundled/.platform-${goos}-${goarch}.stamp"
+    if [[ ! -f "${platform_stamp}" ]]; then
+        echo "playwright.sh: data/plugins-bundled missing ${platform_stamp}; running make build-catalog-plugins-data" >&2
+        make build-catalog-plugins-data
+    fi
     local missing=()
     for path in bin/grafana public/build public/build-swagger/assets-manifest.json data/plugins-bundled; do
         [[ -e "${path}" ]] || missing+=("${path}")
@@ -137,7 +148,7 @@ require_built() {
     # start-server runs `make build-catalog-plugins-data`, whose stamp is older than the
     # Makefile and the scripts it depends on in a checkout made after the build (a restore):
     # make would download the plugins again, under every shard's running server.
-    touch data/plugins-bundled/.platform-*.stamp
+    touch "${platform_stamp}"
 }
 
 ensure_server() {

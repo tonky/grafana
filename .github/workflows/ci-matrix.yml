@@ -434,7 +434,7 @@ jobs:
           *) echo "unsupported arch: $arch" >&2; exit 1 ;;
         esac
         mkdir -p "bin/linux-${arch}"
-        base="https://github.com/tonky/grafana/releases/download/enact-bin-ecb3f94db7e9d7fc"
+        base="https://github.com/tonky/grafana/releases/download/enact-bin-c236695c54eb21f3"
         curl -fsSL "$base/enact-linux-${arch}" -o "bin/linux-${arch}/enact" & _enact_fetch_p1=$!
         curl -fsSL "$base/enve-linux-${arch}" -o "bin/linux-${arch}/enve" & _enact_fetch_p2=$!
         curl -fsSL "$base/enact-ebpf-loader-linux-${arch}" -o "bin/linux-${arch}/enact-ebpf-loader" & _enact_fetch_p3=$!
@@ -531,7 +531,7 @@ jobs:
       if: ${{ (toJson(matrix.output_keys) != 'null') && !steps.skip.outputs.hit && steps.outputs-host-recover.outputs.cache-hit != 'true' }}
       run: |-
         cat > "$ENACT_OUTPUTS_PRODUCERS_FILE" <<'PRODUCERS_JSON'
-        {"e2e--build":{"job":"e2e:build","paths":"bin/grafana\npublic/build\npublic/build-swagger\npublic/app/plugins/datasource/*/dist\ne2e-playwright/test-plugins/*/dist\ndata/plugins-bundled\n.enact/state/outputs/e2e--build.key\n.enact/state/outputs/e2e--build.manifest-v1.json"}}
+        {"e2e--build":{"job":"e2e:build","paths":"bin/grafana\npublic/build\npublic/build-swagger\npublic/app/plugins/datasource/*/dist\ne2e-playwright/test-plugins/*/dist\n.enact/state/outputs/e2e--build.key\n.enact/state/outputs/e2e--build.manifest-v1.json"}}
         PRODUCERS_JSON
       env:
         ENACT_OUTPUTS_PRODUCERS_FILE: ${{ runner.temp }}/enact-outputs-producers.json
@@ -579,6 +579,18 @@ jobs:
             /tmp/.cache/uv
             /tmp/.cache/pip
           restore-keys: ${{ runner.os }}-${{ runner.arch }}-python-v2-
+      - name: Restore Go module cache
+        id: go_mod_l1_cache
+        if: ${{ (contains(matrix.technology, 'go') && steps.runner_caches.outputs.host == '' && hashFiles('**/go.mod', '**/go.sum', 'go.work', 'go.work.sum') != '') && !steps.skip.outputs.hit && steps.outputs-host-recover.outputs.cache-hit != 'true' }}
+        continue-on-error: true
+        uses: actions/cache/restore@v6
+        with:
+          key: ${{ runner.os }}-${{ runner.arch }}-go-mod-seed-${{ hashFiles('**/go.mod', '**/go.sum', 'go.work', 'go.work.sum') }}
+          path: /tmp/go/pkg/mod
+          restore-keys: |-
+            ${{ runner.os }}-${{ runner.arch }}-go-mod-seed-
+            ${{ runner.os }}-${{ runner.arch }}-go-mod-${{ hashFiles('**/go.mod', '**/go.sum', 'go.work', 'go.work.sum') }}
+            ${{ runner.os }}-${{ runner.arch }}-go-mod-
       - name: Restore Go build cache
         id: go_l1_cache
         if: ${{ (contains(matrix.technology, 'go') && steps.runner_caches.outputs.host == '' && hashFiles('**/go.mod', '**/go.sum') != '') && !steps.skip.outputs.hit && steps.outputs-host-recover.outputs.cache-hit != 'true' }}
@@ -586,9 +598,7 @@ jobs:
         uses: actions/cache/restore@v6
         with:
           key: ${{ runner.os }}-go-${{ hashFiles('**/go.mod', '**/go.sum') }}-${{ github.sha }}
-          path: |-
-            /tmp/go-build
-            /tmp/go/pkg/mod
+          path: /tmp/go-build
           restore-keys: |-
             ${{ runner.os }}-${{ runner.arch }}-go-seed-${{ hashFiles('go.mod', 'go.sum', 'go.work', 'go.work.sum', 'enve.lock') }}
             ${{ runner.os }}-${{ runner.arch }}-go-seed-
@@ -608,6 +618,15 @@ jobs:
           restore-keys: |-
             ${{ runner.os }}-${{ runner.arch }}-node-v4-${{ hashFiles('package.json', 'pnpm-lock.yaml', 'enve.lock', 'pnpm-workspace.yaml') }}
             ${{ runner.os }}-${{ runner.arch }}-node-v4-
+      - name: Restore Cache [Bundled catalog plugins data]
+        id: cache_catalog_plugins_data
+        if: ${{ (contains(format(',{0},', matrix.caches), ',catalog-plugins-data,')) && !steps.skip.outputs.hit && steps.outputs-host-recover.outputs.cache-hit != 'true' }}
+        continue-on-error: true
+        uses: actions/cache/restore@v6
+        with:
+          key: catalog-plugins-data-1-${{ runner.arch }}-${{ runner.os }}-${{ hashFiles('package.json', 'scripts/download-catalog-plugins.sh', 'scripts/catalog-plugins-defaults', 'Makefile') }}
+          path: data/plugins-bundled
+          restore-keys: catalog-plugins-data-1-${{ runner.arch }}-${{ runner.os }}-
       - name: Restore Built Outputs (e2e:build)
         id: outputs-e2e--build
         if: ${{ (matrix.output_keys['e2e--build'] != '' && steps.outputs-host.outputs['e2e--build'] != 'true' && steps.outputs-remote.outputs['e2e--build'] != 'true') && !steps.skip.outputs.hit && steps.outputs-host-recover.outputs.cache-hit != 'true' }}
@@ -621,7 +640,6 @@ jobs:
             public/build-swagger
             public/app/plugins/datasource/*/dist
             e2e-playwright/test-plugins/*/dist
-            data/plugins-bundled
             .enact/state/outputs/e2e--build.key
             .enact/state/outputs/e2e--build.manifest-v1.json
       - name: Download the Reach Map
@@ -812,7 +830,7 @@ jobs:
       if: ${{ (hashFiles('package.json') != '' && (contains(matrix.technology, 'typescript') || contains(matrix.technology, 'javascript') || contains(matrix.technology, 'node'))) && !steps.skip.outputs.hit && steps.outputs-host-recover.outputs.cache-hit != 'true' }}
       run: enact ci deps install node --manager pnpm --filters
       env:
-        ENACT_ENVIRONMENT_FILE: enve.cue
+        ENACT_ENVIRONMENT_FILE: .enact/env/js/enve.cue
         ENACT_MATRIX_FILTER_ARGS: ${{ matrix.filter_args }}
     - name: Execute Component Task
       if: ${{ !steps.skip.outputs.hit && steps.outputs-host-recover.outputs.cache-hit != 'true' }}
@@ -970,9 +988,14 @@ jobs:
         uses: actions/cache/save@v6
         with:
           key: ${{ steps.go_l1_cache.outputs.cache-primary-key }}
-          path: |-
-            /tmp/go-build
-            /tmp/go/pkg/mod
+          path: /tmp/go-build
+      - name: Save Cache [Bundled catalog plugins data]
+        if: ${{ ((env.ENACT_SAVE_EVENT == 'true' && contains(format(',{0},', matrix.caches), ',catalog-plugins-data,') && (matrix.shard_index == '' || matrix.shard_index == 1 || matrix.shard_index == '1')) && github.event_name != 'pull_request' && steps.cache_catalog_plugins_data.outputs.cache-hit != 'true') && !steps.skip.outputs.hit && steps.outputs-host-recover.outputs.cache-hit != 'true' }}
+        continue-on-error: true
+        uses: actions/cache/save@v6
+        with:
+          key: ${{ steps.cache_catalog_plugins_data.outputs.cache-primary-key }}
+          path: data/plugins-bundled
     - name: Save Built Outputs to the Host Cache
       if: ${{ success() && steps.runner_caches.outputs.host != '' && !steps.skip.outputs.hit && matrix.output_key != '' }}
       continue-on-error: true

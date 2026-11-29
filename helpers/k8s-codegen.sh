@@ -32,7 +32,14 @@ if [[ $# -eq 0 ]]; then
     resolve_codegen_pkg
     CODEGEN_VERIFY=1 make gen-apps
     ./hack/update-codegen.sh
-    git diff --exit-code -- pkg/apis pkg/generated apps
+    git diff --exit-code -- pkg/apis pkg/apimachinery/apis pkg/apimachinery/generated pkg/generated apps
+    exit 0
+fi
+
+if [[ "${1:-}" == "--common" || "${1:-}" == "common" ]]; then
+    resolve_codegen_pkg
+    ./hack/update-codegen.sh common
+    git diff --exit-code -- pkg/apimachinery/apis pkg/apimachinery/generated
     exit 0
 fi
 
@@ -117,4 +124,4 @@ if [[ ${#k8s_pkgs[@]} -gt 0 ]]; then
     fi
 fi
 
-git diff --exit-code -- pkg/apis pkg/generated apps
+git diff --exit-code -- pkg/apis pkg/apimachinery/apis pkg/apimachinery/generated pkg/generated apps

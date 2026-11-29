@@ -353,6 +353,7 @@ pipeline: {
 
 		"go-root": {
 			title: "Go workspace and tooling", technology: "go", root: "."
+			environment_file: ".enact/env/go/enve.cue"
 			watch_paths: [
 				"go.mod", "go.sum", "go.work", "go.work.sum", "Makefile", ".golangci.yml", ".air.toml",
 				".citools/**", "pkg/ruleguard.rules.go", "hack/**", "tools/**",
@@ -373,7 +374,7 @@ pipeline: {
 				tasks: [
 					{name: "modowners", command: "go run scripts/modowners/modowners.go check go.mod", filter: {include: ["go.mod", "scripts/modowners/**"], on_empty: "skip"}, timeout: "5m"},
 					(goWorkspaceVerify & {_include: ["go.mod", "go.sum", "go.work", "go.work.sum", "scripts/go-workspace/**"]}).out,
-					{name: "k8s-codegen", command: "./hack/update-codegen.sh common && git diff --exit-code -- pkg/apimachinery/apis pkg/apimachinery/generated", filter: {include: ["hack/**"], on_empty: "skip"}, timeout: "10m"},
+					{name: "k8s-codegen", command: "helpers/k8s-codegen.sh --common", filter: {include: ["hack/**"], on_empty: "skip"}, timeout: "10m"},
 					(shellcheckVerify).out,
 				]
 			}
@@ -381,6 +382,7 @@ pipeline: {
 
 		"js-root": {
 			title: "pnpm workspace and frontend tooling", technology: "typescript", root: "."
+			environment_file: ".enact/env/js/enve.cue"
 			watch_paths: [
 				"package.json", "pnpm-lock.yaml", "pnpm-workspace.yaml", "patches/**",
 				"nx.json", "project.json", ".nvmrc", ".browserslistrc",
@@ -428,6 +430,7 @@ pipeline: {
 
 		base: {
 			title: "Go platform modules", kind: "library", domain: "backend", technology: "go", root: "."
+			environment_file: ".enact/env/go/enve.cue"
 			watch_paths: [for m in baseModules {"\(m)/**"}]
 			depends_on:  ["go-root"]
 			resources:        {cpus: 4, memory_mb: 8192}
@@ -437,7 +440,7 @@ pipeline: {
 			jobs: lint: (goLint & {
 				_more: [
 					(goWorkspaceVerify & {_include: [for m in baseModules {"\(m)/go.{mod,sum}"}]}).out,
-					{name: "k8s-codegen", command: "./hack/update-codegen.sh common && git diff --exit-code -- pkg/apimachinery/apis pkg/apimachinery/generated", filter: {include: ["pkg/apimachinery/apis/**", "pkg/apimachinery/generated/**"], on_empty: "skip"}, timeout: "10m"},
+					{name: "k8s-codegen", command: "helpers/k8s-codegen.sh --common", filter: {include: ["pkg/apimachinery/apis/**", "pkg/apimachinery/generated/**"], on_empty: "skip"}, timeout: "10m"},
 				]
 			}).out
 			test: {command: "helpers/go-test.sh base {shard_index} {shard_total} {targets}", timeout: "30m"}
@@ -451,6 +454,7 @@ pipeline: {
 
 		backend: {
 			title: "Go backend (root module and apps)", kind: "service", domain: "backend", technology: "go", root: "."
+			environment_file: ".enact/env/go/enve.cue"
 			uses: [{protocol: "ipc", target: "base", title: "Uses apimachinery, apiserver & unified storage"}]
 			watch_paths:      backendSources
 			depends_on:       ["go-root", "base"]
@@ -490,6 +494,7 @@ pipeline: {
 		for db, dbServices in databases {
 			"integration-\(db)": {
 				title: "Integration tests (\(db))", kind: "verification", domain: "verification", technology: "go", root: "."
+				environment_file: [if db == "postgres" {".enact/env/pg/enve.cue"}, if db == "mysql" {".enact/env/mysql/enve.cue"}, ".enact/env/go/enve.cue"][0]
 				watch_paths:     list.Concat([backendSources, databaseSetup[db]])
 				depends_on:      ["go-root", "base"]
 				workspace_scope: include: backendTrees
@@ -514,6 +519,7 @@ pipeline: {
 		for name, p in packages {
 			(name): {
 				title: "\(name) package", kind: "library", domain: "packages", technology: "typescript", root: "packages/\(p.dir)"
+				environment_file: ".enact/env/js/enve.cue"
 				depends_on: list.Concat([["js-root"], p.deps])
 				if p.typecheck {jobs: typecheck: tscJob & {_command: "pnpm run typecheck"}}
 				jobs: lint: (frontendLint & {
@@ -543,6 +549,7 @@ pipeline: {
 
 		"@grafana/test-utils": {
 			title: "@grafana/test-utils package", technology: "typescript", root: "packages/grafana-test-utils"
+			environment_file: ".enact/env/js/enve.cue"
 			depends_on: ["js-root", "@grafana/api-clients", "@grafana/runtime"]
 			resources:  jestResources
 			jobs: typecheck: tscJob & {_command: "pnpm run typecheck"}
@@ -560,6 +567,7 @@ pipeline: {
 
 		"@grafana/plugin-configs": {
 			title: "@grafana/plugin-configs package", technology: "typescript", root: "packages/grafana-plugin-configs"
+			environment_file: ".enact/env/js/enve.cue"
 			depends_on: ["js-root"]
 			jobs: lint: (frontendLint & {
 				_up: "../../"
@@ -572,6 +580,7 @@ pipeline: {
 		for name, p in plugins {
 			(name): {
 				title: "\(name) (decoupled plugin)", kind: "addon", domain: "plugins", technology: "typescript", root: "public/app/plugins/datasource/\(p.dir)"
+				environment_file: ".enact/env/js/enve.cue"
 				depends_on: list.Concat([["js-root"], p.deps])
 				jobs: typecheck: tscJob & {_command: "../../../../../helpers/plugin-typecheck.sh ."}
 				jobs: lint: (frontendLint & {
@@ -595,6 +604,7 @@ pipeline: {
 
 		frontend: {
 			title: "Frontend app", kind: "app", domain: "frontend", technology: "typescript", root: "."
+			environment_file: ".enact/env/js/enve.cue"
 			uses: [{protocol: "http", target: "backend", title: "Queries dashboards, alerting & datasource APIs"}]
 			watch_paths: [
 				"public/app/{api,core,extensions,features,routes,store,types}/**",
@@ -667,6 +677,7 @@ pipeline: {
 
 		"dashboard-golden": {
 			title: "Dashboard migration golden files", technology: ["go", "typescript"], root: "."
+			environment_file: ".enact/env/go-js/enve.cue"
 			watch_paths: list.Concat([["apps/dashboard/Makefile", "apps/dashboard/go.mod", "apps/dashboard/go.sum", "apps/dashboard/pkg/apis/**", "apps/dashboard/pkg/migration/**", "public/app/features/dashboard/**", "public/app/features/dashboard-scene/**", "helpers/dashboard-golden.sh"], goldenTests])
 			depends_on:       ["js-root", "go-root", "base", "@grafana/data", "@grafana/schema"]
 			resources:        {cpus: 4, memory_mb: 8192}
@@ -686,6 +697,7 @@ pipeline: {
 
 		e2e: {
 			title: "End-to-end tests (Playwright)", kind: "verification", domain: "verification", root: "e2e-playwright"
+			environment_file: ".enact/env/e2e/enve.cue"
 			watch_paths: ["e2e-playwright/**", "playwright.config.ts", "playwright.storybook.config.ts", "helpers/playwright.sh", "helpers/e2e-build.sh"]
 			depends_on:  ["backend", "frontend", "@grafana-plugins/grafana-azure-monitor-datasource", "@grafana-plugins/grafana-testdata-datasource", "@grafana-plugins/graphite"]
 			resources:   {cpus: 4, memory_mb: 8192}
@@ -695,7 +707,7 @@ pipeline: {
 				build: {
 					services: false, resources: {cpus: 4, memory_mb: 10240}
 					outputs: {
-						paths: ["bin/grafana", "public/build", "public/build-swagger", "public/app/plugins/datasource/*/dist", "e2e-playwright/test-plugins/*/dist", "data/plugins-bundled"]
+						paths: ["bin/grafana", "public/build", "public/build-swagger", "public/app/plugins/datasource/*/dist", "e2e-playwright/test-plugins/*/dist"]
 						key:   ["*", "patches/**", "apps/**", "cue.mod/**", "kinds/**", "packages/**", "pkg/**", "public/**", "scripts/**", "e2e-playwright/test-plugins/**", "helpers/e2e-build.sh"]
 					}
 					tasks: [{command: "../helpers/e2e-build.sh", timeout: "40m"}]
@@ -728,6 +740,7 @@ pipeline: {
 
 		repository: {
 			title: "Docs, packaging, upstream CI and dev setups", root: "."
+			environment_file: ".enact/env/go/enve.cue"
 			watch_paths: [
 				"*.md", "LICENSE", "docs/**", "contribute/**", ".changelog-archive/**",
 				".github/**", ".claude/**", ".vscode/**", ".zed/**", ".vim/**",

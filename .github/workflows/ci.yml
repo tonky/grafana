@@ -596,7 +596,7 @@ jobs:
           *) echo "unsupported arch: $arch" >&2; exit 1 ;;
         esac
         mkdir -p "bin/linux-${arch}"
-        base="https://github.com/tonky/grafana/releases/download/enact-bin-ecb3f94db7e9d7fc"
+        base="https://github.com/tonky/grafana/releases/download/enact-bin-c236695c54eb21f3"
         curl -fsSL "$base/enact-linux-${arch}" -o "bin/linux-${arch}/enact" & _enact_fetch_p1=$!
         curl -fsSL "$base/enve-linux-${arch}" -o "bin/linux-${arch}/enve" & _enact_fetch_p2=$!
         curl -fsSL "$base/enact-ebpf-loader-linux-${arch}" -o "bin/linux-${arch}/enact-ebpf-loader" & _enact_fetch_p3=$!
@@ -983,7 +983,7 @@ jobs:
     - test
     - build-outputs
     - test-built
-    if: always()
+    if: always() && !(github.event_name == 'workflow_dispatch' && inputs.seed_caches == 'true')
     runs-on: ubuntu-26.04
     timeout-minutes: 5
     steps:
@@ -1267,6 +1267,7 @@ jobs:
       contents: read
     needs:
     - detect
+    if: ${{ !(github.event_name == 'workflow_dispatch' && inputs.seed_caches == 'true') }}
     runs-on:
     - self-hosted
     - Linux
@@ -1947,7 +1948,7 @@ jobs:
           *) echo "unsupported arch: $arch" >&2; exit 1 ;;
         esac
         mkdir -p "bin/linux-${arch}"
-        base="https://github.com/tonky/grafana/releases/download/enact-bin-ecb3f94db7e9d7fc"
+        base="https://github.com/tonky/grafana/releases/download/enact-bin-c236695c54eb21f3"
         curl -fsSL "$base/enact-linux-${arch}" -o "bin/linux-${arch}/enact" & _enact_fetch_p1=$!
         curl -fsSL "$base/enve-linux-${arch}" -o "bin/linux-${arch}/enve" & _enact_fetch_p2=$!
         curl -fsSL "$base/enact-ebpf-loader-linux-${arch}" -o "bin/linux-${arch}/enact-ebpf-loader" & _enact_fetch_p3=$!
@@ -2073,10 +2074,10 @@ jobs:
         AWS_ACCESS_KEY_ID: ${{ secrets.R2_READ_ACCESS_KEY_ID || env.R2_READ_ACCESS_KEY_ID }}
         AWS_REGION: auto
         AWS_SECRET_ACCESS_KEY: ${{ secrets.R2_READ_SECRET_ACCESS_KEY || env.R2_READ_SECRET_ACCESS_KEY }}
-        ENACT_ENVIRONMENT_DIRS: "[\".\",\"e2e-playwright\",\"packages/grafana-alerting\",\"packages/grafana-api-clients\",\"packages/grafana-data\",\"packages/grafana-e2e-selectors\",\"packages/grafana-eslint-rules\",\"packages/grafana-flamegraph\",\"packages/grafana-i18n\",\"packages/grafana-o11y-ds-frontend\",\"packages/grafana-openapi\",\"packages/grafana-plugin-compat\",\"packages/grafana-plugin-configs\",\"packages/grafana-runtime\",\"packages/grafana-schema\",\"packages/grafana-sql\",\"packages/grafana-test-utils\",\"packages/grafana-ui\",\"public/app/plugins/datasource/azuremonitor\",\"public/app/plugins/datasource/grafana-testdata-datasource\",\"public/app/plugins/datasource/graphite\"]"
-        ENACT_ENVIRONMENT_FILES: "[]"
+        ENACT_ENVIRONMENT_DIRS: "[]"
+        ENACT_ENVIRONMENT_FILES: "[\".enact/env/e2e/enve.cue\",\".enact/env/go/enve.cue\",\".enact/env/js/enve.cue\"]"
         ENACT_JOB_SERVICES: ""
-        ENACT_PREPARE_ENVIRONMENT_FILES: "[\"enve.cue\"]"
+        ENACT_PREPARE_ENVIRONMENT_FILES: "[\".enact/env/js/enve.cue\"]"
         ENACT_R2_BUCKET: ${{ secrets.R2_BUCKET || env.R2_BUCKET }}
         ENVE_CACHE_CONCURRENCY: "16"
     - name: Check enve Stores into the Host Cache
@@ -2086,7 +2087,7 @@ jobs:
       if: ${{ (hashFiles('package.json') != '' && steps.stage_plan.outputs.stage_needs_node == 'true') && steps.stage_plan.outputs.stage_has_work == 'true' }}
       run: enact ci deps install node --manager pnpm
       env:
-        ENACT_ENVIRONMENT_FILE: enve.cue
+        ENACT_ENVIRONMENT_FILE: .enact/env/js/enve.cue
     - name: Verify Pipeline Contracts (enact check --contracts)
       run: |-
         ENACT_BIN=""
@@ -2562,7 +2563,7 @@ jobs:
           *) echo "unsupported arch: $arch" >&2; exit 1 ;;
         esac
         mkdir -p "bin/linux-${arch}"
-        base="https://github.com/tonky/grafana/releases/download/enact-bin-ecb3f94db7e9d7fc"
+        base="https://github.com/tonky/grafana/releases/download/enact-bin-c236695c54eb21f3"
         curl -fsSL "$base/enact-linux-${arch}" -o "bin/linux-${arch}/enact" & _enact_fetch_p1=$!
         curl -fsSL "$base/enve-linux-${arch}" -o "bin/linux-${arch}/enve" & _enact_fetch_p2=$!
         curl -fsSL "$base/enact-ebpf-loader-linux-${arch}" -o "bin/linux-${arch}/enact-ebpf-loader" & _enact_fetch_p3=$!
@@ -2656,7 +2657,7 @@ jobs:
     name: Run Tests
     needs:
     - detect
-    if: ${{ needs.detect.outputs.matrix != '{"include":[]}' && needs.detect.outputs.matrix != '[]' && needs.detect.outputs.matrix != '' }}
+    if: ${{ needs.detect.outputs.matrix != '{"include":[]}' && needs.detect.outputs.matrix != '[]' && needs.detect.outputs.matrix != '' && !(github.event_name == 'workflow_dispatch' && inputs.seed_caches == 'true') }}
     uses: ./.github/workflows/ci-matrix.yml
     with:
       control_checkout_sha: ${{ inputs.control_checkout_sha }}
@@ -2679,7 +2680,7 @@ jobs:
     needs:
     - detect
     - build-outputs
-    if: ${{ !cancelled() && !failure() && needs.detect.outputs.built != '{"include":[]}' && needs.detect.outputs.built != '[]' && needs.detect.outputs.built != '' }}
+    if: ${{ !cancelled() && !failure() && needs.detect.outputs.built != '{"include":[]}' && needs.detect.outputs.built != '[]' && needs.detect.outputs.built != '' && !(github.event_name == 'workflow_dispatch' && inputs.seed_caches == 'true') }}
     uses: ./.github/workflows/ci-matrix.yml
     with:
       control_checkout_sha: ${{ inputs.control_checkout_sha }}
@@ -3407,7 +3408,7 @@ jobs:
           *) echo "unsupported arch: $arch" >&2; exit 1 ;;
         esac
         mkdir -p "bin/linux-${arch}"
-        base="https://github.com/tonky/grafana/releases/download/enact-bin-ecb3f94db7e9d7fc"
+        base="https://github.com/tonky/grafana/releases/download/enact-bin-c236695c54eb21f3"
         curl -fsSL "$base/enact-linux-${arch}" -o "bin/linux-${arch}/enact" & _enact_fetch_p1=$!
         curl -fsSL "$base/enve-linux-${arch}" -o "bin/linux-${arch}/enve" & _enact_fetch_p2=$!
         curl -fsSL "$base/enact-ebpf-loader-linux-${arch}" -o "bin/linux-${arch}/enact-ebpf-loader" & _enact_fetch_p3=$!
@@ -3442,16 +3443,23 @@ jobs:
             .enact/state/pnpm-cache
             node_modules/.cache
           restore-keys: ${{ runner.os }}-${{ runner.arch }}-node-v4-
-      - name: Restore Go build & module seed cache
+      - name: Restore Go module seed cache
+        id: go_mod_l1_cache
+        if: hashFiles('**/go.mod', '**/go.sum', 'go.work', 'go.work.sum') != '' && steps.runner_caches.outputs.host == ''
+        continue-on-error: true
+        uses: actions/cache/restore@v6
+        with:
+          key: ${{ runner.os }}-${{ runner.arch }}-go-mod-seed-${{ hashFiles('**/go.mod', '**/go.sum', 'go.work', 'go.work.sum') }}
+          path: /tmp/go/pkg/mod
+          restore-keys: ${{ runner.os }}-${{ runner.arch }}-go-mod-seed-
+      - name: Restore Go build seed cache
         id: go_l1_cache
         if: hashFiles('go.mod', 'go.sum', 'go.work', 'go.work.sum', 'enve.lock') != '' && steps.runner_caches.outputs.host == ''
         continue-on-error: true
         uses: actions/cache/restore@v6
         with:
           key: ${{ runner.os }}-${{ runner.arch }}-go-seed-${{ hashFiles('go.mod', 'go.sum', 'go.work', 'go.work.sum', 'enve.lock') }}
-          path: |-
-            /tmp/go-build
-            /tmp/go/pkg/mod
+          path: /tmp/go-build
           restore-keys: ${{ runner.os }}-${{ runner.arch }}-go-seed-
     - name: Record Restored Package Caches
       if: steps.runner_caches.outputs.host == '' && steps.node_l1_cache.outputs.cache-hit != 'true' && github.event_name != 'pull_request'
@@ -3464,29 +3472,29 @@ jobs:
           node_l1_cache node_modules/.cache
         ENACT_CACHE_HITS: node_l1_cache=${{ steps.node_l1_cache.outputs.cache-hit }}
     - name: Pull Dependencies via enve
-      if: ${{ steps.node_l1_cache.outputs.cache-hit != 'true' || steps.go_l1_cache.outputs.cache-hit != 'true' && hashFiles('**/go.mod', '**/go.sum') != '' }}
+      if: ${{ steps.node_l1_cache.outputs.cache-hit != 'true' || (steps.go_l1_cache.outputs.cache-hit != 'true' || steps.go_mod_l1_cache.outputs.cache-hit != 'true') && hashFiles('**/go.mod', '**/go.sum') != '' }}
       run: enact ci deps pull --remote signed
       env:
         AWS_ACCESS_KEY_ID: ${{ secrets.R2_READ_ACCESS_KEY_ID || env.R2_READ_ACCESS_KEY_ID }}
         AWS_REGION: auto
         AWS_SECRET_ACCESS_KEY: ${{ secrets.R2_READ_SECRET_ACCESS_KEY || env.R2_READ_SECRET_ACCESS_KEY }}
-        ENACT_ENVIRONMENT_DIRS: "[\".\",\"e2e-playwright\",\"packages/grafana-alerting\",\"packages/grafana-api-clients\",\"packages/grafana-data\",\"packages/grafana-e2e-selectors\",\"packages/grafana-eslint-rules\",\"packages/grafana-flamegraph\",\"packages/grafana-i18n\",\"packages/grafana-o11y-ds-frontend\",\"packages/grafana-openapi\",\"packages/grafana-plugin-compat\",\"packages/grafana-plugin-configs\",\"packages/grafana-runtime\",\"packages/grafana-schema\",\"packages/grafana-sql\",\"packages/grafana-test-utils\",\"packages/grafana-ui\",\"public/app/plugins/datasource/azuremonitor\",\"public/app/plugins/datasource/grafana-testdata-datasource\",\"public/app/plugins/datasource/graphite\"]"
-        ENACT_ENVIRONMENT_FILES: "[]"
+        ENACT_ENVIRONMENT_DIRS: "[]"
+        ENACT_ENVIRONMENT_FILES: "[\".enact/env/e2e/enve.cue\",\".enact/env/go-js/enve.cue\",\".enact/env/go/enve.cue\",\".enact/env/js/enve.cue\",\".enact/env/mysql/enve.cue\",\".enact/env/pg/enve.cue\"]"
         ENACT_JOB_SERVICES: mysql,postgres
-        ENACT_PREPARE_ENVIRONMENT_FILES: "[\"enve.cue\"]"
+        ENACT_PREPARE_ENVIRONMENT_FILES: "[\".enact/env/js/enve.cue\"]"
         ENACT_R2_BUCKET: ${{ secrets.R2_BUCKET || env.R2_BUCKET }}
         ENVE_CACHE_CONCURRENCY: "16"
     - name: Check enve Stores into the Host Cache
-      if: ${{ steps.runner_caches.outputs.host != '' && (steps.node_l1_cache.outputs.cache-hit != 'true' || steps.go_l1_cache.outputs.cache-hit != 'true' && hashFiles('**/go.mod', '**/go.sum') != '') }}
+      if: ${{ steps.runner_caches.outputs.host != '' && (steps.node_l1_cache.outputs.cache-hit != 'true' || (steps.go_l1_cache.outputs.cache-hit != 'true' || steps.go_mod_l1_cache.outputs.cache-hit != 'true') && hashFiles('**/go.mod', '**/go.sum') != '') }}
       run: enact ci check-store
     - name: Install Project Dependencies
       if: ${{ steps.node_l1_cache.outputs.cache-hit != 'true' }}
       run: enact ci deps install node --manager pnpm
       env:
-        ENACT_ENVIRONMENT_FILE: enve.cue
+        ENACT_ENVIRONMENT_FILE: .enact/env/js/enve.cue
     - name: Warm Go Build & Module Cache
       id: go_l1_seed
-      if: ${{ steps.go_l1_cache.outputs.cache-hit != 'true' && hashFiles('**/go.mod', '**/go.sum') != '' }}
+      if: ${{ (steps.go_l1_cache.outputs.cache-hit != 'true' || steps.go_mod_l1_cache.outputs.cache-hit != 'true') && hashFiles('**/go.mod', '**/go.sum') != '' }}
       continue-on-error: true
       run: |-
         set -eu
@@ -3525,6 +3533,20 @@ jobs:
           node_l1_cache .enact/state/pnpm-cache
           node_l1_cache node_modules/.cache
         ENACT_CACHE_HITS: node_l1_cache=${{ steps.node_l1_cache.outputs.cache-hit }}
+    - name: Trim Go module download zips
+      if: github.event_name != 'pull_request' && hashFiles('**/go.mod', '**/go.sum', 'go.work', 'go.work.sum') != '' && steps.runner_caches.outputs.host == '' && steps.go_l1_seed.outcome == 'success'
+      continue-on-error: true
+      run: |-
+        if [ -n "${ENACT_GO_MOD_CACHE_HOME_REL:-}" ]; then
+          mod_cache="$HOME/$ENACT_GO_MOD_CACHE_HOME_REL"
+        elif [ -n "${ENACT_GO_MOD_CACHE:-}" ]; then
+          mod_cache="$ENACT_GO_MOD_CACHE"
+        else
+          mod_cache="${GOMODCACHE:-$HOME/go/pkg/mod}"
+        fi
+        find "$mod_cache/cache/download" -type f -name '*.zip' -delete 2>/dev/null || true
+      env:
+        ENACT_GO_MOD_CACHE: /tmp/go/pkg/mod
     - parallel:
       - name: Save Node dependency cache
         if: (github.event_name != 'pull_request' && steps.cache_delta.outputs.node_l1_cache == 'true' && steps.runner_caches.outputs.host == '') && github.event_name != 'pull_request' && steps.node_l1_cache.outputs.cache-hit != 'true'
@@ -3536,12 +3558,17 @@ jobs:
             .enact/state/pnpm-store
             .enact/state/pnpm-cache
             node_modules/.cache
-      - name: Save Go build & module seed cache
+      - name: Save Go module seed cache
+        if: (github.event_name != 'pull_request' && hashFiles('**/go.mod', '**/go.sum', 'go.work', 'go.work.sum') != '' && steps.runner_caches.outputs.host == '' && steps.go_l1_seed.outcome == 'success') && github.event_name != 'pull_request' && steps.go_mod_l1_cache.outputs.cache-hit != 'true'
+        continue-on-error: true
+        uses: actions/cache/save@v6
+        with:
+          key: ${{ steps.go_mod_l1_cache.outputs.cache-primary-key }}
+          path: /tmp/go/pkg/mod
+      - name: Save Go build seed cache
         if: (github.event_name != 'pull_request' && hashFiles('go.mod', 'go.sum', 'go.work', 'go.work.sum', 'enve.lock') != '' && steps.runner_caches.outputs.host == '' && steps.go_l1_seed.outcome == 'success') && github.event_name != 'pull_request' && steps.go_l1_cache.outputs.cache-hit != 'true'
         continue-on-error: true
         uses: actions/cache/save@v6
         with:
           key: ${{ steps.go_l1_cache.outputs.cache-primary-key }}
-          path: |-
-            /tmp/go-build
-            /tmp/go/pkg/mod
+          path: /tmp/go-build

@@ -28,6 +28,16 @@ pipeline: schema.#Pipeline & {
 		ignore: [".enact/go_integration_inventory.cue"]
 	}
 	services: grafana.services
+	caches: "catalog-plugins-data": {
+		name:    "Bundled catalog plugins data"
+		paths:   ["data/plugins-bundled"]
+		key:     ["package.json", "scripts/download-catalog-plugins.sh", "scripts/catalog-plugins-defaults", "Makefile"]
+		version: "1-${{ runner.arch }}"
+		used_by: {
+			components: ["e2e"]
+			jobs:       [J.build, J.test]
+		}
+	}
 	// CI's matrix jobs install the pnpm workspace (pnpm-lock.yaml) before the frontend's tasks.
 	toolchain: node: package_manager: "pnpm"
 	ci: {
@@ -65,7 +75,7 @@ pipeline: schema.#Pipeline & {
 				  *) echo "unsupported arch: $arch" >&2; exit 1 ;;
 				esac
 				mkdir -p "bin/linux-${arch}"
-				base="https://github.com/tonky/grafana/releases/download/enact-bin-ecb3f94db7e9d7fc"
+				base="https://github.com/tonky/grafana/releases/download/enact-bin-c236695c54eb21f3"
 				curl -fsSL "$base/enact-linux-${arch}" -o "bin/linux-${arch}/enact"
 				curl -fsSL "$base/enve-linux-${arch}" -o "bin/linux-${arch}/enve"
 				curl -fsSL "$base/enact-ebpf-loader-linux-${arch}" -o "bin/linux-${arch}/enact-ebpf-loader"

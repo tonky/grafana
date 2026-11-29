@@ -46,13 +46,38 @@ pid_go=$!
 ) &
 pid_fe=$!
 
-run_phase build-catalog-plugins-data make build-catalog-plugins-data &
-pid_cat=$!
+catalog_plugins_digest() {
+    local goos="$1" goarch="$2"
+    {
+        printf 'os=%s\narch=%s\nbuild_version=%s\n' "${goos}" "${goarch}" "${BUILD_VERSION:-}"
+        cat package.json scripts/download-catalog-plugins.sh scripts/catalog-plugins-defaults
+    } | python3 -c 'import hashlib, sys; print(hashlib.sha256(sys.stdin.buffer.read()).hexdigest())'
+}
+
+goos="$(go env GOOS)"
+goarch="$(go env GOARCH)"
+platform_stamp="data/plugins-bundled/.platform-${goos}-${goarch}.stamp"
+digest_stamp="data/plugins-bundled/.enact-catalog-digest"
+expected_digest="$(catalog_plugins_digest "${goos}" "${goarch}")"
+
+if [[ -f "${platform_stamp}" && -f "${digest_stamp}" && "$(cat "${digest_stamp}")" == "${expected_digest}" ]]; then
+    echo "[e2e-build] phase=build-catalog-plugins-data event=cache_hit os=${goos} arch=${goarch}" >&2
+    touch "${platform_stamp}"
+    pid_cat=""
+else
+    (
+        run_phase build-catalog-plugins-data make build-catalog-plugins-data
+        printf '%s\n' "${expected_digest}" > "${digest_stamp}"
+    ) &
+    pid_cat=$!
+fi
 
 rc=0
 wait "${pid_go}" || rc=$?
 wait "${pid_fe}" || rc=$?
-wait "${pid_cat}" || rc=$?
+if [[ -n "${pid_cat}" ]]; then
+    wait "${pid_cat}" || rc=$?
+fi
 
 script_end="$(date +%s)"
 echo "[e2e-build] phase=total event=done status=${rc} ts=${script_end} duration_s=$((script_end - script_start))" >&2
