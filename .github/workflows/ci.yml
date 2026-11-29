@@ -596,7 +596,7 @@ jobs:
           *) echo "unsupported arch: $arch" >&2; exit 1 ;;
         esac
         mkdir -p "bin/linux-${arch}"
-        base="https://github.com/tonky/grafana/releases/download/enact-bin-2b8fe995ff7fb34c"
+        base="https://github.com/tonky/grafana/releases/download/enact-bin-fe1607b531c42b88"
         curl -fsSL "$base/enact-linux-${arch}" -o "bin/linux-${arch}/enact" & _enact_fetch_p1=$!
         curl -fsSL "$base/enve-linux-${arch}" -o "bin/linux-${arch}/enve" & _enact_fetch_p2=$!
         curl -fsSL "$base/enact-ebpf-loader-linux-${arch}" -o "bin/linux-${arch}/enact-ebpf-loader" & _enact_fetch_p3=$!
@@ -1957,7 +1957,7 @@ jobs:
           *) echo "unsupported arch: $arch" >&2; exit 1 ;;
         esac
         mkdir -p "bin/linux-${arch}"
-        base="https://github.com/tonky/grafana/releases/download/enact-bin-2b8fe995ff7fb34c"
+        base="https://github.com/tonky/grafana/releases/download/enact-bin-fe1607b531c42b88"
         curl -fsSL "$base/enact-linux-${arch}" -o "bin/linux-${arch}/enact" & _enact_fetch_p1=$!
         curl -fsSL "$base/enve-linux-${arch}" -o "bin/linux-${arch}/enve" & _enact_fetch_p2=$!
         curl -fsSL "$base/enact-ebpf-loader-linux-${arch}" -o "bin/linux-${arch}/enact-ebpf-loader" & _enact_fetch_p3=$!
@@ -2581,7 +2581,7 @@ jobs:
           *) echo "unsupported arch: $arch" >&2; exit 1 ;;
         esac
         mkdir -p "bin/linux-${arch}"
-        base="https://github.com/tonky/grafana/releases/download/enact-bin-2b8fe995ff7fb34c"
+        base="https://github.com/tonky/grafana/releases/download/enact-bin-fe1607b531c42b88"
         curl -fsSL "$base/enact-linux-${arch}" -o "bin/linux-${arch}/enact" & _enact_fetch_p1=$!
         curl -fsSL "$base/enve-linux-${arch}" -o "bin/linux-${arch}/enve" & _enact_fetch_p2=$!
         curl -fsSL "$base/enact-ebpf-loader-linux-${arch}" -o "bin/linux-${arch}/enact-ebpf-loader" & _enact_fetch_p3=$!
@@ -3435,7 +3435,7 @@ jobs:
           *) echo "unsupported arch: $arch" >&2; exit 1 ;;
         esac
         mkdir -p "bin/linux-${arch}"
-        base="https://github.com/tonky/grafana/releases/download/enact-bin-2b8fe995ff7fb34c"
+        base="https://github.com/tonky/grafana/releases/download/enact-bin-fe1607b531c42b88"
         curl -fsSL "$base/enact-linux-${arch}" -o "bin/linux-${arch}/enact" & _enact_fetch_p1=$!
         curl -fsSL "$base/enve-linux-${arch}" -o "bin/linux-${arch}/enve" & _enact_fetch_p2=$!
         curl -fsSL "$base/enact-ebpf-loader-linux-${arch}" -o "bin/linux-${arch}/enact-ebpf-loader" & _enact_fetch_p3=$!
@@ -3550,13 +3550,27 @@ jobs:
           dir=$(dirname "$mod")
           (cd "$dir" && go mod download)
         done
-        echo ">>> Pre-compiling Go packages into GOCACHE (go build ./...)..."
+        warm_non_main() {
+          tmp_pkgs=$(mktemp)
+          if ! go list -f '{{if ne .Name "main"}}{{.ImportPath}}{{end}}' ./... >"$tmp_pkgs"; then
+            rm -f "$tmp_pkgs"
+            return 1
+          fi
+          pkgs=$(awk 'NF' "$tmp_pkgs")
+          rm -f "$tmp_pkgs"
+          if [ -n "$pkgs" ]; then
+            printf '%s\n' "$pkgs" | xargs go build
+          else
+            echo ">>> No non-main Go packages to build in $(pwd); skipping go build."
+          fi
+        }
+        echo ">>> Pre-compiling non-main Go packages into GOCACHE (go build)..."
         if [ -f go.mod ]; then
-          go build ./...
+          warm_non_main
         else
           find . -maxdepth 4 -name go.mod -not -path '*/node_modules/*' -not -path '*/.git/*' -not -path '*/vendor/*' | sort | while IFS= read -r mod; do
             dir=$(dirname "$mod")
-            (cd "$dir" && go build ./...)
+            (cd "$dir" && warm_non_main)
           done
         fi
         echo ">>> Go cache warm complete."

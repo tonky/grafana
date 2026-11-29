@@ -701,7 +701,7 @@ pipeline: {
 			watch_paths: ["e2e-playwright/**", "playwright.config.ts", "playwright.storybook.config.ts", "helpers/playwright.sh", "helpers/e2e-build.sh"]
 			depends_on:  ["backend", "frontend", "@grafana-plugins/grafana-azure-monitor-datasource", "@grafana-plugins/grafana-testdata-datasource", "@grafana-plugins/graphite"]
 			resources:   {cpus: 4, memory_mb: 8192}
-			shards:      8
+			shards:      12
 			jobs: {
 				lint: (frontendLint & {_up: "../"}).out
 				build: {
