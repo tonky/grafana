@@ -110,14 +110,17 @@ all_test_files() {
 }
 
 if [[ ${#targets[@]} -eq 0 && -n "${ENACT_FOOTPRINT_DIR:-}" && "$(uname -s)" == Linux && "${JEST_LIST:-}" != 1 ]]; then
-    list_args=("${args[@]}" "--shard=${shard_index}/${shard_total}")
+    list_args=("${args[@]}" "${workers}" "--shard=${shard_index}/${shard_total}")
     [[ "${shard_index}" -gt 1 ]] && list_args+=(--passWithNoTests)
+    # Checked command substitution (set -e): a failing `jest --listTests` must fail the shard,
+    # never masquerade as an empty shard via process substitution.
+    listed="$(pnpm exec jest "${list_args[@]}" --listTests)"
     project_pwd="$(pwd -P)"
     while IFS= read -r listed_file; do
         [[ -n "${listed_file}" ]] || continue
         listed_file="${listed_file#"${project_pwd}/"}"
         [[ -f "${listed_file}" ]] && targets+=("${listed_file}")
-    done < <(pnpm exec jest "${list_args[@]}" --listTests)
+    done <<< "${listed}"
     if [[ ${#targets[@]} -eq 0 ]]; then
         if [[ "${shard_index}" -gt 1 ]]; then
             echo "jest.sh: shard ${shard_index}/${shard_total} drew no test file (more shards than files): ran nothing" >&2
