@@ -596,7 +596,7 @@ jobs:
           *) echo "unsupported arch: $arch" >&2; exit 1 ;;
         esac
         mkdir -p "bin/linux-${arch}"
-        base="https://github.com/tonky/grafana/releases/download/enact-bin-c236695c54eb21f3"
+        base="https://github.com/tonky/grafana/releases/download/enact-bin-2b8fe995ff7fb34c"
         curl -fsSL "$base/enact-linux-${arch}" -o "bin/linux-${arch}/enact" & _enact_fetch_p1=$!
         curl -fsSL "$base/enve-linux-${arch}" -o "bin/linux-${arch}/enve" & _enact_fetch_p2=$!
         curl -fsSL "$base/enact-ebpf-loader-linux-${arch}" -o "bin/linux-${arch}/enact-ebpf-loader" & _enact_fetch_p3=$!
@@ -609,12 +609,21 @@ jobs:
     - name: Install committed enact & enve builds
       run: |
         P="$(uname -s | tr '[:upper:]' '[:lower:]' | sed 's/^darwin$/macos/')-$(uname -m | sed 's/^arm64$/aarch64/')"
-        E="${GITHUB_WORKSPACE:-$PWD}/bin/$P/enact"
-        [ -f "$E" ] || E="${GITHUB_WORKSPACE:-$PWD}/bin/enact"
-        [ -f "$E" ] || E="$(command -v enact || echo "$HOME/.cargo/bin/enact")"
-        chmod +x "$E" 2>/dev/null || true
-        "$E" --version >/dev/null 2>&1 || { echo "::error title=No enact for $P::$E does not run on this $P runner; commit its build as bin/$P/enact"; exit 1; }
-        "$E" ci install-binaries
+        if [ -n "${ENACT_BINARIES_DIR:-}" ]; then
+          E="$ENACT_BINARIES_DIR/$P/enact"
+          [ -f "$E" ] || E="$ENACT_BINARIES_DIR/enact"
+          [ -f "$E" ] || { echo "::error title=No fetched enact for $P::expected enact in $ENACT_BINARIES_DIR/$P/enact or $ENACT_BINARIES_DIR/enact"; exit 1; }
+          chmod +x "$E" 2>/dev/null || true
+          "$E" --version >/dev/null 2>&1 || { echo "::error title=No fetched enact for $P::$E does not run on this $P runner"; exit 1; }
+          "$E" ci install-binaries --dir "$ENACT_BINARIES_DIR"
+        else
+          E="${GITHUB_WORKSPACE:-$PWD}/bin/$P/enact"
+          [ -f "$E" ] || E="${GITHUB_WORKSPACE:-$PWD}/bin/enact"
+          [ -f "$E" ] || E="$(command -v enact || echo "$HOME/.cargo/bin/enact")"
+          chmod +x "$E" 2>/dev/null || true
+          "$E" --version >/dev/null 2>&1 || { echo "::error title=No enact for $P::$E does not run on this $P runner; commit its build as bin/$P/enact"; exit 1; }
+          "$E" ci install-binaries
+        fi
     - name: Ensure enve & enact CLI on PATH
       id: setup-runner
       run: enact ci setup-runner
@@ -1948,7 +1957,7 @@ jobs:
           *) echo "unsupported arch: $arch" >&2; exit 1 ;;
         esac
         mkdir -p "bin/linux-${arch}"
-        base="https://github.com/tonky/grafana/releases/download/enact-bin-c236695c54eb21f3"
+        base="https://github.com/tonky/grafana/releases/download/enact-bin-2b8fe995ff7fb34c"
         curl -fsSL "$base/enact-linux-${arch}" -o "bin/linux-${arch}/enact" & _enact_fetch_p1=$!
         curl -fsSL "$base/enve-linux-${arch}" -o "bin/linux-${arch}/enve" & _enact_fetch_p2=$!
         curl -fsSL "$base/enact-ebpf-loader-linux-${arch}" -o "bin/linux-${arch}/enact-ebpf-loader" & _enact_fetch_p3=$!
@@ -1961,12 +1970,21 @@ jobs:
     - name: Install committed enact & enve builds
       run: |
         P="$(uname -s | tr '[:upper:]' '[:lower:]' | sed 's/^darwin$/macos/')-$(uname -m | sed 's/^arm64$/aarch64/')"
-        E="${GITHUB_WORKSPACE:-$PWD}/bin/$P/enact"
-        [ -f "$E" ] || E="${GITHUB_WORKSPACE:-$PWD}/bin/enact"
-        [ -f "$E" ] || E="$(command -v enact || echo "$HOME/.cargo/bin/enact")"
-        chmod +x "$E" 2>/dev/null || true
-        "$E" --version >/dev/null 2>&1 || { echo "::error title=No enact for $P::$E does not run on this $P runner; commit its build as bin/$P/enact"; exit 1; }
-        "$E" ci install-binaries
+        if [ -n "${ENACT_BINARIES_DIR:-}" ]; then
+          E="$ENACT_BINARIES_DIR/$P/enact"
+          [ -f "$E" ] || E="$ENACT_BINARIES_DIR/enact"
+          [ -f "$E" ] || { echo "::error title=No fetched enact for $P::expected enact in $ENACT_BINARIES_DIR/$P/enact or $ENACT_BINARIES_DIR/enact"; exit 1; }
+          chmod +x "$E" 2>/dev/null || true
+          "$E" --version >/dev/null 2>&1 || { echo "::error title=No fetched enact for $P::$E does not run on this $P runner"; exit 1; }
+          "$E" ci install-binaries --dir "$ENACT_BINARIES_DIR"
+        else
+          E="${GITHUB_WORKSPACE:-$PWD}/bin/$P/enact"
+          [ -f "$E" ] || E="${GITHUB_WORKSPACE:-$PWD}/bin/enact"
+          [ -f "$E" ] || E="$(command -v enact || echo "$HOME/.cargo/bin/enact")"
+          chmod +x "$E" 2>/dev/null || true
+          "$E" --version >/dev/null 2>&1 || { echo "::error title=No enact for $P::$E does not run on this $P runner; commit its build as bin/$P/enact"; exit 1; }
+          "$E" ci install-binaries
+        fi
     - name: Ensure enve & enact CLI on PATH
       id: setup-runner
       run: enact ci setup-runner
@@ -2563,7 +2581,7 @@ jobs:
           *) echo "unsupported arch: $arch" >&2; exit 1 ;;
         esac
         mkdir -p "bin/linux-${arch}"
-        base="https://github.com/tonky/grafana/releases/download/enact-bin-c236695c54eb21f3"
+        base="https://github.com/tonky/grafana/releases/download/enact-bin-2b8fe995ff7fb34c"
         curl -fsSL "$base/enact-linux-${arch}" -o "bin/linux-${arch}/enact" & _enact_fetch_p1=$!
         curl -fsSL "$base/enve-linux-${arch}" -o "bin/linux-${arch}/enve" & _enact_fetch_p2=$!
         curl -fsSL "$base/enact-ebpf-loader-linux-${arch}" -o "bin/linux-${arch}/enact-ebpf-loader" & _enact_fetch_p3=$!
@@ -2576,12 +2594,21 @@ jobs:
     - name: Install committed enact & enve builds
       run: |
         P="$(uname -s | tr '[:upper:]' '[:lower:]' | sed 's/^darwin$/macos/')-$(uname -m | sed 's/^arm64$/aarch64/')"
-        E="${GITHUB_WORKSPACE:-$PWD}/bin/$P/enact"
-        [ -f "$E" ] || E="${GITHUB_WORKSPACE:-$PWD}/bin/enact"
-        [ -f "$E" ] || E="$(command -v enact || echo "$HOME/.cargo/bin/enact")"
-        chmod +x "$E" 2>/dev/null || true
-        "$E" --version >/dev/null 2>&1 || { echo "::error title=No enact for $P::$E does not run on this $P runner; commit its build as bin/$P/enact"; exit 1; }
-        "$E" ci install-binaries
+        if [ -n "${ENACT_BINARIES_DIR:-}" ]; then
+          E="$ENACT_BINARIES_DIR/$P/enact"
+          [ -f "$E" ] || E="$ENACT_BINARIES_DIR/enact"
+          [ -f "$E" ] || { echo "::error title=No fetched enact for $P::expected enact in $ENACT_BINARIES_DIR/$P/enact or $ENACT_BINARIES_DIR/enact"; exit 1; }
+          chmod +x "$E" 2>/dev/null || true
+          "$E" --version >/dev/null 2>&1 || { echo "::error title=No fetched enact for $P::$E does not run on this $P runner"; exit 1; }
+          "$E" ci install-binaries --dir "$ENACT_BINARIES_DIR"
+        else
+          E="${GITHUB_WORKSPACE:-$PWD}/bin/$P/enact"
+          [ -f "$E" ] || E="${GITHUB_WORKSPACE:-$PWD}/bin/enact"
+          [ -f "$E" ] || E="$(command -v enact || echo "$HOME/.cargo/bin/enact")"
+          chmod +x "$E" 2>/dev/null || true
+          "$E" --version >/dev/null 2>&1 || { echo "::error title=No enact for $P::$E does not run on this $P runner; commit its build as bin/$P/enact"; exit 1; }
+          "$E" ci install-binaries
+        fi
     - name: Ensure enve & enact CLI on PATH
       id: setup-runner
       run: enact ci setup-runner
@@ -3408,7 +3435,7 @@ jobs:
           *) echo "unsupported arch: $arch" >&2; exit 1 ;;
         esac
         mkdir -p "bin/linux-${arch}"
-        base="https://github.com/tonky/grafana/releases/download/enact-bin-c236695c54eb21f3"
+        base="https://github.com/tonky/grafana/releases/download/enact-bin-2b8fe995ff7fb34c"
         curl -fsSL "$base/enact-linux-${arch}" -o "bin/linux-${arch}/enact" & _enact_fetch_p1=$!
         curl -fsSL "$base/enve-linux-${arch}" -o "bin/linux-${arch}/enve" & _enact_fetch_p2=$!
         curl -fsSL "$base/enact-ebpf-loader-linux-${arch}" -o "bin/linux-${arch}/enact-ebpf-loader" & _enact_fetch_p3=$!
@@ -3421,12 +3448,21 @@ jobs:
     - name: Install committed enact & enve builds
       run: |
         P="$(uname -s | tr '[:upper:]' '[:lower:]' | sed 's/^darwin$/macos/')-$(uname -m | sed 's/^arm64$/aarch64/')"
-        E="${GITHUB_WORKSPACE:-$PWD}/bin/$P/enact"
-        [ -f "$E" ] || E="${GITHUB_WORKSPACE:-$PWD}/bin/enact"
-        [ -f "$E" ] || E="$(command -v enact || echo "$HOME/.cargo/bin/enact")"
-        chmod +x "$E" 2>/dev/null || true
-        "$E" --version >/dev/null 2>&1 || { echo "::error title=No enact for $P::$E does not run on this $P runner; commit its build as bin/$P/enact"; exit 1; }
-        "$E" ci install-binaries
+        if [ -n "${ENACT_BINARIES_DIR:-}" ]; then
+          E="$ENACT_BINARIES_DIR/$P/enact"
+          [ -f "$E" ] || E="$ENACT_BINARIES_DIR/enact"
+          [ -f "$E" ] || { echo "::error title=No fetched enact for $P::expected enact in $ENACT_BINARIES_DIR/$P/enact or $ENACT_BINARIES_DIR/enact"; exit 1; }
+          chmod +x "$E" 2>/dev/null || true
+          "$E" --version >/dev/null 2>&1 || { echo "::error title=No fetched enact for $P::$E does not run on this $P runner"; exit 1; }
+          "$E" ci install-binaries --dir "$ENACT_BINARIES_DIR"
+        else
+          E="${GITHUB_WORKSPACE:-$PWD}/bin/$P/enact"
+          [ -f "$E" ] || E="${GITHUB_WORKSPACE:-$PWD}/bin/enact"
+          [ -f "$E" ] || E="$(command -v enact || echo "$HOME/.cargo/bin/enact")"
+          chmod +x "$E" 2>/dev/null || true
+          "$E" --version >/dev/null 2>&1 || { echo "::error title=No enact for $P::$E does not run on this $P runner; commit its build as bin/$P/enact"; exit 1; }
+          "$E" ci install-binaries
+        fi
     - name: Ensure enve & enact CLI on PATH
       id: setup-runner
       run: enact ci setup-runner
@@ -3506,6 +3542,7 @@ jobs:
           fi
         }
         run_go <<'ENACT_GO_SEED_EOF'
+        echo ">>> Downloading Go modules..."
         if [ -f go.work ]; then
           go mod download
         fi
@@ -3513,14 +3550,16 @@ jobs:
           dir=$(dirname "$mod")
           (cd "$dir" && go mod download)
         done
+        echo ">>> Pre-compiling Go packages into GOCACHE (go build ./...)..."
         if [ -f go.mod ]; then
-          go test -vet=off -run='^$' ./...
+          go build ./...
         else
           find . -maxdepth 4 -name go.mod -not -path '*/node_modules/*' -not -path '*/.git/*' -not -path '*/vendor/*' | sort | while IFS= read -r mod; do
             dir=$(dirname "$mod")
-            (cd "$dir" && go test -vet=off -run='^$' ./...)
+            (cd "$dir" && go build ./...)
           done
         fi
+        echo ">>> Go cache warm complete."
         ENACT_GO_SEED_EOF
     - name: Check Package Caches for New Entries
       id: cache_delta
