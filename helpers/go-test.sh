@@ -31,6 +31,7 @@ packages=()
 whole=()
 declare -A pkg_tests=()
 has_named=0
+no_arg_whole=0
 if [[ $# -gt 0 ]]; then
     while IFS= read -r target; do
         case "${target}" in
@@ -68,6 +69,7 @@ else
         echo "go-test.sh: shard ${shard_index}/${shard_total}: no ${suite} package after partitioning $(echo "${suite_packages}" | wc -l | tr -d ' ') (ran nothing)"
         exit 0
     fi
+    no_arg_whole=1
 fi
 # shellcheck disable=SC2207
 packages=($(printf '%s\n' "${packages[@]}" | sort -u))
@@ -183,6 +185,75 @@ docker_tests() {
     done | sort -u
 }
 
+# When ENACT_EXECUTED_TARGETS_FILE is set on a no-arg whole-suite shard, run `go test -json`
+# and stream each event's Output verbatim to stdout while recording ONLY passing top-level
+# executed tests (`Action == "pass"`, non-empty `Test` with no `/`) as `<repo-dir>::<Test>`.
+# On non-zero exit, clear the manifest so failed runs never land complete evidence.
+run_whole_go_test() {
+    local lock_fd="${1}"
+    shift
+    if [[ "${no_arg_whole}" -eq 1 && -n "${ENACT_EXECUTED_TARGETS_FILE:-}" ]]; then
+        mkdir -p "$(dirname "${ENACT_EXECUTED_TARGETS_FILE}")"
+        rm -f "${ENACT_EXECUTED_TARGETS_FILE}"
+        local go_status=0 filter_status=0
+        set +e
+        if [[ "${lock_fd}" == "9" ]]; then
+            go test -json "$@" 9>&-
+        else
+            go test -json "$@"
+        fi | python3 -u -c '
+import json, sys
+module = sys.argv[1]
+out_path = sys.argv[2]
+passed = set()
+for line in sys.stdin:
+    try:
+        ev = json.loads(line)
+    except Exception:
+        sys.stdout.write(line)
+        sys.stdout.flush()
+        continue
+    out = ev.get("Output")
+    if out is not None:
+        sys.stdout.write(out)
+        sys.stdout.flush()
+    if ev.get("Action") == "pass":
+        test = ev.get("Test") or ""
+        pkg = ev.get("Package") or ""
+        if test and "/" not in test and pkg:
+            if pkg == module:
+                rel = "."
+            elif pkg.startswith(module + "/"):
+                rel = pkg[len(module) + 1:]
+            else:
+                rel = pkg
+            passed.add(f"{rel}::{test}")
+if passed:
+    with open(out_path, "w", encoding="utf-8") as f:
+        for item in sorted(passed):
+            f.write(item + "\n")
+' "${module}" "${ENACT_EXECUTED_TARGETS_FILE}"
+        local ps=("${PIPESTATUS[@]}")
+        go_status="${ps[0]}"
+        filter_status="${ps[1]}"
+        set -e
+        if [[ "${go_status}" -ne 0 ]]; then
+            rm -f "${ENACT_EXECUTED_TARGETS_FILE}"
+            return "${go_status}"
+        fi
+        if [[ "${filter_status}" -ne 0 ]]; then
+            rm -f "${ENACT_EXECUTED_TARGETS_FILE}"
+            return "${filter_status}"
+        fi
+        return 0
+    fi
+    if [[ "${lock_fd}" == "9" ]]; then
+        go test "$@" 9>&-
+    else
+        exec go test "$@"
+    fi
+}
+
 case "${suite}" in
     base | backend)
         extra=()
@@ -202,7 +273,7 @@ case "${suite}" in
             fi
             exit "${status}"
         fi
-        exec go test -vet=off -short -timeout=30m ${extra[@]+"${extra[@]}"} "${packages[@]}"
+        run_whole_go_test "" -vet=off -short -timeout=30m ${extra[@]+"${extra[@]}"} "${packages[@]}"
         ;;
     integration)
         db="${GRAFANA_TEST_DB:-sqlite}"
@@ -237,11 +308,7 @@ case "${suite}" in
                 fi
                 return "${status}"
             fi
-            if [[ "${lock_fd}" == "9" ]]; then
-                go test -vet=off -count=1 "$@" ${ENACT_TEST_VERBOSE:+-v} -timeout=12m -run '^TestIntegration' -skip "${skip}" "${packages[@]}" 9>&-
-            else
-                exec go test -vet=off -count=1 "$@" ${ENACT_TEST_VERBOSE:+-v} -timeout=12m -run '^TestIntegration' -skip "${skip}" "${packages[@]}"
-            fi
+            run_whole_go_test "${lock_fd}" -vet=off -count=1 "$@" ${ENACT_TEST_VERBOSE:+-v} -timeout=12m -run '^TestIntegration' -skip "${skip}" "${packages[@]}"
         }
         if [[ "${db}" == sqlite ]]; then
             run_integration ""

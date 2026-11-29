@@ -434,7 +434,7 @@ jobs:
           *) echo "unsupported arch: $arch" >&2; exit 1 ;;
         esac
         mkdir -p "bin/linux-${arch}"
-        base="https://github.com/tonky/grafana/releases/download/enact-bin-7bf3b4dff3a4409e"
+        base="https://github.com/tonky/grafana/releases/download/enact-bin-85584d240b6bb8b2"
         curl -fsSL "$base/enact-linux-${arch}" -o "bin/linux-${arch}/enact" & _enact_fetch_p1=$!
         curl -fsSL "$base/enve-linux-${arch}" -o "bin/linux-${arch}/enve" & _enact_fetch_p2=$!
         curl -fsSL "$base/enact-ebpf-loader-linux-${arch}" -o "bin/linux-${arch}/enact-ebpf-loader" & _enact_fetch_p3=$!
@@ -837,6 +837,27 @@ jobs:
         ENACT_SAME_REPO_PR: ${{ github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository && github.head_ref != github.event.repository.default_branch }}
         ENACT_SHARD_WEIGHTS: ${{ matrix.env.ENACT_SHARD_WEIGHTS || '' }}
         ENACT_TOPOLOGY: ${{ matrix.topology }}
+    - name: Verify Recording Evidence
+      if: ${{ (success() && (github.event_name == 'push' && github.ref_name == github.event.repository.default_branch || github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository && github.head_ref != github.event.repository.default_branch || github.event_name == 'workflow_dispatch' && inputs.warm_reach == 'true' && inputs.control_pin_required != 'true' && github.ref_name == github.event.repository.default_branch) && matrix.output_key == '') && !steps.skip.outputs.hit && steps.outputs-host-recover.outputs.cache-hit != 'true' }}
+      run: |-
+        set -eu
+        scope="${ENACT_RECORDING_SCOPE:-}"
+        for nr in ${ENACT_GATE_NON_RECORDING_SCOPES:-}; do
+          case "$scope" in
+            "$nr"|"$nr"-*) exit 0 ;;
+          esac
+        done
+        if [ -s "${RUNNER_TEMP:-}/enact-no-delta.json" ]; then
+          exit 0
+        fi
+        if [ -d ".enact/state/cache/trace-reach.d" ] && [ -n "$(find ".enact/state/cache/trace-reach.d" -type f -size +0c 2>/dev/null | head -n 1)" ]; then
+          exit 0
+        fi
+        echo "::error::recording shard '$scope' succeeded but emitted neither a non-empty footprint in .enact/state/cache/trace-reach.d/ nor ${RUNNER_TEMP:-}/enact-no-delta.json" >&2
+        exit 1
+      env:
+        ENACT_GATE_NON_RECORDING_SCOPES: ""
+        ENACT_RECORDING_SCOPE: ${{ matrix.task_id }}
     - name: Diagnose Cgroup OOM on Failure
       if: ${{ (failure()) && !steps.skip.outputs.hit && steps.outputs-host-recover.outputs.cache-hit != 'true' }}
       run: |-
