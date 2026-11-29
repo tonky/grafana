@@ -65,7 +65,7 @@ pipeline: schema.#Pipeline & {
 				  *) echo "unsupported arch: $arch" >&2; exit 1 ;;
 				esac
 				mkdir -p "bin/linux-${arch}"
-				base="https://github.com/tonky/grafana/releases/download/enact-bin-c139e9261c9480ef"
+				base="https://github.com/tonky/grafana/releases/download/enact-bin-7bf3b4dff3a4409e"
 				curl -fsSL "$base/enact-linux-${arch}" -o "bin/linux-${arch}/enact"
 				curl -fsSL "$base/enve-linux-${arch}" -o "bin/linux-${arch}/enve"
 				curl -fsSL "$base/enact-ebpf-loader-linux-${arch}" -o "bin/linux-${arch}/enact-ebpf-loader"

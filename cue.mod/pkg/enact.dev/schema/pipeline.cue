@@ -87,6 +87,9 @@ package schema
 	// Explicit authoritative test-suite marker for targetless or custom-named suites
 	// (set true to opt a targetless suite in, or false to opt a sharded non-test job out).
 	test_suite?: bool
+	// Opt out of the runner's authoritative zero-test guard (`TEST_SUITE_EMPTY`) when a
+	// test job is intentionally allowed to exit 0 after executing 0 tests.
+	allow_empty?: bool
 	// CI events on which this job runs (default: unset = all events, including local runs).
 	events?: [...#JobEvent]
 	// Optional technology override for this job (default: inherits component.technology).

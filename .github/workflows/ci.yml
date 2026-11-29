@@ -595,7 +595,7 @@ jobs:
           *) echo "unsupported arch: $arch" >&2; exit 1 ;;
         esac
         mkdir -p "bin/linux-${arch}"
-        base="https://github.com/tonky/grafana/releases/download/enact-bin-c139e9261c9480ef"
+        base="https://github.com/tonky/grafana/releases/download/enact-bin-7bf3b4dff3a4409e"
         curl -fsSL "$base/enact-linux-${arch}" -o "bin/linux-${arch}/enact" & _enact_fetch_p1=$!
         curl -fsSL "$base/enve-linux-${arch}" -o "bin/linux-${arch}/enve" & _enact_fetch_p2=$!
         curl -fsSL "$base/enact-ebpf-loader-linux-${arch}" -o "bin/linux-${arch}/enact-ebpf-loader" & _enact_fetch_p3=$!
@@ -975,11 +975,7 @@ jobs:
     - build-outputs
     - test-built
     if: always()
-    runs-on:
-    - self-hosted
-    - Linux
-    - tonky-ci
-    - tonky-ci-c2m6g
+    runs-on: ubuntu-26.04
     timeout-minutes: 5
     steps:
     - name: Checkout Tested Tree Metadata
@@ -1029,7 +1025,10 @@ jobs:
           stage_shards=$(printf '%s' "$expected_json" | jq -r --arg k "matrix" '(.[$k] // [])[] | select(. != "" and . != "__MISSING_TASK_ID__")' | paste -sd ',' -)
           if [ -n "$stage_shards" ]; then
             expected_shards="${expected_shards:+$expected_shards,}$stage_shards"
-            expected_recording_shards="${expected_recording_shards:+$expected_recording_shards,}$stage_shards"
+            stage_recording_shards=$(printf '%s' "$expected_json" | jq -r --arg k "matrix" --argjson non_rec "${ENACT_GATE_NON_RECORDING_SCOPES:-[]}" '(.[$k] // [])[] | select(. != "" and . != "__MISSING_TASK_ID__") | select(. as $s | ($non_rec | any(. as $p | $s == $p or ($s | startswith($p + "-")))) | not)' | paste -sd ',' -)
+            if [ -n "$stage_recording_shards" ]; then
+              expected_recording_shards="${expected_recording_shards:+$expected_recording_shards,}$stage_recording_shards"
+            fi
           fi
         fi
         stage_present=$(printf '%s' "$expected_json" | jq -r --arg k "builds" 'if has($k) then "true" else "false" end')
@@ -1082,7 +1081,10 @@ jobs:
           stage_shards=$(printf '%s' "$expected_json" | jq -r --arg k "built" '(.[$k] // [])[] | select(. != "" and . != "__MISSING_TASK_ID__")' | paste -sd ',' -)
           if [ -n "$stage_shards" ]; then
             expected_shards="${expected_shards:+$expected_shards,}$stage_shards"
-            expected_recording_shards="${expected_recording_shards:+$expected_recording_shards,}$stage_shards"
+            stage_recording_shards=$(printf '%s' "$expected_json" | jq -r --arg k "built" --argjson non_rec "${ENACT_GATE_NON_RECORDING_SCOPES:-[]}" '(.[$k] // [])[] | select(. != "" and . != "__MISSING_TASK_ID__") | select(. as $s | ($non_rec | any(. as $p | $s == $p or ($s | startswith($p + "-")))) | not)' | paste -sd ',' -)
+            if [ -n "$stage_recording_shards" ]; then
+              expected_recording_shards="${expected_recording_shards:+$expected_recording_shards,}$stage_recording_shards"
+            fi
           fi
         fi
         artifacts_json=""
@@ -1211,7 +1213,7 @@ jobs:
             --argjson idle_scopes "$idle_scopes_json" \
             --argjson expected_recorders "$expected_recorders_json" \
             --argjson scope_recorders "$scope_recorders_json" \
-            '($expected_scopes | reduce .[] as $s ({}; ([($scope_recorders | to_entries[] | select(.key as $k | $s == $k or ($s | startswith($k + "-"))))] | sort_by(-(.key | length)) | .[0].value // []) as $recs | if ($recs | length) > 0 then .[$s] = $recs else . end)) as $by_scope | {run_id: $run_id, run_attempt: $run_attempt, head_sha: $head_sha, selection_artifact_id: $selection_artifact_id, selection_artifact_digest: $selection_artifact_digest, tested_tree_sha: $tested_tree_sha, tested_parents: $tested_parents, expected_scopes: $expected_scopes, idle_scopes: $idle_scopes, expected_recorders: $expected_recorders, expected_recorders_by_scope: $by_scope}' \
+            '($expected_scopes | reduce .[] as $s ({}; ([($scope_recorders | to_entries[] | select(.key as $k | $s == $k or ($s | startswith($k + "-"))))] | sort_by(-(.key | length)) | .[0]) as $hit | if $hit != null then .[$s] = $hit.value else . end)) as $by_scope | {run_id: $run_id, run_attempt: $run_attempt, head_sha: $head_sha, selection_artifact_id: $selection_artifact_id, selection_artifact_digest: $selection_artifact_digest, tested_tree_sha: $tested_tree_sha, tested_parents: $tested_parents, expected_scopes: $expected_scopes, idle_scopes: $idle_scopes, expected_recorders: $expected_recorders, expected_recorders_by_scope: $by_scope}' \
             > "${RUNNER_TEMP}/enact-gate-attestation.json"
         fi
         echo "enact-gate: all required stages passed"
@@ -1221,8 +1223,9 @@ jobs:
         ENACT_GATE_EXPECTED: ${{ needs.detect.outputs.gate_expected }}
         ENACT_GATE_EXPECTED_RECORDERS: "[\"enact-trace\"]"
         ENACT_GATE_HEAD_SHA: ${{ github.event.pull_request.head.sha || github.sha }}
+        ENACT_GATE_NON_RECORDING_SCOPES: "[]"
         ENACT_GATE_REQUIRE_FOOTPRINTS: ${{ (github.event_name == 'push' && github.ref_name == github.event.repository.default_branch || github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository && github.head_ref != github.event.repository.default_branch || github.event_name == 'workflow_dispatch' && inputs.warm_reach == 'true' && inputs.control_pin_required != 'true' && github.ref_name == github.event.repository.default_branch) && 'true' || 'false' }}
-        ENACT_GATE_SCOPE_RECORDERS: "{\"backend\":[\"enact-trace\"],\"backend-test\":[\"enact-trace\"],\"base\":[\"enact-trace\"],\"base-test\":[\"enact-trace\"],\"dashboard-golden\":[\"enact-trace\"],\"dashboard-golden-test\":[\"enact-trace\"],\"frontend\":[\"enact-node\",\"enact-trace\"],\"frontend-test\":[\"enact-node\",\"enact-trace\"],\"grafana-alerting\":[\"enact-node\",\"enact-trace\"],\"grafana-alerting-test\":[\"enact-node\",\"enact-trace\"],\"grafana-api-clients\":[\"enact-node\",\"enact-trace\"],\"grafana-api-clients-test\":[\"enact-node\",\"enact-trace\"],\"grafana-data\":[\"enact-node\",\"enact-trace\"],\"grafana-data-test\":[\"enact-node\",\"enact-trace\"],\"grafana-e2e-selectors\":[\"enact-node\",\"enact-trace\"],\"grafana-e2e-selectors-test\":[\"enact-node\",\"enact-trace\"],\"grafana-eslint-plugin\":[\"enact-node\",\"enact-trace\"],\"grafana-eslint-plugin-test\":[\"enact-node\",\"enact-trace\"],\"grafana-flamegraph\":[\"enact-node\",\"enact-trace\"],\"grafana-flamegraph-test\":[\"enact-node\",\"enact-trace\"],\"grafana-i18n\":[\"enact-node\",\"enact-trace\"],\"grafana-i18n-test\":[\"enact-node\",\"enact-trace\"],\"grafana-o11y-ds-frontend\":[\"enact-node\",\"enact-trace\"],\"grafana-o11y-ds-frontend-test\":[\"enact-node\",\"enact-trace\"],\"grafana-openapi\":[\"enact-node\",\"enact-trace\"],\"grafana-openapi-test\":[\"enact-node\",\"enact-trace\"],\"grafana-plugin-compat\":[\"enact-node\",\"enact-trace\"],\"grafana-plugin-compat-test\":[\"enact-node\",\"enact-trace\"],\"grafana-plugins-grafana-azure-monitor-datasource\":[\"enact-node\",\"enact-trace\"],\"grafana-plugins-grafana-azure-monitor-datasource-test\":[\"enact-node\",\"enact-trace\"],\"grafana-plugins-grafana-testdata-datasource\":[\"enact-node\",\"enact-trace\"],\"grafana-plugins-grafana-testdata-datasource-test\":[\"enact-node\",\"enact-trace\"],\"grafana-plugins-graphite\":[\"enact-node\",\"enact-trace\"],\"grafana-plugins-graphite-test\":[\"enact-node\",\"enact-trace\"],\"grafana-runtime\":[\"enact-node\",\"enact-trace\"],\"grafana-runtime-test\":[\"enact-node\",\"enact-trace\"],\"grafana-sql\":[\"enact-node\",\"enact-trace\"],\"grafana-sql-test\":[\"enact-node\",\"enact-trace\"],\"grafana-test-utils\":[\"enact-node\",\"enact-trace\"],\"grafana-test-utils-test\":[\"enact-node\",\"enact-trace\"],\"grafana-ui\":[\"enact-node\",\"enact-trace\"],\"grafana-ui-test\":[\"enact-node\",\"enact-trace\"],\"integration-sqlite\":[\"enact-trace\"],\"integration-sqlite-test\":[\"enact-trace\"]}"
+        ENACT_GATE_SCOPE_RECORDERS: "{\"backend\":[\"enact-trace\"],\"backend-test\":[\"enact-trace\"],\"base\":[\"enact-trace\"],\"base-test\":[\"enact-trace\"],\"dashboard-golden\":[\"enact-trace\"],\"dashboard-golden-test\":[\"enact-trace\"],\"frontend\":[\"enact-node\",\"enact-trace\"],\"frontend-test\":[\"enact-node\",\"enact-trace\"],\"grafana-alerting\":[\"enact-node\",\"enact-trace\"],\"grafana-alerting-test\":[\"enact-node\",\"enact-trace\"],\"grafana-api-clients\":[\"enact-node\",\"enact-trace\"],\"grafana-api-clients-test\":[\"enact-node\",\"enact-trace\"],\"grafana-data\":[\"enact-node\",\"enact-trace\"],\"grafana-data-test\":[\"enact-node\",\"enact-trace\"],\"grafana-e2e-selectors\":[\"enact-node\",\"enact-trace\"],\"grafana-e2e-selectors-test\":[\"enact-node\",\"enact-trace\"],\"grafana-eslint-plugin\":[\"enact-node\",\"enact-trace\"],\"grafana-eslint-plugin-test\":[\"enact-node\",\"enact-trace\"],\"grafana-flamegraph\":[\"enact-node\",\"enact-trace\"],\"grafana-flamegraph-test\":[\"enact-node\",\"enact-trace\"],\"grafana-i18n\":[\"enact-node\",\"enact-trace\"],\"grafana-i18n-test\":[\"enact-node\",\"enact-trace\"],\"grafana-o11y-ds-frontend\":[\"enact-node\",\"enact-trace\"],\"grafana-o11y-ds-frontend-test\":[\"enact-node\",\"enact-trace\"],\"grafana-openapi\":[\"enact-node\",\"enact-trace\"],\"grafana-openapi-test\":[\"enact-node\",\"enact-trace\"],\"grafana-plugin-compat\":[\"enact-node\",\"enact-trace\"],\"grafana-plugin-compat-test\":[\"enact-node\",\"enact-trace\"],\"grafana-plugins-grafana-azure-monitor-datasource\":[\"enact-node\",\"enact-trace\"],\"grafana-plugins-grafana-azure-monitor-datasource-test\":[\"enact-node\",\"enact-trace\"],\"grafana-plugins-grafana-testdata-datasource\":[\"enact-node\",\"enact-trace\"],\"grafana-plugins-grafana-testdata-datasource-test\":[\"enact-node\",\"enact-trace\"],\"grafana-plugins-graphite\":[\"enact-node\",\"enact-trace\"],\"grafana-plugins-graphite-test\":[\"enact-node\",\"enact-trace\"],\"grafana-runtime\":[\"enact-node\",\"enact-trace\"],\"grafana-runtime-test\":[\"enact-node\",\"enact-trace\"],\"grafana-sql\":[\"enact-node\",\"enact-trace\"],\"grafana-sql-test\":[\"enact-node\",\"enact-trace\"],\"grafana-test-utils\":[\"enact-node\",\"enact-trace\"],\"grafana-test-utils-test\":[\"enact-node\",\"enact-trace\"],\"grafana-ui\":[\"enact-node\",\"enact-trace\"],\"grafana-ui-test\":[\"enact-node\",\"enact-trace\"],\"integration-mysql\":[],\"integration-mysql-test\":[],\"integration-postgres\":[],\"integration-postgres-test\":[],\"integration-sqlite\":[\"enact-trace\"],\"integration-sqlite-test\":[\"enact-trace\"]}"
         ENACT_GATE_STAGE_0_RESULT: ${{ needs.preflight.result }}
         ENACT_GATE_STAGE_1_RESULT: ${{ needs.test.result }}
         ENACT_GATE_STAGE_2_RESULT: ${{ needs.build-outputs.result }}
@@ -1938,7 +1941,7 @@ jobs:
           *) echo "unsupported arch: $arch" >&2; exit 1 ;;
         esac
         mkdir -p "bin/linux-${arch}"
-        base="https://github.com/tonky/grafana/releases/download/enact-bin-c139e9261c9480ef"
+        base="https://github.com/tonky/grafana/releases/download/enact-bin-7bf3b4dff3a4409e"
         curl -fsSL "$base/enact-linux-${arch}" -o "bin/linux-${arch}/enact" & _enact_fetch_p1=$!
         curl -fsSL "$base/enve-linux-${arch}" -o "bin/linux-${arch}/enve" & _enact_fetch_p2=$!
         curl -fsSL "$base/enact-ebpf-loader-linux-${arch}" -o "bin/linux-${arch}/enact-ebpf-loader" & _enact_fetch_p3=$!
@@ -2553,7 +2556,7 @@ jobs:
           *) echo "unsupported arch: $arch" >&2; exit 1 ;;
         esac
         mkdir -p "bin/linux-${arch}"
-        base="https://github.com/tonky/grafana/releases/download/enact-bin-c139e9261c9480ef"
+        base="https://github.com/tonky/grafana/releases/download/enact-bin-7bf3b4dff3a4409e"
         curl -fsSL "$base/enact-linux-${arch}" -o "bin/linux-${arch}/enact" & _enact_fetch_p1=$!
         curl -fsSL "$base/enve-linux-${arch}" -o "bin/linux-${arch}/enve" & _enact_fetch_p2=$!
         curl -fsSL "$base/enact-ebpf-loader-linux-${arch}" -o "bin/linux-${arch}/enact-ebpf-loader" & _enact_fetch_p3=$!
@@ -3408,7 +3411,7 @@ jobs:
           *) echo "unsupported arch: $arch" >&2; exit 1 ;;
         esac
         mkdir -p "bin/linux-${arch}"
-        base="https://github.com/tonky/grafana/releases/download/enact-bin-c139e9261c9480ef"
+        base="https://github.com/tonky/grafana/releases/download/enact-bin-7bf3b4dff3a4409e"
         curl -fsSL "$base/enact-linux-${arch}" -o "bin/linux-${arch}/enact" & _enact_fetch_p1=$!
         curl -fsSL "$base/enve-linux-${arch}" -o "bin/linux-${arch}/enve" & _enact_fetch_p2=$!
         curl -fsSL "$base/enact-ebpf-loader-linux-${arch}" -o "bin/linux-${arch}/enact-ebpf-loader" & _enact_fetch_p3=$!
