@@ -596,7 +596,7 @@ jobs:
           *) echo "unsupported arch: $arch" >&2; exit 1 ;;
         esac
         mkdir -p "bin/linux-${arch}"
-        base="https://github.com/tonky/grafana/releases/download/enact-bin-e81283cf00c822f4"
+        base="https://github.com/tonky/grafana/releases/download/enact-bin-ecb3f94db7e9d7fc"
         curl -fsSL "$base/enact-linux-${arch}" -o "bin/linux-${arch}/enact" & _enact_fetch_p1=$!
         curl -fsSL "$base/enve-linux-${arch}" -o "bin/linux-${arch}/enve" & _enact_fetch_p2=$!
         curl -fsSL "$base/enact-ebpf-loader-linux-${arch}" -o "bin/linux-${arch}/enact-ebpf-loader" & _enact_fetch_p3=$!
@@ -1597,14 +1597,6 @@ jobs:
           packages/rollup.config.parts.ts
           packages/get-document
           packages/mapbox-jsonlint-lines-primitives
-          packages/grafana-runtime/src/services/pluginExtensions/usePluginComponents.ts
-          packages/grafana-test-utils/src/matchers
-          packages/grafana-api-clients/src/clients/rtkq/folder/v1beta1
-          public/app/core/app_events.ts
-          public/app/features/dashboard/api/DashboardAPIVersionResolver.ts
-          public/app/features/dashboard-scene/saving/__mocks__/createDetectChangesWorker.ts
-          public/app/features/plugins/extensions/useLoadAppPlugins.tsx
-          public/app/features/plugins/extensions/usePluginComponents.tsx
           helpers/jest.sh
           helpers/jest-related.sh
           helpers/jest-filter.cjs
@@ -1909,14 +1901,6 @@ jobs:
           packages/rollup.config.parts.ts
           packages/get-document
           packages/mapbox-jsonlint-lines-primitives
-          packages/grafana-runtime/src/services/pluginExtensions/usePluginComponents.ts
-          packages/grafana-test-utils/src/matchers
-          packages/grafana-api-clients/src/clients/rtkq/folder/v1beta1
-          public/app/core/app_events.ts
-          public/app/features/dashboard/api/DashboardAPIVersionResolver.ts
-          public/app/features/dashboard-scene/saving/__mocks__/createDetectChangesWorker.ts
-          public/app/features/plugins/extensions/useLoadAppPlugins.tsx
-          public/app/features/plugins/extensions/usePluginComponents.tsx
           helpers/jest.sh
           helpers/jest-related.sh
           helpers/jest-filter.cjs
@@ -1963,7 +1947,7 @@ jobs:
           *) echo "unsupported arch: $arch" >&2; exit 1 ;;
         esac
         mkdir -p "bin/linux-${arch}"
-        base="https://github.com/tonky/grafana/releases/download/enact-bin-e81283cf00c822f4"
+        base="https://github.com/tonky/grafana/releases/download/enact-bin-ecb3f94db7e9d7fc"
         curl -fsSL "$base/enact-linux-${arch}" -o "bin/linux-${arch}/enact" & _enact_fetch_p1=$!
         curl -fsSL "$base/enve-linux-${arch}" -o "bin/linux-${arch}/enve" & _enact_fetch_p2=$!
         curl -fsSL "$base/enact-ebpf-loader-linux-${arch}" -o "bin/linux-${arch}/enact-ebpf-loader" & _enact_fetch_p3=$!
@@ -2578,7 +2562,7 @@ jobs:
           *) echo "unsupported arch: $arch" >&2; exit 1 ;;
         esac
         mkdir -p "bin/linux-${arch}"
-        base="https://github.com/tonky/grafana/releases/download/enact-bin-e81283cf00c822f4"
+        base="https://github.com/tonky/grafana/releases/download/enact-bin-ecb3f94db7e9d7fc"
         curl -fsSL "$base/enact-linux-${arch}" -o "bin/linux-${arch}/enact" & _enact_fetch_p1=$!
         curl -fsSL "$base/enve-linux-${arch}" -o "bin/linux-${arch}/enve" & _enact_fetch_p2=$!
         curl -fsSL "$base/enact-ebpf-loader-linux-${arch}" -o "bin/linux-${arch}/enact-ebpf-loader" & _enact_fetch_p3=$!
@@ -2978,7 +2962,6 @@ jobs:
           pkg/storage/unified/resource/kv
           pkg/storage/unified/resourcepb
           pkg/util/sqlite
-          docs/sources/visualizations/panels-visualizations/query-transform-data/transform-data/index.md
           e2e-playwright
           playwright.config.ts
           playwright.storybook.config.ts
@@ -2989,6 +2972,7 @@ jobs:
           go.work.sum
           helpers/playwright.sh
           helpers/e2e-build.sh
+          docs/sources/visualizations/panels-visualizations/query-transform-data/transform-data/index.md
           public/app
           public/app/plugins/panel
           public/app/plugins/datasource
@@ -3039,14 +3023,6 @@ jobs:
           packages/rollup.config.parts.ts
           packages/get-document
           packages/mapbox-jsonlint-lines-primitives
-          packages/grafana-runtime/src/services/pluginExtensions/usePluginComponents.ts
-          packages/grafana-test-utils/src/matchers
-          packages/grafana-api-clients/src/clients/rtkq/folder/v1beta1
-          public/app/core/app_events.ts
-          public/app/features/dashboard/api/DashboardAPIVersionResolver.ts
-          public/app/features/dashboard-scene/saving/__mocks__/createDetectChangesWorker.ts
-          public/app/features/plugins/extensions/useLoadAppPlugins.tsx
-          public/app/features/plugins/extensions/usePluginComponents.tsx
           helpers/jest.sh
           helpers/jest-related.sh
           helpers/jest-filter.cjs
@@ -3086,6 +3062,8 @@ jobs:
           apps/dashboard/go.sum
           apps/dashboard/pkg/apis
           apps/dashboard/pkg/migration
+          public/app/features/dashboard
+          public/app/features/dashboard-scene
           helpers/dashboard-golden.sh
           public/app/features/dashboard/api/ResponseTransformersToBackend.test.ts
           public/app/features/dashboard/state/DashboardMigratorSingleVersion.test.ts
@@ -3305,7 +3283,6 @@ jobs:
           pkg/storage/unified/resource/kv
           pkg/storage/unified/resourcepb
           pkg/util/sqlite
-          docs/sources/visualizations/panels-visualizations/query-transform-data/transform-data/index.md
           e2e-playwright
           playwright.config.ts
           playwright.storybook.config.ts
@@ -3316,6 +3293,7 @@ jobs:
           go.work.sum
           helpers/playwright.sh
           helpers/e2e-build.sh
+          docs/sources/visualizations/panels-visualizations/query-transform-data/transform-data/index.md
           public/app
           public/app/plugins/panel
           public/app/plugins/datasource
@@ -3366,14 +3344,6 @@ jobs:
           packages/rollup.config.parts.ts
           packages/get-document
           packages/mapbox-jsonlint-lines-primitives
-          packages/grafana-runtime/src/services/pluginExtensions/usePluginComponents.ts
-          packages/grafana-test-utils/src/matchers
-          packages/grafana-api-clients/src/clients/rtkq/folder/v1beta1
-          public/app/core/app_events.ts
-          public/app/features/dashboard/api/DashboardAPIVersionResolver.ts
-          public/app/features/dashboard-scene/saving/__mocks__/createDetectChangesWorker.ts
-          public/app/features/plugins/extensions/useLoadAppPlugins.tsx
-          public/app/features/plugins/extensions/usePluginComponents.tsx
           helpers/jest.sh
           helpers/jest-related.sh
           helpers/jest-filter.cjs
@@ -3413,6 +3383,8 @@ jobs:
           apps/dashboard/go.sum
           apps/dashboard/pkg/apis
           apps/dashboard/pkg/migration
+          public/app/features/dashboard
+          public/app/features/dashboard-scene
           helpers/dashboard-golden.sh
           public/app/features/dashboard/api/ResponseTransformersToBackend.test.ts
           public/app/features/dashboard/state/DashboardMigratorSingleVersion.test.ts
@@ -3435,7 +3407,7 @@ jobs:
           *) echo "unsupported arch: $arch" >&2; exit 1 ;;
         esac
         mkdir -p "bin/linux-${arch}"
-        base="https://github.com/tonky/grafana/releases/download/enact-bin-e81283cf00c822f4"
+        base="https://github.com/tonky/grafana/releases/download/enact-bin-ecb3f94db7e9d7fc"
         curl -fsSL "$base/enact-linux-${arch}" -o "bin/linux-${arch}/enact" & _enact_fetch_p1=$!
         curl -fsSL "$base/enve-linux-${arch}" -o "bin/linux-${arch}/enve" & _enact_fetch_p2=$!
         curl -fsSL "$base/enact-ebpf-loader-linux-${arch}" -o "bin/linux-${arch}/enact-ebpf-loader" & _enact_fetch_p3=$!
@@ -3565,7 +3537,7 @@ jobs:
             .enact/state/pnpm-cache
             node_modules/.cache
       - name: Save Go build & module seed cache
-        if: (github.event_name != 'pull_request' && hashFiles('go.mod', 'go.sum', 'go.work', 'go.work.sum', 'enve.lock') != '' && steps.runner_caches.outputs.host == '') && github.event_name != 'pull_request' && steps.go_l1_cache.outputs.cache-hit != 'true'
+        if: (github.event_name != 'pull_request' && hashFiles('go.mod', 'go.sum', 'go.work', 'go.work.sum', 'enve.lock') != '' && steps.runner_caches.outputs.host == '' && steps.go_l1_seed.outcome == 'success') && github.event_name != 'pull_request' && steps.go_l1_cache.outputs.cache-hit != 'true'
         continue-on-error: true
         uses: actions/cache/save@v6
         with:

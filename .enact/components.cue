@@ -133,8 +133,10 @@ let e2eAreas = [
 	// Canvas has no suite of its own at the pin (playwright.config.ts names `canvas`, whose
 	// directory doesn't exist): its panel and feature run the panels suite.
 	{match: ["public/app/plugins/panel/**", "public/app/features/panel/**", "public/app/features/dashboard-scene/panel-edit/**", "public/app/features/inspector/**", "public/app/features/visualization/**", "public/app/features/canvas/**"], _suites: ["panels-suite"]},
-	{match: ["public/app/features/explore/**", "public/app/features/correlations/**"], _suites: ["notebooks-suite"]},
-	{match: ["public/app/features/plugins/admin/**", "pkg/services/pluginsintegration/**"], _suites: ["plugin-catalog-suite"]},
+	{match: ["public/app/features/explore/**", "public/app/features/correlations/**", "public/app/features/notebook/**"], _suites: ["notebooks-suite"]},
+	{match: ["packages/grafana-flamegraph/**"], _suites: ["notebooks-suite", "panels-suite"]},
+	{match: ["packages/grafana-sql/**"], _suites: ["notebooks-suite", "various-suite"]},
+	{match: ["public/app/features/plugins/admin/**", "pkg/services/pluginsintegration/**", "packages/grafana-runtime/src/services/pluginMeta/**"], _suites: ["plugin-catalog-suite"]},
 	{match: ["pkg/tsdb/azuremonitor/**", "public/app/plugins/datasource/azuremonitor/**"], _suites: ["plugin-e2e/azuremonitor"]},
 	{match: ["pkg/tsdb/graphite/**", "public/app/plugins/datasource/graphite/**"], _suites: ["plugin-e2e/graphite"]},
 	{
@@ -391,14 +393,6 @@ pipeline: {
 				"packages/README.md", "packages/rollup.config.parts.ts",
 				"packages/get-document/**", "packages/mapbox-jsonlint-lines-primitives/**",
 				"public/test/**",
-				"packages/grafana-runtime/src/services/pluginExtensions/usePluginComponents.ts",
-				"packages/grafana-test-utils/src/matchers/**",
-				"packages/grafana-api-clients/src/clients/rtkq/folder/v1beta1/**",
-				"public/app/core/app_events.ts",
-				"public/app/features/dashboard/api/DashboardAPIVersionResolver.ts",
-				"public/app/features/dashboard-scene/saving/__mocks__/createDetectChangesWorker.ts",
-				"public/app/features/plugins/extensions/useLoadAppPlugins.tsx",
-				"public/app/features/plugins/extensions/usePluginComponents.tsx",
 				"helpers/jest.sh", "helpers/jest-related.sh", "helpers/jest-filter.cjs",
 				"helpers/jest-attribution.cjs", "helpers/frontend-lint.sh", "helpers/plugin-typecheck.sh",
 			]
@@ -468,7 +462,7 @@ pipeline: {
 			jobs: lint: (goLint & {
 				_more: [
 					(goWorkspaceVerify & {_include: ["{pkg,apps}/**/go.{mod,sum}"]}).out,
-					{name: "wire", command: "make gen-go && git diff --exit-code -- pkg/server/wire_gen.go pkg/server/bootstrap/wire/", filter: {include: ["pkg/build/wire/**", "pkg/server/**"], on_empty: "skip"}, timeout: "10m"},
+					{name: "wire", command: "make gen-go && git diff --exit-code -- pkg/server/wire_gen.go pkg/server/bootstrap/wire/", filter: {include: ["pkg/build/wire/**", "pkg/server/**", "pkg/services/**", "pkg/api/**"], on_empty: "skip"}, timeout: "10m"},
 					{
 						name:    "codegen"
 						command: "make fix-cue && git diff --exit-code -- '**/*.cue' && CODEGEN_VERIFY=1 make gen-cue && git diff --exit-code -- apps/dashboard/pkg/apis/dashboard/ && CODEGEN_VERIFY=1 make gen-jsonnet && git diff --exit-code -- devenv/ && CODEGEN_VERIFY=1 make gen-app-manifests-unistore"
@@ -480,7 +474,7 @@ pipeline: {
 					},
 					{name: "swagger", command: "bash -c 'trap \"git checkout -- public/api-merged.json 2>/dev/null || true; rm -f public/api-spec.json\" EXIT; make swagger-gen'", filter: {include: ["pkg/api/**", "pkg/server/**", "pkg/services/ngalert/api/**"], on_empty: "skip"}, timeout: "15m"},
 					{name: "feature-toggles", command: "go test -run '^TestFeatureToggleFiles$' ./pkg/services/featuremgmt/ && git diff --exit-code -- pkg/services/featuremgmt/ ':!pkg/services/featuremgmt/toggles_gen_test.go' packages/grafana-data/src/types/featureToggles.gen.ts packages/grafana-runtime/src/internal/openFeature/ docs/sources/setup-grafana/configure-grafana/feature-toggles/index.md", filter: {include: ["pkg/services/featuremgmt/**"], on_empty: "skip"}, timeout: "5m"},
-					{name: "k8s-codegen", command: "helpers/k8s-codegen.sh {changed_files}", filter: {include: ["pkg/apis/**", "pkg/generated/**", "apps/*/pkg/{apis,generated}/**", "apps/alerting/*/pkg/{apis,generated}/**"], on_empty: "skip"}, timeout: "15m"},
+					{name: "k8s-codegen", command: "helpers/k8s-codegen.sh {changed_files}", filter: {include: ["pkg/apis/**", "pkg/apimachinery/apis/**", "pkg/generated/**", "apps/*/pkg/{apis,generated}/**", "apps/alerting/*/pkg/{apis,generated}/**", "apps/*/kinds/**", "apps/alerting/*/kinds/**"], on_empty: "skip"}, timeout: "15m"},
 				]
 			}).out
 			test: {command: "helpers/go-test.sh backend {shard_index} {shard_total} {targets}", timeout: "45m"}
@@ -673,8 +667,8 @@ pipeline: {
 
 		"dashboard-golden": {
 			title: "Dashboard migration golden files", technology: ["go", "typescript"], root: "."
-			watch_paths: list.Concat([["apps/dashboard/Makefile", "apps/dashboard/go.mod", "apps/dashboard/go.sum", "apps/dashboard/pkg/apis/**", "apps/dashboard/pkg/migration/**", "helpers/dashboard-golden.sh"], goldenTests])
-			depends_on:       ["frontend", "base"]
+			watch_paths: list.Concat([["apps/dashboard/Makefile", "apps/dashboard/go.mod", "apps/dashboard/go.sum", "apps/dashboard/pkg/apis/**", "apps/dashboard/pkg/migration/**", "public/app/features/dashboard/**", "public/app/features/dashboard-scene/**", "helpers/dashboard-golden.sh"], goldenTests])
+			depends_on:       ["js-root", "go-root", "base", "@grafana/data", "@grafana/schema"]
 			resources:        {cpus: 4, memory_mb: 8192}
 			recorder:         "own_linux"
 			record_resources: {cpus: 2, memory_mb: 6144}
@@ -682,7 +676,7 @@ pipeline: {
 			target_scope: {
 				fallback: "none", tests: goldenTests
 				rules: [
-					{match: ["apps/dashboard/**"], action: "full_component"},
+					{match: ["apps/dashboard/**", "public/app/features/dashboard/**", "public/app/features/dashboard-scene/**"], action: "full_component"},
 					{match: goldenTests, command: "echo {changed_files}"},
 					{match: ["helpers/dashboard-golden.sh"], action: "full_component"},
 					jestIgnore,
