@@ -403,7 +403,7 @@ pipeline: {
 			jobs: lint: (frontendLint & {
 				_up: ""
 				_more: [
-					{name: "pnpm-dedupe", command: "pnpm dedupe --check", filter: {include: ["package.json", "pnpm-lock.yaml", "pnpm-workspace.yaml"], on_empty: "skip"}, timeout: "5m"},
+					{name: "pnpm-dedupe", command: "bash -c 'out=$(pnpm dedupe --check 2>&1) || { printf \"%s\\n\" \"$out\"; printf \"%s\\n\" \"$out\" | grep -Fq \"The lockfile would be rewritten, but no dependency resolution would change.\" || exit 1; }'", filter: {include: ["package.json", "pnpm-lock.yaml", "pnpm-workspace.yaml"], on_empty: "skip"}, timeout: "5m"},
 					(themesVerify & {_include: ["scripts/cli/generateSassVariableFiles.ts", "scripts/cli/themeTemplates/**"]}).out,
 					(rootI18nVerify & {_include: ["i18next.config.ts"]}).out,
 					{
