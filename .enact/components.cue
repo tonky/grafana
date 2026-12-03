@@ -443,7 +443,7 @@ pipeline: {
 					{name: "k8s-codegen", command: "helpers/k8s-codegen.sh --common", filter: {include: ["pkg/apimachinery/apis/**", "pkg/apimachinery/generated/**"], on_empty: "skip"}, timeout: "10m"},
 				]
 			}).out
-			test: {command: "helpers/go-test.sh base {shard_index} {shard_total} {targets}", timeout: "30m"}
+			test: {command: "helpers/go-test.sh base {shard_index} {shard_total} @{targets_file}", timeout: "30m"}
 			target_scope: {
 				fallback:           "none"
 				tests:              [for m in baseModules {"\(m)/**/*_test.go"}]
@@ -481,7 +481,7 @@ pipeline: {
 					{name: "k8s-codegen", command: "helpers/k8s-codegen.sh {changed_files}", filter: {include: ["pkg/apis/**", "pkg/apimachinery/apis/**", "pkg/generated/**", "apps/*/pkg/{apis,generated}/**", "apps/alerting/*/pkg/{apis,generated}/**", "apps/*/kinds/**", "apps/alerting/*/kinds/**"], on_empty: "skip"}, timeout: "15m"},
 				]
 			}).out
-			test: {command: "helpers/go-test.sh backend {shard_index} {shard_total} {targets}", timeout: "45m"}
+			test: {command: "helpers/go-test.sh backend {shard_index} {shard_total} @{targets_file}", timeout: "45m"}
 			target_scope: {
 				fallback:           "none"
 				tests:              ["{pkg,apps}/**/*_test.go"]
@@ -499,19 +499,33 @@ pipeline: {
 				depends_on:      ["go-root", "base"]
 				workspace_scope: include: backendTrees
 				resources:       {cpus: [if db == "sqlite" {4}, 2][0], memory_mb: [if db == "sqlite" {8192}, 4096][0]}
-				shards:          [if db == "sqlite" {4}, 8][0]
+				shards:          8
 				if db == "sqlite" {
 					recorder:         "trace"
 					record_resources: {cpus: 1.5, memory_mb: 6144}
 				}
 				services: dbServices
-				test:     {command: "helpers/go-test.sh integration {shard_index} {shard_total} {targets}", timeout: "60m", if db != "sqlite" {env: GRAFANA_TEST_DB: db}}
+				test:     {command: "helpers/go-test.sh integration {shard_index} {shard_total} @{targets_file}", timeout: "60m", if db != "sqlite" {env: GRAFANA_TEST_DB: db}}
 				target_scope: {
 					fallback:   "none"
 					tests:      _integrationTests
 					test_names: "^TestIntegration"
 					if db != "sqlite" {footprints_from: "integration-sqlite:test"}
-					rules: (goRules & {_suite: "integration"}).out
+					incidental_reads: [
+						"public/app/plugins/**/*.ts",
+						"public/app/plugins/**/*.tsx",
+						"public/app/plugins/**/*.js",
+						"public/app/plugins/**/*.jsx",
+					]
+					rules: list.Concat([
+						[{match: [
+							"public/app/plugins/**/*.ts",
+							"public/app/plugins/**/*.tsx",
+							"public/app/plugins/**/*.js",
+							"public/app/plugins/**/*.jsx",
+						], action: "ignore"}],
+						(goRules & {_suite: "integration"}).out,
+					])
 				}
 			}
 		}
@@ -650,7 +664,7 @@ pipeline: {
 			recorder:         "own_linux"
 			recorded_by:      ["enact-node"]
 			record_resources: {cpus: 1.5, memory_mb: 3072}
-			test:             {command: "helpers/jest.sh . {shard_index} {shard_total} \(frontendTests) -- {targets}", timeout: "45m"}
+			test:             {command: "helpers/jest.sh . {shard_index} {shard_total} \(frontendTests) -- @{targets_file}", timeout: "45m"}
 			target_scope: {
 				fallback:         "none"
 				select_in_job:    true
@@ -701,7 +715,7 @@ pipeline: {
 			watch_paths: ["e2e-playwright/**", "playwright.config.ts", "playwright.storybook.config.ts", "helpers/playwright.sh", "helpers/e2e-build.sh"]
 			depends_on:  ["backend", "frontend", "@grafana-plugins/grafana-azure-monitor-datasource", "@grafana-plugins/grafana-testdata-datasource", "@grafana-plugins/graphite"]
 			resources:   {cpus: 4, memory_mb: 8192}
-			shards:      12
+			shards:      20
 			jobs: {
 				lint: (frontendLint & {_up: "../"}).out
 				build: {

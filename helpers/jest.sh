@@ -52,6 +52,20 @@ for t in "${tests[@]}"; do
 done
 [[ ${#included[@]} -gt 0 ]] || { echo "jest.sh: no test directory" >&2; exit 2; }
 
+if [[ $# -eq 1 && "$1" == @* ]]; then
+    targets_file="${1#@}"
+    shift
+    if [[ -n "${targets_file}" ]]; then
+        file_targets=()
+        while IFS= read -r t || [[ -n "${t}" ]]; do
+            if [[ "${t}" =~ [^[:space:]] ]]; then
+                [[ "${t}" == /* ]] && file_targets+=("${t}") || file_targets+=("${GRAFANA_ROOT}/${t}")
+            fi
+        done < "${targets_file}"
+        set -- ${file_targets[@]+"${file_targets[@]}"}
+    fi
+fi
+
 targets=()
 if [[ $# -gt 0 ]]; then
     while IFS= read -r target; do
@@ -59,6 +73,23 @@ if [[ $# -gt 0 ]]; then
         targets+=("${target}")
     done < <(from_project "$@")
 fi
+
+jest_tmp_targets=""
+cleanup_jest_tmp() {
+    [[ -n "${jest_tmp_targets}" ]] && rm -f "${jest_tmp_targets}" || true
+}
+trap cleanup_jest_tmp EXIT
+
+run_jest_batch() {
+    if all_test_files "$@"; then
+        jest_tmp_targets="$(mktemp "${TMPDIR:-/tmp}/enact-grafana-jest-targets.XXXXXX")"
+        printf '%s\n' "$@" > "${jest_tmp_targets}"
+        JEST_TARGETS_FILE="${jest_tmp_targets}" JEST_PROJECT_ROOT="$(pwd -P)" \
+            pnpm exec jest "${args[@]}" "${workers}"
+    else
+        pnpm exec jest "${args[@]}" "${workers}" --findRelatedTests "$@"
+    fi
+}
 
 cd "${project}"
 
@@ -107,6 +138,18 @@ all_test_files() {
         esac
     done
     return 0
+}
+
+# Jest writes its haste-map cache either directly under TMPDIR or inside TMPDIR/jest_<uid>/.
+has_haste_cache() {
+    (
+        shopt -s nullglob
+        local f
+        for f in "$1"/haste-map-* "$1"/*/haste-map-*; do
+            [[ -s "${f}" ]] && exit 0
+        done
+        exit 1
+    )
 }
 
 if [[ ${#targets[@]} -eq 0 && -n "${ENACT_FOOTPRINT_DIR:-}" && "$(uname -s)" == Linux && "${JEST_LIST:-}" != 1 ]]; then
@@ -168,29 +211,39 @@ if [[ ${#targets[@]} -gt 0 ]]; then
         if [[ ${#wanted_targets[@]} -gt 0 ]]; then
             export TMPDIR="${ENACT_FOOTPRINT_DIR}/jest-cache"
             mkdir -p "${TMPDIR}"
-            pnpm exec jest "${args[@]}" "${workers}" --listTests >/dev/null || true
-            n=0
-            for target in "${wanted_targets[@]}"; do
-                n=$((n + 1))
-                rel_target="${target#./}"
-                [[ "${project}" == "." ]] || rel_target="${project}/${rel_target}"
-                "${ENACT_EXE:-enact}" trace run --outcomes --shared-tmpdir --no-fingerprint --node-functions \
-                    --reach-file "${ENACT_FOOTPRINT_DIR}/jest-traced-${n}.json" \
-                    -t "${rel_target}" -- \
-                    pnpm exec jest "${args[@]}" --runInBand --reporters=default "--reporters=${GRAFANA_ROOT}/helpers/jest-attribution.cjs" \
-                    --passWithNoTests --runTestsByPath "${target}" || status=1
-            done
+            # Require a warm haste-map cache before tracing; a cold crawl reads ~9.7k files
+            # directly and poisons the recorded footprint. If pre-warm fails or leaves no
+            # haste-map-* cache in TMPDIR, withhold recording and run the tests untraced so
+            # the real test verdict remains visible.
+            prewarm_status=0
+            pnpm exec jest "${args[@]}" "${workers}" --listTests >/dev/null || prewarm_status=$?
+            if [[ "${prewarm_status}" -ne 0 ]]; then
+                echo "jest.sh: warning: haste-map pre-warm failed (exit ${prewarm_status}); withholding recording for ${#wanted_targets[@]} target(s) and running untraced" >&2
+                plain_targets+=("${wanted_targets[@]}")
+            elif ! has_haste_cache "${TMPDIR}"; then
+                echo "jest.sh: warning: haste-map pre-warm did not populate haste-map-* in ${TMPDIR}; withholding recording for ${#wanted_targets[@]} target(s) and running untraced" >&2
+                plain_targets+=("${wanted_targets[@]}")
+            else
+                n=0
+                for target in "${wanted_targets[@]}"; do
+                    n=$((n + 1))
+                    rel_target="${target#./}"
+                    [[ "${project}" == "." ]] || rel_target="${project}/${rel_target}"
+                    "${ENACT_EXE:-enact}" trace run --outcomes --shared-tmpdir --no-fingerprint --node-functions \
+                        --reach-file "${ENACT_FOOTPRINT_DIR}/jest-traced-${n}.json" \
+                        -t "${rel_target}" -- \
+                        pnpm exec jest "${args[@]}" --runInBand --reporters=default "--reporters=${GRAFANA_ROOT}/helpers/jest-attribution.cjs" \
+                        --passWithNoTests --runTestsByPath "${target}" || status=1
+                done
+            fi
         fi
         if [[ ${#plain_targets[@]} -gt 0 ]]; then
-            plain_flag="--findRelatedTests"
-            all_test_files "${plain_targets[@]}" && plain_flag="--runTestsByPath"
-            pnpm exec jest "${args[@]}" "${workers}" "${plain_flag}" "${plain_targets[@]}" || status=1
+            run_jest_batch "${plain_targets[@]}" || status=1
         fi
         exit "${status}"
     fi
-    target_flag="--findRelatedTests"
-    all_test_files "${targets[@]}" && target_flag="--runTestsByPath"
-    exec pnpm exec jest "${args[@]}" "${workers}" "${target_flag}" "${targets[@]}"
+    run_jest_batch "${targets[@]}"
+    exit $?
 fi
 echo "🧪 jest (${project}): ${tests[*]}, shard ${shard_index}/${shard_total}" >&2
 if [[ "${shard_index}" -gt 1 ]]; then

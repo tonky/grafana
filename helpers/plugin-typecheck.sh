@@ -29,7 +29,7 @@ cat >"${config_dir}/tsconfig.json" <<EOF
     "${root}/packages/grafana-data/typings",
     "${root}/packages/grafana-ui/src/types"
   ],
-  "exclude": ["${root}/public/app/**/webpack.config.ts", "${root}/public/app/**/__smoke__/**", "${root}/public/app/**/*.smoke.ts"]
+  "exclude": ["${root}/public/app/**/webpack.config.ts", "${root}/public/app/**/rspack.config.ts", "${root}/public/app/**/__smoke__/**", "${root}/public/app/**/*.smoke.ts"]
 }
 EOF
 echo "🔎 tsc --noEmit: the root program narrowed to ${plugin}" >&2

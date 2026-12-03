@@ -8,8 +8,7 @@ test('playwright launches headless chromium from the store and renders DOM', asy
   const resolvedPath = realpathSync(browsersPath!);
   const enveStoreDir = process.env.ENVE_STORE_DIR ? realpathSync(process.env.ENVE_STORE_DIR) : null;
   const inEnveStore =
-    (enveStoreDir !== null &&
-      (resolvedPath === enveStoreDir || resolvedPath.startsWith(`${enveStoreDir}/`))) ||
+    (enveStoreDir !== null && (resolvedPath === enveStoreDir || resolvedPath.startsWith(`${enveStoreDir}/`))) ||
     resolvedPath.includes('/enve/store/') ||
     resolvedPath.includes('/enve-store/');
   expect(browsersPath!.startsWith('/nix/store/') || inEnveStore).toBe(true);
