@@ -19,9 +19,7 @@ function resultDurationMs(result) {
   const perf = result?.perfStats;
   const raw =
     positiveMs(perf?.runtime) ??
-    (typeof perf?.start === 'number' && typeof perf?.end === 'number'
-      ? positiveMs(perf.end - perf.start)
-      : null);
+    (typeof perf?.start === 'number' && typeof perf?.end === 'number' ? positiveMs(perf.end - perf.start) : null);
   return Math.min(U32_MAX, Math.max(1, Math.round(raw ?? 1))) >>> 0;
 }
 
@@ -31,22 +29,21 @@ function resultDurationMs(result) {
  * attested safe (`ENACT_JEST_CACHE_KEEPS_READS=1`, e.g. ts-jest `isolatedModules`).
  */
 function isTransformCacheUnsafe(test, env = process.env) {
-  if (!env.ENACT_ATTRIBUTION_FILE) return false;
-  if (env.ENACT_JEST_CACHE_KEEPS_READS === '1') return false;
+  if (!env.ENACT_ATTRIBUTION_FILE) {
+    return false;
+  }
+  if (env.ENACT_JEST_CACHE_KEEPS_READS === '1') {
+    return false;
+  }
   return test?.context?.config?.cache !== false;
 }
 
 function classifyResult(test, result, env = process.env) {
   const statuses = (result?.testResults ?? []).map((t) => t.status);
-  const someSkipped =
-    result?.skipped === true || statuses.some((status) => SKIPPED.has(status));
+  const someSkipped = result?.skipped === true || statuses.some((status) => SKIPPED.has(status));
   const allSkipped =
-    result?.skipped === true ||
-    (statuses.length > 0 && statuses.every((status) => SKIPPED.has(status)));
-  const failed =
-    result?.testExecError != null ||
-    (result?.numFailingTests ?? 0) > 0 ||
-    statuses.includes('failed');
+    result?.skipped === true || (statuses.length > 0 && statuses.every((status) => SKIPPED.has(status)));
+  const failed = result?.testExecError != null || (result?.numFailingTests ?? 0) > 0 || statuses.includes('failed');
   let outcome = failed ? 'failed' : allSkipped ? 'skipped' : 'passed';
   const target = typeof result?.testFilePath === 'string' ? result.testFilePath : '';
   if (env.ENACT_ATTRIBUTION_FILE && outcome !== 'failed') {
@@ -70,9 +67,13 @@ class EnactAttribution {
   onTestResult(test, result) {
     const out = process.env.ENACT_ATTRIBUTION_FILE || process.env.ENACT_SKIPS_FILE;
     const fifo = process.env.ENACT_TRACE_FIFO;
-    if (!out && !fifo) return;
+    if (!out && !fifo) {
+      return;
+    }
     const entry = classifyResult(test, result, process.env);
-    if (!entry.target) return;
+    if (!entry.target) {
+      return;
+    }
     if (out) {
       fs.appendFileSync(out, `${JSON.stringify(entry)}\n`);
     }

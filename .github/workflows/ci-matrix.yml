@@ -30,7 +30,13 @@ on:
       reach_map_ready:
         type: string
         required: false
+      recording_reach_ready:
+        type: string
+        required: false
       seed_caches:
+        type: string
+        required: false
+      shard_manifest_artifact_id:
         type: string
         required: false
       warm_reach:
@@ -429,20 +435,35 @@ jobs:
         set -euo pipefail
         arch="$(uname -m)"
         case "$arch" in
-          x86_64|amd64) arch="x86_64" ;;
-          aarch64|arm64) arch="aarch64" ;;
+          x86_64|amd64)
+            arch="x86_64"
+            S_enact="ba05926989bbcaad428ee787d4b82186fee427d0c2aa1dd09312fb4698535a64"
+            S_enve="380eb6c718f5f5b66e80ebaeffac9cb4a14827366f191bbfe4da49b3c211971b"
+            S_loader="c5597efa8ea623eeba7269c6fbfa806c5610193ccb25675fdf493af6dc17b1da"
+            ;;
+          aarch64|arm64)
+            arch="aarch64"
+            S_enact="188d20ea431f3b4eff7d40ca05feac2a03e4d5632862a8f011b6dce20e7fd2e0"
+            S_enve="7c7e129bbdff86fc639a17fdaf5d19a93d04294cf0f3f0cd22cccc3631089603"
+            S_loader="44c8ad37bbf888e130d43bc135ab731ce3f283ab13aa90f53d46a93f3fff66e3"
+            ;;
           *) echo "unsupported arch: $arch" >&2; exit 1 ;;
         esac
         mkdir -p "bin/linux-${arch}"
-        base="https://github.com/tonky/grafana/releases/download/enact-bin-fe1607b531c42b88"
-        curl -fsSL "$base/enact-linux-${arch}" -o "bin/linux-${arch}/enact" & _enact_fetch_p1=$!
-        curl -fsSL "$base/enve-linux-${arch}" -o "bin/linux-${arch}/enve" & _enact_fetch_p2=$!
-        curl -fsSL "$base/enact-ebpf-loader-linux-${arch}" -o "bin/linux-${arch}/enact-ebpf-loader" & _enact_fetch_p3=$!
+        tag="enact-bin-1969afe7129cb809"
+        base="https://github.com/tonky/grafana/releases/download/$tag"
+        curl -fsSL --retry 4 --retry-all-errors --retry-delay 2 --connect-timeout 20 --max-time 120 "$base/enact-linux-${arch}" -o "bin/linux-${arch}/enact" & _enact_fetch_p1=$!
+        curl -fsSL --retry 4 --retry-all-errors --retry-delay 2 --connect-timeout 20 --max-time 120 "$base/enve-linux-${arch}" -o "bin/linux-${arch}/enve" & _enact_fetch_p2=$!
+        curl -fsSL --retry 4 --retry-all-errors --retry-delay 2 --connect-timeout 20 --max-time 120 "$base/enact-ebpf-loader-linux-${arch}" -o "bin/linux-${arch}/enact-ebpf-loader" & _enact_fetch_p3=$!
         _enact_fetch_rc=0
         wait "$_enact_fetch_p1" || _enact_fetch_rc=$?
         wait "$_enact_fetch_p2" || _enact_fetch_rc=$?
         wait "$_enact_fetch_p3" || _enact_fetch_rc=$?
         [ "$_enact_fetch_rc" -eq 0 ] || exit "$_enact_fetch_rc"
+        printf '%s  %s
+        %s  %s
+        %s  %s
+        ' "$S_enact" "bin/linux-${arch}/enact" "$S_enve" "bin/linux-${arch}/enve" "$S_loader" "bin/linux-${arch}/enact-ebpf-loader" | sha256sum -c --quiet -
         chmod +x "bin/linux-${arch}/enact" "bin/linux-${arch}/enve" "bin/linux-${arch}/enact-ebpf-loader"
     - name: Install committed enact & enve builds
       run: |
@@ -609,7 +630,7 @@ jobs:
           key: ${{ runner.os }}-go-${{ hashFiles('**/go.mod', '**/go.sum') }}-${{ github.sha }}
           path: /tmp/go-build
           restore-keys: |-
-            ${{ runner.os }}-${{ runner.arch }}-go-seed-${{ hashFiles('go.mod', 'go.sum', 'go.work', 'go.work.sum', 'enve.lock') }}
+            ${{ runner.os }}-${{ runner.arch }}-go-seed-${{ hashFiles('go.mod', 'go.sum', 'go.work', 'go.work.sum', 'enve.lock') }}-
             ${{ runner.os }}-${{ runner.arch }}-go-seed-
             ${{ runner.os }}-go-${{ hashFiles('**/go.mod', '**/go.sum') }}-
             ${{ runner.os }}-go-
@@ -633,9 +654,9 @@ jobs:
         continue-on-error: true
         uses: actions/cache/restore@v6
         with:
-          key: catalog-plugins-data-1-${{ runner.arch }}-${{ runner.os }}-${{ hashFiles('package.json', 'scripts/download-catalog-plugins.sh', 'scripts/catalog-plugins-defaults', 'Makefile') }}
+          key: catalog-plugins-data-1-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('package.json', 'scripts/download-catalog-plugins.sh', 'scripts/catalog-plugins-defaults', 'Makefile') }}
           path: data/plugins-bundled
-          restore-keys: catalog-plugins-data-1-${{ runner.arch }}-${{ runner.os }}-
+          restore-keys: catalog-plugins-data-1-${{ runner.os }}-${{ runner.arch }}-
       - name: Restore Built Outputs (e2e:build)
         id: outputs-e2e--build
         if: ${{ (matrix.output_keys['e2e--build'] != '' && steps.outputs-host.outputs['e2e--build'] != 'true' && steps.outputs-remote.outputs['e2e--build'] != 'true') && !steps.skip.outputs.hit && steps.outputs-host-recover.outputs.cache-hit != 'true' }}
@@ -705,27 +726,40 @@ jobs:
         ENACT_CACHE_HITS: |-
           python_l1_cache=${{ steps.python_l1_cache.outputs.cache-hit }}
           node_l1_cache=${{ steps.node_l1_cache.outputs.cache-hit }}
+    - name: Verify Shard Manifest Artifact ID
+      id: shard-manifest-check
+      if: ${{ (matrix.shard_manifest_digest != '') && !steps.skip.outputs.hit && steps.outputs-host-recover.outputs.cache-hit != 'true' }}
+      run: |-
+        if [ -z "${ENACT_HANDOFF_ARTIFACT_ID:-}" ]; then
+          echo "::error::Missing shard_manifest_artifact_id for row with shard_manifest_digest" >&2
+          exit 1
+        fi
+      env:
+        ENACT_HANDOFF_ARTIFACT_ID: ${{ inputs.shard_manifest_artifact_id }}
     - name: Restore shard-manifest Handoff
       id: shard-manifest-native
       if: ${{ (matrix.shard_manifest_digest != '' && env.ENACT_HOST_CACHE != '') && !steps.skip.outputs.hit && steps.outputs-host-recover.outputs.cache-hit != 'true' }}
       continue-on-error: true
-      run: enact ci handoff shard-manifest --artifact "$ENACT_HANDOFF_ARTIFACT" --directory "$RUNNER_TEMP/enact-shard-manifest"
+      run: enact ci handoff shard-manifest --artifact "$ENACT_HANDOFF_ARTIFACT" --artifact-id "$ENACT_HANDOFF_ARTIFACT_ID" --directory "$RUNNER_TEMP/enact-shard-manifest"
       env:
         ENACT_HANDOFF_ARTIFACT: enact-shard-manifest
+        ENACT_HANDOFF_ARTIFACT_ID: ${{ inputs.shard_manifest_artifact_id }}
         GH_TOKEN: ${{ github.token }}
     - name: Download the Frozen Shard Manifest
       id: shard-manifest-download
       if: ${{ (matrix.shard_manifest_digest != '' && steps.shard-manifest-native.outputs.ready != 'true') && !steps.skip.outputs.hit && steps.outputs-host-recover.outputs.cache-hit != 'true' }}
       uses: actions/download-artifact@v8
       with:
-        name: enact-shard-manifest
+        artifact-ids: ${{ inputs.shard_manifest_artifact_id }}
+        merge-multiple: "true"
         path: ${{ runner.temp }}/enact-shard-manifest
     - name: Cache shard-manifest Handoff on the Receiving Host
       if: ${{ (matrix.shard_manifest_digest != '' && env.ENACT_HOST_CACHE != '' && steps.shard-manifest-native.outputs.ready != 'true') && !steps.skip.outputs.hit && steps.outputs-host-recover.outputs.cache-hit != 'true' }}
       continue-on-error: true
-      run: enact ci handoff shard-manifest --publish --artifact "$ENACT_HANDOFF_ARTIFACT" --directory "$RUNNER_TEMP/enact-shard-manifest"
+      run: enact ci handoff shard-manifest --publish --artifact "$ENACT_HANDOFF_ARTIFACT" --artifact-id "$ENACT_HANDOFF_ARTIFACT_ID" --directory "$RUNNER_TEMP/enact-shard-manifest"
       env:
         ENACT_HANDOFF_ARTIFACT: enact-shard-manifest
+        ENACT_HANDOFF_ARTIFACT_ID: ${{ inputs.shard_manifest_artifact_id }}
     - name: Pin the Frozen Shard Manifest
       id: shard-manifest-pin
       if: ${{ (matrix.shard_manifest_digest != '') && !steps.skip.outputs.hit && steps.outputs-host-recover.outputs.cache-hit != 'true' }}
@@ -737,6 +771,14 @@ jobs:
       run: enact ci handoff reach --publish --artifact "$ENACT_HANDOFF_ARTIFACT" --directory "$RUNNER_TEMP/enact-reach"
       env:
         ENACT_HANDOFF_ARTIFACT: enact-reach-map
+    - name: Download PR Recording Reach Map
+      id: recording-reach-download
+      if: ${{ (toJSON(matrix.needs_reach) != 'false' && (inputs.recording_reach_ready == 'true')) && !steps.skip.outputs.hit && steps.outputs-host-recover.outputs.cache-hit != 'true' }}
+      continue-on-error: true
+      uses: actions/download-artifact@v8
+      with:
+        name: enact-recording-reach-a${{ github.run_attempt }}
+        path: ${{ runner.temp }}/enact-recording-reach
     - name: Plan with the Detected Reach Map
       id: reach-pin
       if: ${{ !steps.skip.outputs.hit && steps.outputs-host-recover.outputs.cache-hit != 'true' }}
@@ -811,6 +853,9 @@ jobs:
             echo "::error::control run worker missing handed-off reach map" >&2
             exit 1
           fi
+          if [ "${ENACT_RECORDING_REACH_DOWNLOADED:-}" = true ] && [ -s "$RUNNER_TEMP/enact-recording-reach/map.bin" ]; then
+            echo "ENACT_RECORDING_REACH_FILE=$RUNNER_TEMP/enact-recording-reach/map.bin" >> "$GITHUB_ENV"
+          fi
         fi
       env:
         ENACT_CONTROL_CHECKOUT_SHA: ${{ inputs.control_checkout_sha }}
@@ -820,6 +865,7 @@ jobs:
         ENACT_NEEDS_REACH: ${{ toJSON(matrix.needs_reach) }}
         ENACT_PIN_REACH_AGE_SHA256: ${{ inputs.pin_reach_age_sha256 }}
         ENACT_PIN_REACH_MAP_SHA256: ${{ inputs.pin_reach_map_sha256 }}
+        ENACT_RECORDING_REACH_DOWNLOADED: ${{ steps.recording-reach-download.outcome == 'success' }}
         GITHUB_HEAD_SHA: ${{ github.event.pull_request.head.sha }}
     - name: Fetch the Revisions Selection Ages By
       if: ${{ (matrix.selects_in_job) && !steps.skip.outputs.hit && steps.outputs-host-recover.outputs.cache-hit != 'true' }}
@@ -883,7 +929,7 @@ jobs:
         echo "::error::recording shard '$scope' succeeded but emitted neither a non-empty footprint in .enact/state/cache/trace-reach.d/ nor ${RUNNER_TEMP:-}/enact-no-delta.json" >&2
         exit 1
       env:
-        ENACT_GATE_NON_RECORDING_SCOPES: ""
+        ENACT_GATE_NON_RECORDING_SCOPES: backend-lint base-lint e2e frontend-lint frontend-typecheck go-root grafana-alerting-lint grafana-alerting-typecheck grafana-api-clients-lint grafana-api-clients-typecheck grafana-data-lint grafana-data-typecheck grafana-e2e-selectors-lint grafana-e2e-selectors-typecheck grafana-eslint-plugin-lint grafana-eslint-plugin-typecheck grafana-flamegraph-lint grafana-flamegraph-typecheck grafana-i18n-lint grafana-i18n-typecheck grafana-o11y-ds-frontend-lint grafana-o11y-ds-frontend-typecheck grafana-openapi-lint grafana-plugin-compat-lint grafana-plugin-compat-typecheck grafana-plugin-configs grafana-plugins-grafana-azure-monitor-datasource-lint grafana-plugins-grafana-azure-monitor-datasource-typecheck grafana-plugins-grafana-testdata-datasource-lint grafana-plugins-grafana-testdata-datasource-typecheck grafana-plugins-graphite-lint grafana-plugins-graphite-typecheck grafana-runtime-lint grafana-runtime-typecheck grafana-schema grafana-sql-lint grafana-sql-typecheck grafana-test-utils-lint grafana-test-utils-typecheck grafana-ui-lint grafana-ui-typecheck js-root repository
         ENACT_RECORDING_SCOPE: ${{ matrix.task_id }}
     - name: Diagnose Cgroup OOM on Failure
       if: ${{ (failure()) && !steps.skip.outputs.hit && steps.outputs-host-recover.outputs.cache-hit != 'true' }}
@@ -935,8 +981,34 @@ jobs:
         ENVE_CACHE_CONCURRENCY: "16"
         ENVE_CACHE_SECRET_KEY: ${{ secrets.ENVE_CACHE_SECRET_KEY || env.ENVE_CACHE_SECRET_KEY }}
         NIX_SECRET_KEY: ${{ secrets.NIX_SECRET_KEY || env.NIX_SECRET_KEY }}
+    - name: Record Verified Output Fulfillment
+      id: outputs-fulfillment-receipt
+      if: ${{ success() && (steps.outputs-host-lookup.outputs.cache-hit == 'true' || steps.outputs-host-recover.outputs.cache-hit == 'true' || steps.outputs-remote-lookup.outputs.cache-hit == 'true') && matrix.output_key != '' }}
+      run: |-
+        set -eu
+        if [ "${ENACT_HOST_HIT:-}" = "true" ]; then
+          mode="host_cache"
+        elif [ "${ENACT_REMOTE_HIT:-}" = "true" ]; then
+          mode="remote_cache"
+        elif [ "${ENACT_RECOVER_HIT:-}" = "true" ]; then
+          mode="host_recover"
+        else
+          echo "::error::enact: verified output fulfillment receipt invoked without a manifest-verified hit" >&2
+          exit 1
+        fi
+        mkdir -p .enact/state
+        jq -cn --arg mode "$mode" --arg task_id "${ENACT_TASK_ID:-}" --arg slug "${ENACT_OUTPUT_SLUG:-}" --arg key "${ENACT_OUTPUT_KEY:-}" --arg platform "${ENACT_OUTPUT_PLATFORM:-}" '{fulfillment_mode:$mode,task_id:$task_id,output_slug:$slug,output_key:$key,platform:$platform,verified_manifest:true}' > .enact/state/telemetry.json
+        echo "Recorded verified output fulfillment receipt (mode=$mode, task=$ENACT_TASK_ID, platform=$ENACT_OUTPUT_PLATFORM, key=$ENACT_OUTPUT_KEY)"
+      env:
+        ENACT_HOST_HIT: ${{ steps.outputs-host-lookup.outputs.cache-hit }}
+        ENACT_OUTPUT_KEY: ${{ matrix.output_key }}
+        ENACT_OUTPUT_PLATFORM: ${{ runner.os }}-${{ runner.arch }}
+        ENACT_OUTPUT_SLUG: ${{ matrix.output_slug }}
+        ENACT_RECOVER_HIT: ${{ steps.outputs-host-recover.outputs.cache-hit }}
+        ENACT_REMOTE_HIT: ${{ steps.outputs-remote-lookup.outputs.cache-hit }}
+        ENACT_TASK_ID: ${{ matrix.task_id }}
     - name: Upload Telemetry [telemetry-${{ matrix.task_id }}]
-      if: ${{ (always()) && !steps.skip.outputs.hit && steps.outputs-host-recover.outputs.cache-hit != 'true' }}
+      if: ${{ (always()) && (!steps.skip.outputs.hit && steps.outputs-host-recover.outputs.cache-hit != 'true' || success() && (steps.outputs-host-lookup.outputs.cache-hit == 'true' || steps.outputs-host-recover.outputs.cache-hit == 'true' || steps.outputs-remote-lookup.outputs.cache-hit == 'true') && matrix.output_key != '') }}
       continue-on-error: true
       uses: actions/upload-artifact@v7
       with:

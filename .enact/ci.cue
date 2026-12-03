@@ -32,7 +32,7 @@ pipeline: schema.#Pipeline & {
 		name:    "Bundled catalog plugins data"
 		paths:   ["data/plugins-bundled"]
 		key:     ["package.json", "scripts/download-catalog-plugins.sh", "scripts/catalog-plugins-defaults", "Makefile"]
-		version: "1-${{ runner.arch }}"
+		version: "1"
 		used_by: {
 			components: ["e2e"]
 			jobs:       [J.build, J.test]
@@ -50,7 +50,7 @@ pipeline: schema.#Pipeline & {
 			".enact/state/diagnostics/grafana-e2e/*/grafana-server.log",
 		]
 		rerun: {labels: ["rerun", "showcase"], branch_prefixes: ["showcase/"]}
-		concurrency: max_parallel_jobs: 20
+		concurrency: max_parallel_jobs: 40
 		remote_cache: {
 			secrets: {
 				bucket:                 "R2_BUCKET"
@@ -70,15 +70,27 @@ pipeline: schema.#Pipeline & {
 				set -euo pipefail
 				arch="$(uname -m)"
 				case "$arch" in
-				  x86_64|amd64) arch="x86_64" ;;
-				  aarch64|arm64) arch="aarch64" ;;
+				  x86_64|amd64)
+				    arch="x86_64"
+				    S_enact="ba05926989bbcaad428ee787d4b82186fee427d0c2aa1dd09312fb4698535a64"
+				    S_enve="380eb6c718f5f5b66e80ebaeffac9cb4a14827366f191bbfe4da49b3c211971b"
+				    S_loader="c5597efa8ea623eeba7269c6fbfa806c5610193ccb25675fdf493af6dc17b1da"
+				    ;;
+				  aarch64|arm64)
+				    arch="aarch64"
+				    S_enact="188d20ea431f3b4eff7d40ca05feac2a03e4d5632862a8f011b6dce20e7fd2e0"
+				    S_enve="7c7e129bbdff86fc639a17fdaf5d19a93d04294cf0f3f0cd22cccc3631089603"
+				    S_loader="44c8ad37bbf888e130d43bc135ab731ce3f283ab13aa90f53d46a93f3fff66e3"
+				    ;;
 				  *) echo "unsupported arch: $arch" >&2; exit 1 ;;
 				esac
 				mkdir -p "bin/linux-${arch}"
-				base="https://github.com/tonky/grafana/releases/download/enact-bin-fe1607b531c42b88"
-				curl -fsSL "$base/enact-linux-${arch}" -o "bin/linux-${arch}/enact"
-				curl -fsSL "$base/enve-linux-${arch}" -o "bin/linux-${arch}/enve"
-				curl -fsSL "$base/enact-ebpf-loader-linux-${arch}" -o "bin/linux-${arch}/enact-ebpf-loader"
+				tag="enact-bin-1969afe7129cb809"
+				base="https://github.com/tonky/grafana/releases/download/$tag"
+				curl -fsSL --retry 4 --retry-all-errors --retry-delay 2 --connect-timeout 20 --max-time 120 "$base/enact-linux-${arch}" -o "bin/linux-${arch}/enact"
+				curl -fsSL --retry 4 --retry-all-errors --retry-delay 2 --connect-timeout 20 --max-time 120 "$base/enve-linux-${arch}" -o "bin/linux-${arch}/enve"
+				curl -fsSL --retry 4 --retry-all-errors --retry-delay 2 --connect-timeout 20 --max-time 120 "$base/enact-ebpf-loader-linux-${arch}" -o "bin/linux-${arch}/enact-ebpf-loader"
+				printf '%s  %s\n%s  %s\n%s  %s\n' "$S_enact" "bin/linux-${arch}/enact" "$S_enve" "bin/linux-${arch}/enve" "$S_loader" "bin/linux-${arch}/enact-ebpf-loader" | sha256sum -c --quiet -
 				chmod +x "bin/linux-${arch}/enact" "bin/linux-${arch}/enve" "bin/linux-${arch}/enact-ebpf-loader"
 				"""
 		}

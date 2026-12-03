@@ -197,6 +197,20 @@ package schema
 	max_bytes:    int & >=1 & <=4194304 | *4194304
 }
 
+#WorkStealingConfig: {
+	hosted_workers:     int & >=0 | *20
+	self_hosted_workers: int & >=0 | *16
+	lease_ttl_sec:      int & >=120 | *300
+	heartbeat_sec:      int & >=1 | *60
+	max_worker_minutes: int & >=1 | *75
+	lease_secrets?: {
+		bucket:            string & !="" | *"R2_LEASE_BUCKET"
+		endpoint:          string & !="" | *"R2_LEASE_ENDPOINT"
+		access_key_id:     string & !="" | *"R2_LEASE_ACCESS_KEY_ID"
+		secret_access_key: string & !="" | *"R2_LEASE_SECRET_ACCESS_KEY"
+	}
+}
+
 // Global CI execution & capacity configuration
 #CiConfig: {
 	soft_placement?: {fallback_seconds: *15 | int & >=1 & <=15}
@@ -209,6 +223,8 @@ package schema
 	control_worker?: string
 	gate?:           bool | *false
 	plan_artifact?:  bool | *false
+	dispatch?:       *"static" | "work_stealing"
+	work_stealing?:  #WorkStealingConfig
 
 	// Global concurrency limits across the pipeline
 	concurrency?: {
@@ -282,6 +298,7 @@ package schema
 	// PR writes to a prefix-restricted token.
 	secrets: {
 		bucket:                  string | *"ENACT_R2_BUCKET"
+		endpoint?:               string
 		access_key_id:           string | *"ENACT_R2_ACCESS_KEY_ID"
 		secret_access_key:       string | *"ENACT_R2_SECRET_ACCESS_KEY"
 		read_access_key_id?:     string
@@ -310,21 +327,26 @@ package schema
 // Paths are relative to the repository holding the workflows (a project inside it doesn't
 // move them).
 #CiBinaries: {
-	// The command putting `bin/enact` and `bin/enve` in place, run in bash from the
+	// The command putting `enact` and `enve` in place, run in bash from the
 	// repository root; it fails when no build matches the checkout.
 	fetch: string
 	// What the command reads (its sparse checkout).
 	inputs: [string, ...string]
 	// Environment variables the command reads, each from the forge secret it names.
 	secrets?: [string]: string
-	// The fetch job's time limit, in minutes.
+	// The fetch step's time limit, in minutes.
 	timeout_minutes: int & >0 | *5
+	// Where the fetch command writes binaries: `"checkout"` (default, workspace `bin/`)
+	// or `"job_local"` (binds `ENACT_BINARIES_DIR=${{ runner.temp }}/enact-bin` on both
+	// fetch and install steps).
+	dest?: *"checkout" | "job_local"
 }
 
 // Execution and fleet optimization scheduler configuration
 #SchedulerSettings: {
 	makespan_tolerance?:     number | *1.25
 	default_task_sec?:       number | *45.0
+	default_startup_sec?:    number & >=0
 	avg_ram_ratio?:          number | *0.75
 	cpu_headroom_cores?:     number | *0.5
 	ram_headroom_pct?:       number | *0.15
@@ -536,10 +558,16 @@ package schema
 	// Rules see the component's own changed files and its dependencies'.
 	// "ignore" says the matching files reach no test; it is decisive, so no other rule
 	// (full_component included) sees them. "full_component" runs the whole suite when a
-	// file matches, over any selecting rule. A changed file of the component no rule
-	// matches, other than a doc, runs the whole suite; a dependency's file no rule
-	// matches does too, unless the trace reach map answers for it.
-	action?:      "full_component" | "ignore"
+	// file matches, over any selecting rule. "nearest_tests" is an opt-in directory
+	// ownership heuristic: it walks up ancestor directories from each matching file
+	// (bounded by `root` or the component root) until finding a directory with declared
+	// suite tests and selects all declared tests under it (cross-directory consumers still
+	// need an explicit scope edge or reach proof). A changed
+	// file of the component no rule matches, other than a doc, runs the whole suite; a
+	// dependency's file no rule matches does too, unless the trace reach map answers for it.
+	action?:      "full_component" | "ignore" | "nearest_tests"
+	// Optional directory boundary glob/prefix for `action: "nearest_tests"` (e.g. "products/*/").
+	root?:        string
 	granularity?: #TargetGranularityMode
 }
 

@@ -154,6 +154,12 @@ import "time"
 	seed?: {
 		// cron
 		schedule?: string
+		// Trusted default-branch producer command run in `enact-warm.yml` on push/schedule/dispatch
+		command?: string & =~"[^[:space:]]"
+		// Optional worker name for the `warm-cache-<id>` producer job
+		worker?: string & =~"[^[:space:]]"
+		// Fail users closed on a cache miss outside a seed run (default: true without command, false with command)
+		required?: bool
 	}
 }
 

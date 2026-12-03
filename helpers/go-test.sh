@@ -24,6 +24,18 @@ shard_index="${2:?shard index}"
 shard_total="${3:?shard total}"
 shift 3
 
+if [[ $# -eq 1 && "$1" == @* ]]; then
+    targets_file="${1#@}"
+    shift
+    if [[ -n "${targets_file}" ]]; then
+        file_targets=()
+        while IFS= read -r t || [[ -n "${t}" ]]; do
+            [[ "${t}" =~ [^[:space:]] ]] && file_targets+=("${t}")
+        done < "${targets_file}"
+        set -- ${file_targets[@]+"${file_targets[@]}"}
+    fi
+fi
+
 module="$(awk '$1 == "module" {print $2; exit}' go.mod)"
 packages=()
 # Packages a target names whole (an import path, a _test.go file): they run every test. A

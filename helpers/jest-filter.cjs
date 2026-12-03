@@ -1,8 +1,94 @@
 // jest's --filter module for jest.sh: keeps the test files whose absolute path matches
-// JEST_PATHS, the regex jest.sh builds of the component's test paths. --testPathPattern
-// would not do: jest drops it under --findRelatedTests and answers from the whole project.
+// JEST_PATHS, the regex jest.sh builds of the component's test paths, and (when set)
+// intersects with the exact paths listed in JEST_TARGETS_FILE so large shards never pass
+// hundreds of positional paths on Jest's CLI argv. --testPathPattern would not do: jest
+// drops it under --findRelatedTests and answers from the whole project.
+const fs = require('node:fs');
+const path = require('node:path');
+
 const pattern = new RegExp(process.env.JEST_PATHS || '.');
 
-module.exports = async (paths) => ({
-  filtered: paths.filter((path) => pattern.test(path)).map((test) => ({ test })),
-});
+let wantedFiles = null;
+let wantedDirs = null;
+if (process.env.JEST_TARGETS_FILE) {
+  const projectRoot = process.env.JEST_PROJECT_ROOT || process.cwd();
+  wantedFiles = new Map();
+  wantedDirs = [];
+  const missing = [];
+  for (const line of fs.readFileSync(process.env.JEST_TARGETS_FILE, 'utf8').split(/\r?\n/)) {
+    const trimmed = line.trim();
+    if (!trimmed) {
+      continue;
+    }
+    const abs = path.isAbsolute(trimmed) ? trimmed : path.resolve(projectRoot, trimmed);
+    if (!fs.existsSync(abs)) {
+      missing.push(trimmed);
+      continue;
+    }
+    let real = abs;
+    try {
+      real = fs.realpathSync(abs);
+    } catch {}
+    let isDir = false;
+    try {
+      isDir = fs.statSync(real).isDirectory();
+    } catch {}
+    if (isDir) {
+      const p1 = abs.endsWith(path.sep) ? abs : abs + path.sep;
+      const p2 = real.endsWith(path.sep) ? real : real + path.sep;
+      wantedDirs.push({ label: trimmed, prefixes: p1 === p2 ? [p1] : [p1, p2] });
+    } else {
+      wantedFiles.set(abs, trimmed);
+      wantedFiles.set(real, trimmed);
+    }
+  }
+  if (missing.length > 0) {
+    throw new Error(`JEST_TARGETS_FILE contains missing target(s): ${missing.join(', ')}`);
+  }
+}
+
+module.exports = async (paths) => {
+  const matchedLabels = new Set();
+  const filtered = paths
+    .filter((p) => {
+      if (!pattern.test(p)) {
+        return false;
+      }
+      if (!wantedFiles) {
+        return true;
+      }
+      let isMatch = false;
+      let real = p;
+      try {
+        real = fs.realpathSync(p);
+      } catch {}
+      if (wantedFiles.has(p)) {
+        matchedLabels.add(wantedFiles.get(p));
+        isMatch = true;
+      }
+      if (wantedFiles.has(real)) {
+        matchedLabels.add(wantedFiles.get(real));
+        isMatch = true;
+      }
+      for (const dir of wantedDirs) {
+        if (dir.prefixes.some((d) => p.startsWith(d) || real.startsWith(d))) {
+          matchedLabels.add(dir.label);
+          isMatch = true;
+        }
+      }
+      return isMatch;
+    })
+    .map((test) => ({ test }));
+  if (wantedFiles) {
+    const unmatched = [];
+    for (const label of new Set([...wantedFiles.values(), ...wantedDirs.map((d) => d.label)])) {
+      if (!matchedLabels.has(label)) {
+        unmatched.push(label);
+      }
+    }
+    if (unmatched.length > 0) {
+      throw new Error(`JEST_TARGETS_FILE target(s) matched no Jest test suite: ${unmatched.join(', ')}`);
+    }
+  }
+  return { filtered };
+};

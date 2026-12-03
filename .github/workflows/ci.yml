@@ -121,7 +121,9 @@ jobs:
       pin_reach_age_sha256: ${{ inputs.pin_reach_age_sha256 }}
       pin_reach_map_sha256: ${{ inputs.pin_reach_map_sha256 }}
       reach_map_ready: ${{ needs.detect.outputs.reach_map_ready }}
+      recording_reach_ready: ${{ needs.detect.outputs.recording_reach_ready }}
       seed_caches: ${{ inputs.seed_caches }}
+      shard_manifest_artifact_id: ${{ needs.detect.outputs.shard_manifest_artifact_id }}
       warm_reach: ${{ inputs.warm_reach }}
     secrets: inherit
   detect:
@@ -147,6 +149,8 @@ jobs:
       history_input_artifact: ${{ steps.history_restore.outputs.artifact }}
       matrix: ${{ steps.diff.outputs.matrix }}
       reach_map_ready: ${{ steps.diff.outputs.reach_map_ready }}
+      recording_reach_ready: ${{ steps.pr-reach-seed.outcome == 'success' && steps.pr-reach-seed.outputs.ready == 'true' }}
+      shard_manifest_artifact_id: ${{ steps.upload_shard_manifest.outputs.artifact-id }}
       stage_work: ${{ steps.diff.outputs.stage_work }}
     steps:
     - name: Probe Runner Caches
@@ -591,20 +595,35 @@ jobs:
         set -euo pipefail
         arch="$(uname -m)"
         case "$arch" in
-          x86_64|amd64) arch="x86_64" ;;
-          aarch64|arm64) arch="aarch64" ;;
+          x86_64|amd64)
+            arch="x86_64"
+            S_enact="ba05926989bbcaad428ee787d4b82186fee427d0c2aa1dd09312fb4698535a64"
+            S_enve="380eb6c718f5f5b66e80ebaeffac9cb4a14827366f191bbfe4da49b3c211971b"
+            S_loader="c5597efa8ea623eeba7269c6fbfa806c5610193ccb25675fdf493af6dc17b1da"
+            ;;
+          aarch64|arm64)
+            arch="aarch64"
+            S_enact="188d20ea431f3b4eff7d40ca05feac2a03e4d5632862a8f011b6dce20e7fd2e0"
+            S_enve="7c7e129bbdff86fc639a17fdaf5d19a93d04294cf0f3f0cd22cccc3631089603"
+            S_loader="44c8ad37bbf888e130d43bc135ab731ce3f283ab13aa90f53d46a93f3fff66e3"
+            ;;
           *) echo "unsupported arch: $arch" >&2; exit 1 ;;
         esac
         mkdir -p "bin/linux-${arch}"
-        base="https://github.com/tonky/grafana/releases/download/enact-bin-fe1607b531c42b88"
-        curl -fsSL "$base/enact-linux-${arch}" -o "bin/linux-${arch}/enact" & _enact_fetch_p1=$!
-        curl -fsSL "$base/enve-linux-${arch}" -o "bin/linux-${arch}/enve" & _enact_fetch_p2=$!
-        curl -fsSL "$base/enact-ebpf-loader-linux-${arch}" -o "bin/linux-${arch}/enact-ebpf-loader" & _enact_fetch_p3=$!
+        tag="enact-bin-1969afe7129cb809"
+        base="https://github.com/tonky/grafana/releases/download/$tag"
+        curl -fsSL --retry 4 --retry-all-errors --retry-delay 2 --connect-timeout 20 --max-time 120 "$base/enact-linux-${arch}" -o "bin/linux-${arch}/enact" & _enact_fetch_p1=$!
+        curl -fsSL --retry 4 --retry-all-errors --retry-delay 2 --connect-timeout 20 --max-time 120 "$base/enve-linux-${arch}" -o "bin/linux-${arch}/enve" & _enact_fetch_p2=$!
+        curl -fsSL --retry 4 --retry-all-errors --retry-delay 2 --connect-timeout 20 --max-time 120 "$base/enact-ebpf-loader-linux-${arch}" -o "bin/linux-${arch}/enact-ebpf-loader" & _enact_fetch_p3=$!
         _enact_fetch_rc=0
         wait "$_enact_fetch_p1" || _enact_fetch_rc=$?
         wait "$_enact_fetch_p2" || _enact_fetch_rc=$?
         wait "$_enact_fetch_p3" || _enact_fetch_rc=$?
         [ "$_enact_fetch_rc" -eq 0 ] || exit "$_enact_fetch_rc"
+        printf '%s  %s
+        %s  %s
+        %s  %s
+        ' "$S_enact" "bin/linux-${arch}/enact" "$S_enve" "bin/linux-${arch}/enve" "$S_loader" "bin/linux-${arch}/enact-ebpf-loader" | sha256sum -c --quiet -
         chmod +x "bin/linux-${arch}/enact" "bin/linux-${arch}/enve" "bin/linux-${arch}/enact-ebpf-loader"
     - name: Install committed enact & enve builds
       run: |
@@ -846,6 +865,47 @@ jobs:
           ${{ runner.temp }}/enact-history-input/snapshot.json
           ${{ runner.temp }}/enact-history-input/snapshot.manifest.json
         retention-days: "14"
+    - name: Seed PR Recording Reach Map
+      id: pr-reach-seed
+      if: ${{ github.event_name == 'pull_request' && github.event.pull_request.head.repo.id == github.repository_id }}
+      continue-on-error: true
+      run: |-
+        if [ -n "${GITHUB_WORKSPACE:-}" ] && [ -d "${GITHUB_WORKSPACE}" ]; then
+          cd "${GITHUB_WORKSPACE}"
+        fi
+        rm -rf "$RUNNER_TEMP/enact-recording-reach"
+        mkdir -p "$RUNNER_TEMP/enact-recording-reach"
+        base_arg=()
+        if [ -n "${ENACT_REACH_FILE:-}" ] && [ -f "$ENACT_REACH_FILE" ]; then
+          base_arg=(--base-reach-file "$ENACT_REACH_FILE")
+        fi
+        enact ci pr-reach-seed \
+          --repo "$GITHUB_REPOSITORY" \
+          --repository-id "$GITHUB_REPOSITORY_ID" \
+          --head-repository-id "$ENACT_HEAD_REPO_ID" \
+          --same-repo-pr "$ENACT_SAME_REPO_PR" \
+          --run-id "$GITHUB_RUN_ID" \
+          --pr-number "$ENACT_PR_NUMBER" \
+          --head-branch "$ENACT_HEAD_BRANCH" \
+          --workflow-id "$ENACT_WORKFLOW_ID" \
+          --head-sha "$ENACT_HEAD_SHA" \
+          "${base_arg[@]}" \
+          --out-reach-file "$RUNNER_TEMP/enact-recording-reach/map.bin" \
+          --scope-recorders-json "$ENACT_SCOPE_RECORDERS_JSON"
+        if [ -s "$RUNNER_TEMP/enact-recording-reach/map.bin" ]; then
+          echo "ready=true" >> "$GITHUB_OUTPUT"
+        else
+          echo "ready=false" >> "$GITHUB_OUTPUT"
+        fi
+      env:
+        ENACT_HEAD_BRANCH: ${{ github.head_ref }}
+        ENACT_HEAD_REPO_ID: ${{ github.event.pull_request.head.repo.id }}
+        ENACT_HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+        ENACT_PR_NUMBER: ${{ github.event.pull_request.number }}
+        ENACT_SAME_REPO_PR: "true"
+        ENACT_SCOPE_RECORDERS_JSON: "{\"backend\":[\"enact-trace\"],\"backend-test\":[\"enact-trace\"],\"base\":[\"enact-trace\"],\"base-test\":[\"enact-trace\"],\"dashboard-golden\":[\"enact-trace\"],\"dashboard-golden-test\":[\"enact-trace\"],\"frontend\":[\"enact-node\",\"enact-trace\"],\"frontend-test\":[\"enact-node\",\"enact-trace\"],\"grafana-alerting\":[\"enact-node\",\"enact-trace\"],\"grafana-alerting-test\":[\"enact-node\",\"enact-trace\"],\"grafana-api-clients\":[\"enact-node\",\"enact-trace\"],\"grafana-api-clients-test\":[\"enact-node\",\"enact-trace\"],\"grafana-data\":[\"enact-node\",\"enact-trace\"],\"grafana-data-test\":[\"enact-node\",\"enact-trace\"],\"grafana-e2e-selectors\":[\"enact-node\",\"enact-trace\"],\"grafana-e2e-selectors-test\":[\"enact-node\",\"enact-trace\"],\"grafana-eslint-plugin\":[\"enact-node\",\"enact-trace\"],\"grafana-eslint-plugin-test\":[\"enact-node\",\"enact-trace\"],\"grafana-flamegraph\":[\"enact-node\",\"enact-trace\"],\"grafana-flamegraph-test\":[\"enact-node\",\"enact-trace\"],\"grafana-i18n\":[\"enact-node\",\"enact-trace\"],\"grafana-i18n-test\":[\"enact-node\",\"enact-trace\"],\"grafana-o11y-ds-frontend\":[\"enact-node\",\"enact-trace\"],\"grafana-o11y-ds-frontend-test\":[\"enact-node\",\"enact-trace\"],\"grafana-openapi\":[\"enact-node\",\"enact-trace\"],\"grafana-openapi-test\":[\"enact-node\",\"enact-trace\"],\"grafana-plugin-compat\":[\"enact-node\",\"enact-trace\"],\"grafana-plugin-compat-test\":[\"enact-node\",\"enact-trace\"],\"grafana-plugins-grafana-azure-monitor-datasource\":[\"enact-node\",\"enact-trace\"],\"grafana-plugins-grafana-azure-monitor-datasource-test\":[\"enact-node\",\"enact-trace\"],\"grafana-plugins-grafana-testdata-datasource\":[\"enact-node\",\"enact-trace\"],\"grafana-plugins-grafana-testdata-datasource-test\":[\"enact-node\",\"enact-trace\"],\"grafana-plugins-graphite\":[\"enact-node\",\"enact-trace\"],\"grafana-plugins-graphite-test\":[\"enact-node\",\"enact-trace\"],\"grafana-runtime\":[\"enact-node\",\"enact-trace\"],\"grafana-runtime-test\":[\"enact-node\",\"enact-trace\"],\"grafana-sql\":[\"enact-node\",\"enact-trace\"],\"grafana-sql-test\":[\"enact-node\",\"enact-trace\"],\"grafana-test-utils\":[\"enact-node\",\"enact-trace\"],\"grafana-test-utils-test\":[\"enact-node\",\"enact-trace\"],\"grafana-ui\":[\"enact-node\",\"enact-trace\"],\"grafana-ui-test\":[\"enact-node\",\"enact-trace\"],\"integration-mysql\":[],\"integration-mysql-test\":[],\"integration-postgres\":[],\"integration-postgres-test\":[],\"integration-sqlite\":[\"enact-trace\"],\"integration-sqlite-test\":[\"enact-trace\"]}"
+        ENACT_WORKFLOW_ID: .github/workflows/ci.yml
+        GH_TOKEN: ${{ github.token }}
     - name: Compute Affected Component Matrix
       id: diff
       run: |-
@@ -854,7 +914,11 @@ jobs:
         fi
         RESOLVED=$(enact ci resolve-base) || exit
         eval "$RESOLVED"
-        MATRIX=$(enact ci matrix --pipeline .enact --workflow ci --github-output "$GITHUB_OUTPUT" --reach-hand-off "$RUNNER_TEMP/enact-reach" --selection-record .enact/state/selection.json --shard-manifest "$RUNNER_TEMP/enact-shard-manifest" "$@" --format json) || {
+        REC_REACH_ARGS=()
+        if [ "${ENACT_PR_REACH_SEED_READY:-}" = true ] && [ -s "$RUNNER_TEMP/enact-recording-reach/map.bin" ]; then
+          REC_REACH_ARGS=(--recording-reach-file "$RUNNER_TEMP/enact-recording-reach/map.bin")
+        fi
+        MATRIX=$(enact ci matrix --pipeline .enact --workflow ci --github-output "$GITHUB_OUTPUT" --reach-hand-off "$RUNNER_TEMP/enact-reach" --selection-record .enact/state/selection.json --shard-manifest "$RUNNER_TEMP/enact-shard-manifest" "${REC_REACH_ARGS[@]}" "$@" --format json) || {
           status=$?
           if [ "$status" -ge 128 ]; then
             echo "::error::enact ci matrix terminated by signal/OOM (exit $status)" >&2
@@ -931,6 +995,7 @@ jobs:
         ENACT_PIN_HISTORY_SHA256: ${{ inputs.pin_history_sha256 }}
         ENACT_PIN_REACH_AGE_SHA256: ${{ inputs.pin_reach_age_sha256 }}
         ENACT_PIN_REACH_MAP_SHA256: ${{ inputs.pin_reach_map_sha256 }}
+        ENACT_PR_REACH_SEED_READY: ${{ steps.pr-reach-seed.outcome == 'success' && steps.pr-reach-seed.outputs.ready == 'true' }}
         ENACT_R2_BUCKET: ${{ secrets.R2_BUCKET || env.R2_BUCKET }}
         ENACT_RECORD: ${{ (github.event_name == 'workflow_dispatch' && inputs.warm_reach == 'true' && inputs.control_pin_required != 'true' && github.ref_name == github.event.repository.default_branch) && 'every' || (github.event_name == 'push' && github.ref_name == github.event.repository.default_branch || github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository && github.head_ref != github.event.repository.default_branch) && 'auto' || 'off' }}
         ENACT_SAME_REPO_PR: ${{ github.event.pull_request.head.repo.full_name == github.repository }}
@@ -949,22 +1014,24 @@ jobs:
         name: enact-selection
         path: .enact/state/selection.json
         retention-days: "30"
-    - name: Cache Shard Manifest Handoff on the Receiving Host
-      if: env.ENACT_HOST_CACHE != ''
-      continue-on-error: true
-      run: |-
-        if [ -f "$RUNNER_TEMP/enact-shard-manifest/manifest.json" ]; then
-          enact ci handoff shard-manifest --publish --artifact "$ENACT_HANDOFF_ARTIFACT" --directory "$RUNNER_TEMP/enact-shard-manifest"
-        fi
-      env:
-        ENACT_HANDOFF_ARTIFACT: enact-shard-manifest
     - name: Hand the Frozen Shard Manifest to the Jobs
+      id: upload_shard_manifest
       uses: actions/upload-artifact@v7
       with:
         if-no-files-found: ignore
-        name: enact-shard-manifest
+        name: enact-shard-manifest-a${{ github.run_attempt }}
         path: ${{ runner.temp }}/enact-shard-manifest
         retention-days: "30"
+    - name: Cache Shard Manifest Handoff on the Receiving Host
+      if: env.ENACT_HOST_CACHE != '' && steps.upload_shard_manifest.outputs.artifact-id != ''
+      continue-on-error: true
+      run: |-
+        if [ -f "$RUNNER_TEMP/enact-shard-manifest/manifest.json" ] && [ -n "${ENACT_HANDOFF_ARTIFACT_ID:-}" ]; then
+          enact ci handoff shard-manifest --publish --artifact "$ENACT_HANDOFF_ARTIFACT" --artifact-id "$ENACT_HANDOFF_ARTIFACT_ID" --directory "$RUNNER_TEMP/enact-shard-manifest"
+        fi
+      env:
+        ENACT_HANDOFF_ARTIFACT: enact-shard-manifest
+        ENACT_HANDOFF_ARTIFACT_ID: ${{ steps.upload_shard_manifest.outputs.artifact-id }}
     - name: Cache reach Handoff on the Receiving Host
       if: env.ENACT_HOST_CACHE != '' && steps.diff.outputs.reach_map_ready == 'true'
       continue-on-error: true
@@ -980,6 +1047,15 @@ jobs:
         if-no-files-found: ignore
         name: enact-reach-map
         path: ${{ runner.temp }}/enact-reach
+        retention-days: "1"
+    - name: Upload PR Recording Reach Map
+      if: ${{ steps.pr-reach-seed.outcome == 'success' && steps.pr-reach-seed.outputs.ready == 'true' }}
+      continue-on-error: true
+      uses: actions/upload-artifact@v7
+      with:
+        compression-level: "0"
+        name: enact-recording-reach-a${{ github.run_attempt }}
+        path: ${{ runner.temp }}/enact-recording-reach
         retention-days: "1"
   enact-gate:
     name: enact-gate
@@ -1001,11 +1077,69 @@ jobs:
       with:
         fetch-depth: "2"
         filter: blob:none
-        sparse-checkout: .enact
+        sparse-checkout: |-
+          .enact
+          bin
+          .enact/ci.cue
+    - name: Fetch enact & enve
+      timeout-minutes: 5
+      run: |
+        set -euo pipefail
+        arch="$(uname -m)"
+        case "$arch" in
+          x86_64|amd64)
+            arch="x86_64"
+            S_enact="ba05926989bbcaad428ee787d4b82186fee427d0c2aa1dd09312fb4698535a64"
+            S_enve="380eb6c718f5f5b66e80ebaeffac9cb4a14827366f191bbfe4da49b3c211971b"
+            S_loader="c5597efa8ea623eeba7269c6fbfa806c5610193ccb25675fdf493af6dc17b1da"
+            ;;
+          aarch64|arm64)
+            arch="aarch64"
+            S_enact="188d20ea431f3b4eff7d40ca05feac2a03e4d5632862a8f011b6dce20e7fd2e0"
+            S_enve="7c7e129bbdff86fc639a17fdaf5d19a93d04294cf0f3f0cd22cccc3631089603"
+            S_loader="44c8ad37bbf888e130d43bc135ab731ce3f283ab13aa90f53d46a93f3fff66e3"
+            ;;
+          *) echo "unsupported arch: $arch" >&2; exit 1 ;;
+        esac
+        mkdir -p "bin/linux-${arch}"
+        tag="enact-bin-1969afe7129cb809"
+        base="https://github.com/tonky/grafana/releases/download/$tag"
+        curl -fsSL --retry 4 --retry-all-errors --retry-delay 2 --connect-timeout 20 --max-time 120 "$base/enact-linux-${arch}" -o "bin/linux-${arch}/enact" & _enact_fetch_p1=$!
+        curl -fsSL --retry 4 --retry-all-errors --retry-delay 2 --connect-timeout 20 --max-time 120 "$base/enve-linux-${arch}" -o "bin/linux-${arch}/enve" & _enact_fetch_p2=$!
+        curl -fsSL --retry 4 --retry-all-errors --retry-delay 2 --connect-timeout 20 --max-time 120 "$base/enact-ebpf-loader-linux-${arch}" -o "bin/linux-${arch}/enact-ebpf-loader" & _enact_fetch_p3=$!
+        _enact_fetch_rc=0
+        wait "$_enact_fetch_p1" || _enact_fetch_rc=$?
+        wait "$_enact_fetch_p2" || _enact_fetch_rc=$?
+        wait "$_enact_fetch_p3" || _enact_fetch_rc=$?
+        [ "$_enact_fetch_rc" -eq 0 ] || exit "$_enact_fetch_rc"
+        printf '%s  %s
+        %s  %s
+        %s  %s
+        ' "$S_enact" "bin/linux-${arch}/enact" "$S_enve" "bin/linux-${arch}/enve" "$S_loader" "bin/linux-${arch}/enact-ebpf-loader" | sha256sum -c --quiet -
+        chmod +x "bin/linux-${arch}/enact" "bin/linux-${arch}/enve" "bin/linux-${arch}/enact-ebpf-loader"
+    - name: Install committed enact & enve builds
+      run: |
+        P="$(uname -s | tr '[:upper:]' '[:lower:]' | sed 's/^darwin$/macos/')-$(uname -m | sed 's/^arm64$/aarch64/')"
+        if [ -n "${ENACT_BINARIES_DIR:-}" ]; then
+          E="$ENACT_BINARIES_DIR/$P/enact"
+          [ -f "$E" ] || E="$ENACT_BINARIES_DIR/enact"
+          [ -f "$E" ] || { echo "::error title=No fetched enact for $P::expected enact in $ENACT_BINARIES_DIR/$P/enact or $ENACT_BINARIES_DIR/enact"; exit 1; }
+          chmod +x "$E" 2>/dev/null || true
+          "$E" --version >/dev/null 2>&1 || { echo "::error title=No fetched enact for $P::$E does not run on this $P runner"; exit 1; }
+          "$E" ci install-binaries --dir "$ENACT_BINARIES_DIR"
+        else
+          E="${GITHUB_WORKSPACE:-$PWD}/bin/$P/enact"
+          [ -f "$E" ] || E="${GITHUB_WORKSPACE:-$PWD}/bin/enact"
+          [ -f "$E" ] || E="$(command -v enact || echo "$HOME/.cargo/bin/enact")"
+          chmod +x "$E" 2>/dev/null || true
+          "$E" --version >/dev/null 2>&1 || { echo "::error title=No enact for $P::$E does not run on this $P runner; commit its build as bin/$P/enact"; exit 1; }
+          "$E" ci install-binaries
+        fi
     - name: Verify Required Stage Results
       run: |
         set -eu
         fail=0
+        succeeded_non_matrix_stages=0
         expected_json="${ENACT_GATE_EXPECTED:-}"
         [ -n "$expected_json" ] || expected_json='{}'
         expected_shards="${ENACT_GATE_EXPECTED_SHARDS:-}"
@@ -1018,6 +1152,8 @@ jobs:
         if [ "${ENACT_GATE_STAGE_0_RESULT:-}" != "success" ]; then
           echo "::error::enact-gate: required stage 'preflight' did not succeed (result=${ENACT_GATE_STAGE_0_RESULT:-<empty>})" >&2
           fail=1
+        else
+          succeeded_non_matrix_stages=$((succeeded_non_matrix_stages + 1))
         fi
         stage_present=$(printf '%s' "$expected_json" | jq -r --arg k "matrix" 'if has($k) then "true" else "false" end')
         stage_count=$(printf '%s' "$expected_json" | jq -r --arg k "matrix" '(.[$k] // []) | length')
@@ -1043,7 +1179,11 @@ jobs:
           stage_shards=$(printf '%s' "$expected_json" | jq -r --arg k "matrix" '(.[$k] // [])[] | select(. != "" and . != "__MISSING_TASK_ID__")' | paste -sd ',' -)
           if [ -n "$stage_shards" ]; then
             expected_shards="${expected_shards:+$expected_shards,}$stage_shards"
-            stage_recording_shards=$(printf '%s' "$expected_json" | jq -r --arg k "matrix" --argjson non_rec "${ENACT_GATE_NON_RECORDING_SCOPES:-[]}" '(.[$k] // [])[] | select(. != "" and . != "__MISSING_TASK_ID__") | select(. as $s | ($non_rec | any(. as $p | $s == $p or ($s | startswith($p + "-")))) | not)' | paste -sd ',' -)
+            packed_members_stage="${ENACT_GATE_PACKED_MEMBERS:-}"
+            [ -n "$packed_members_stage" ] || packed_members_stage='{}'
+            scope_recorders_stage="${ENACT_GATE_SCOPE_RECORDERS:-}"
+            [ -n "$scope_recorders_stage" ] || scope_recorders_stage='{}'
+            stage_recording_shards=$(printf '%s' "$expected_json" | jq -r --arg k "matrix" --argjson non_rec "${ENACT_GATE_NON_RECORDING_SCOPES:-[]}" --argjson packed "$packed_members_stage" --argjson rec "$scope_recorders_stage" 'def is_nr($x): (([$non_rec[] | select(. as $p | $x == $p or ($x | startswith($p + "-"))) | length] | max) // -1) > (([($rec | keys)[] | select(. as $p | $x == $p or ($x | startswith($p + "-"))) | length] | max) // -1); (.[$k] // [])[] | select(. != "" and . != "__MISSING_TASK_ID__") | select(. as $s | (is_nr($s) or ((($packed[$s] // []) | length) > 0 and ($packed[$s] | all(is_nr(.))))) | not)' | paste -sd ',' -)
             if [ -n "$stage_recording_shards" ]; then
               expected_recording_shards="${expected_recording_shards:+$expected_recording_shards,}$stage_recording_shards"
             fi
@@ -1099,17 +1239,62 @@ jobs:
           stage_shards=$(printf '%s' "$expected_json" | jq -r --arg k "built" '(.[$k] // [])[] | select(. != "" and . != "__MISSING_TASK_ID__")' | paste -sd ',' -)
           if [ -n "$stage_shards" ]; then
             expected_shards="${expected_shards:+$expected_shards,}$stage_shards"
-            stage_recording_shards=$(printf '%s' "$expected_json" | jq -r --arg k "built" --argjson non_rec "${ENACT_GATE_NON_RECORDING_SCOPES:-[]}" '(.[$k] // [])[] | select(. != "" and . != "__MISSING_TASK_ID__") | select(. as $s | ($non_rec | any(. as $p | $s == $p or ($s | startswith($p + "-")))) | not)' | paste -sd ',' -)
+            packed_members_stage="${ENACT_GATE_PACKED_MEMBERS:-}"
+            [ -n "$packed_members_stage" ] || packed_members_stage='{}'
+            scope_recorders_stage="${ENACT_GATE_SCOPE_RECORDERS:-}"
+            [ -n "$scope_recorders_stage" ] || scope_recorders_stage='{}'
+            stage_recording_shards=$(printf '%s' "$expected_json" | jq -r --arg k "built" --argjson non_rec "${ENACT_GATE_NON_RECORDING_SCOPES:-[]}" --argjson packed "$packed_members_stage" --argjson rec "$scope_recorders_stage" 'def is_nr($x): (([$non_rec[] | select(. as $p | $x == $p or ($x | startswith($p + "-"))) | length] | max) // -1) > (([($rec | keys)[] | select(. as $p | $x == $p or ($x | startswith($p + "-"))) | length] | max) // -1); (.[$k] // [])[] | select(. != "" and . != "__MISSING_TASK_ID__") | select(. as $s | (is_nr($s) or ((($packed[$s] // []) | length) > 0 and ($packed[$s] | all(is_nr(.))))) | not)' | paste -sd ',' -)
             if [ -n "$stage_recording_shards" ]; then
               expected_recording_shards="${expected_recording_shards:+$expected_recording_shards,}$stage_recording_shards"
             fi
           fi
         fi
+        gh_api_retry() {
+          local _gh_attempt=1
+          local _gh_max=5
+          local _gh_delay="${ENACT_GH_API_RETRY_BASE_SLEEP:-2}"
+          local _gh_rate_delay="${ENACT_GH_API_RATE_LIMIT_SLEEP:-60}"
+          local _gh_out _gh_err _gh_rc _gh_sleep _gh_retryable
+          while true; do
+            _gh_out=$(mktemp)
+            _gh_err=$(mktemp)
+            if gh api "$@" >"$_gh_out" 2>"$_gh_err"; then
+              if [ -s "$_gh_err" ]; then
+                cat "$_gh_err" >&2
+              fi
+              cat "$_gh_out"
+              rm -f "$_gh_out" "$_gh_err"
+              return 0
+            else
+              _gh_rc=$?
+              if [ -s "$_gh_err" ]; then
+                cat "$_gh_err" >&2
+              fi
+              _gh_retryable=0
+              _gh_sleep="$_gh_delay"
+              if grep -Fq 'HTTP 429' "$_gh_err" || { grep -Fq 'HTTP 403' "$_gh_err" && grep -iFq 'rate limit' "$_gh_err"; }; then
+                _gh_retryable=1
+                _gh_sleep="$_gh_rate_delay"
+              elif grep -Eq 'HTTP 5[0-9]{2}' "$_gh_err" || grep -iEq 'stream error|connection reset|EOF|timeout|TLS handshake|temporary failure' "$_gh_err"; then
+                _gh_retryable=1
+              fi
+              rm -f "$_gh_out" "$_gh_err"
+              if [ "$_gh_retryable" -ne 1 ] || [ "$_gh_attempt" -ge "$_gh_max" ]; then
+                return "$_gh_rc"
+              fi
+              echo "::warning::gh api failed (exit ${_gh_rc}, attempt ${_gh_attempt}/${_gh_max}); retrying in ${_gh_sleep}s..." >&2
+              sleep "$_gh_sleep"
+              _gh_delay=$((_gh_delay * 2))
+              _gh_attempt=$((_gh_attempt + 1))
+            fi
+          done
+        }
         artifacts_json=""
+        jobs_json=""
         recorded_scopes=""
         idle_scopes=""
         if [ -z "$expected_shards" ]; then
-          if [ "${ENACT_GATE_EMPTY_PLAN:-}" != "true" ]; then
+          if [ "${ENACT_GATE_EMPTY_PLAN:-}" != "true" ] && [ "${succeeded_non_matrix_stages:-0}" -eq 0 ]; then
             echo "::error::enact-gate: expected shard list is empty without affirmative empty_plan=true from detect" >&2
             fail=1
           fi
@@ -1120,19 +1305,19 @@ jobs:
             observed_fp_arts_raw="$ENACT_GATE_OBSERVED_SHARDS"
             observed_nodelta_arts_raw=""
           else
-            jobs_json=$(gh api --paginate "repos/${GITHUB_REPOSITORY}/actions/runs/${GITHUB_RUN_ID}/attempts/${GITHUB_RUN_ATTEMPT}/jobs?per_page=100") || {
+            jobs_json=$(gh_api_retry --paginate "repos/${GITHUB_REPOSITORY}/actions/runs/${GITHUB_RUN_ID}/attempts/${GITHUB_RUN_ATTEMPT}/jobs?per_page=30") || {
               echo "::error::enact-gate: failed to query run attempt jobs for shard receipt verification" >&2
               exit 1
             }
             observed_raw=$(printf '%s' "$jobs_json" | jq -rs '[.[].jobs[]? | select(.conclusion == "success") | .steps[]? | select(.conclusion == "success") | .name | capture("\\[telemetry-(?<scope>[^\\]]+)\\]")? | .scope] | unique | join(",")')
             observed_fp_steps_raw=$(printf '%s' "$jobs_json" | jq -rs '[.[].jobs[]? | select(.conclusion == "success") | select(any(.steps[]?; .name == "Upload Recorded Footprints" and .conclusion == "success")) | .steps[]? | select(.conclusion == "success") | .name | capture("\\[telemetry-(?<scope>[^\\]]+)\\]")? | .scope] | unique | join(",")')
             if [ "${ENACT_GATE_REQUIRE_FOOTPRINTS:-false}" = "true" ] && [ -n "$expected_recording_shards" ]; then
-              artifacts_json=$(gh api --paginate "repos/${GITHUB_REPOSITORY}/actions/runs/${GITHUB_RUN_ID}/artifacts?per_page=100") || {
+              artifacts_json=$(gh_api_retry --paginate "repos/${GITHUB_REPOSITORY}/actions/runs/${GITHUB_RUN_ID}/artifacts?per_page=100") || {
                 echo "::error::enact-gate: failed to query run artifacts for footprint verification" >&2
                 exit 1
               }
               observed_fp_arts_raw=$(printf '%s' "$artifacts_json" | jq -rs '[.[].artifacts[]? | select(.expired == false and (.size_in_bytes // 0) > 0) | .name | capture("^enact-footprints-(?<scope>.+)$")? | .scope] | unique | join(",")')
-              observed_nodelta_arts_raw=$(printf '%s' "$artifacts_json" | jq -rs --arg p "enact-no-delta-a${GITHUB_RUN_ATTEMPT:-1}-" '[.[].artifacts[]? | select(.expired == false and (.size_in_bytes // 0) > 0) | .name | select(startswith($p)) | ltrimstr($p) | select(length > 0)] | unique | join(",")')
+              observed_nodelta_arts_raw=$(printf '%s' "$artifacts_json" | jq -rs --argjson cur "${GITHUB_RUN_ATTEMPT:-1}" '[.[].artifacts[]? | select(.expired == false and (.size_in_bytes // 0) > 0) | .name | capture("^enact-no-delta-a(?<att>[0-9]+)-(?<scope>.+)$")? | select((.att | tonumber) >= 1 and (.att | tonumber) <= $cur) | .scope] | unique | join(",")')
             else
               observed_fp_arts_raw=""
               observed_nodelta_arts_raw=""
@@ -1191,21 +1376,16 @@ jobs:
         fi
         if [ -n "${RUNNER_TEMP:-}" ] && [ -n "${GITHUB_RUN_ID:-}" ] && [ "${ENACT_GATE_OBSERVED_SHARDS+set}" != "set" ]; then
           if [ -z "$artifacts_json" ]; then
-            artifacts_json=$(gh api --paginate "repos/${GITHUB_REPOSITORY}/actions/runs/${GITHUB_RUN_ID}/artifacts?per_page=100") || {
+            artifacts_json=$(gh_api_retry --paginate "repos/${GITHUB_REPOSITORY}/actions/runs/${GITHUB_RUN_ID}/artifacts?per_page=100") || {
               echo "::error::enact-gate: failed to query run artifacts for gate attestation" >&2
               exit 1
             }
-          fi
-          sel_id=$(printf '%s' "$artifacts_json" | jq -rs '[.[].artifacts[]? | select(.name == "enact-selection" and .expired == false)][0].id // 0')
-          sel_digest=$(printf '%s' "$artifacts_json" | jq -rs '[.[].artifacts[]? | select(.name == "enact-selection" and .expired == false)][0].digest // ""')
-          if [ "${sel_id:-0}" = "0" ] || [ -z "${sel_digest:-}" ]; then
-            echo "::error::enact-gate: missing non-expired enact-selection artifact id or digest (id=${sel_id:-0}, digest=${sel_digest:-<empty>})" >&2
-            exit 1
           fi
           if [ -z "${ENACT_GATE_HEAD_SHA:-}" ]; then
             echo "::error::enact-gate: missing ENACT_GATE_HEAD_SHA for gate attestation" >&2
             exit 1
           fi
+          tested_commit=$(git rev-parse HEAD 2>/dev/null || echo "")
           tested_tree=$(git rev-parse 'HEAD^{tree}' 2>/dev/null || echo "")
           tested_parents=$(git rev-list --parents -n 1 HEAD 2>/dev/null | awk '{for (i=2; i<=NF; i++) print $i}' | jq -R . | jq -cs '.')
           tested_parents_len=$(printf '%s' "$tested_parents" | jq 'length')
@@ -1213,6 +1393,7 @@ jobs:
             echo "::error::enact-gate: missing git tested_tree_sha or tested_parents for gate attestation" >&2
             exit 1
           fi
+          recording_scopes_json=$(printf '%s' "$expected_recording_shards" | tr ',' '\n' | awk 'NF' | jq -R . | jq -cs 'unique')
           expected_scopes_json=$(printf '%s' "$recorded_scopes" | tr ',' '\n' | awk 'NF' | jq -R . | jq -cs 'unique')
           idle_scopes_json=$(printf '%s' "$idle_scopes" | tr ',' '\n' | awk 'NF' | jq -R . | jq -cs 'unique')
           expected_recorders_json="${ENACT_GATE_EXPECTED_RECORDERS:-}"
@@ -1223,23 +1404,53 @@ jobs:
           [ -n "$packed_members_json" ] || packed_members_json='{}'
           non_rec_json="${ENACT_GATE_NON_RECORDING_SCOPES:-}"
           [ -n "$non_rec_json" ] || non_rec_json='[]'
-          if ! jq -n \
-            --argjson run_id "${GITHUB_RUN_ID}" \
-            --argjson run_attempt "${GITHUB_RUN_ATTEMPT:-1}" \
-            --arg head_sha "${ENACT_GATE_HEAD_SHA}" \
-            --argjson selection_artifact_id "$sel_id" \
-            --arg selection_artifact_digest "$sel_digest" \
-            --arg tested_tree_sha "$tested_tree" \
-            --argjson tested_parents "$tested_parents" \
-            --argjson expected_scopes "$expected_scopes_json" \
-            --argjson idle_scopes "$idle_scopes_json" \
-            --argjson expected_recorders "$expected_recorders_json" \
-            --argjson scope_recorders "$scope_recorders_json" \
-            --argjson packed_members "$packed_members_json" \
-            --argjson non_rec "$non_rec_json" \
-            'def match_policy($s; $sr): [($sr | to_entries[] | select(.key as $k | $s == $k or ($s | startswith($k + "-"))))] | sort_by(-(.key | length)) | .[0]; def is_nr($s; $nr): $nr | any(. as $p | $s == $p or ($s | startswith($p + "-"))); ($expected_scopes | reduce .[] as $s ({}; if ($packed_members | has($s)) and (($packed_members[$s] | length) > 0) then ([ $packed_members[$s][] | select(is_nr(.; $non_rec) | not) ]) as $rec | if ($rec | length) == 0 then . else ([ $rec[] | . as $m | match_policy($m; $scope_recorders) | if . == null then error("enact-gate: packed scope \($s) has unmapped member \($m)") else .value end ] | unique) as $u | if ($u | length) == 1 then .[$s] = $u[0] else error("enact-gate: packed scope \($s) has heterogeneous recorder policies: \($u | tojson)") end end elif ($s | startswith("batch-")) then error("enact-gate: packed scope \($s) is missing member list in ENACT_GATE_PACKED_MEMBERS") else match_policy($s; $scope_recorders) as $hit | if $hit != null then .[$s] = $hit.value else error("enact-gate: unmapped recording scope \($s) has no entry in ENACT_GATE_SCOPE_RECORDERS") end end)) as $by_scope | {run_id: $run_id, run_attempt: $run_attempt, head_sha: $head_sha, selection_artifact_id: $selection_artifact_id, selection_artifact_digest: $selection_artifact_digest, tested_tree_sha: $tested_tree_sha, tested_parents: $tested_parents, expected_scopes: $expected_scopes, idle_scopes: $idle_scopes, expected_recorders: $expected_recorders, expected_recorders_by_scope: $by_scope}' \
-            > "${RUNNER_TEMP}/enact-gate-attestation.json"; then
-            echo "::error::enact-gate: failed to resolve packed scope recorder policies for gate attestation" >&2
+          artifacts_file="${RUNNER_TEMP}/enact-gate-artifacts.json"
+          printf '%s' "$artifacts_json" > "$artifacts_file"
+          if [ -z "$jobs_json" ] && [ "${GITHUB_RUN_ATTEMPT:-1}" -gt 1 ]; then
+            jobs_json=$(gh_api_retry --paginate "repos/${GITHUB_REPOSITORY}/actions/runs/${GITHUB_RUN_ID}/attempts/${GITHUB_RUN_ATTEMPT}/jobs?per_page=30") || {
+              echo "::error::enact-gate: failed to query run attempt jobs for selection job-window verification" >&2
+              exit 1
+            }
+          fi
+          jobs_file=""
+          if [ -n "$jobs_json" ]; then
+            jobs_file="${RUNNER_TEMP}/enact-gate-jobs.json"
+            printf '%s' "$jobs_json" > "$jobs_file"
+          fi
+          run_started_at="${ENACT_GATE_RUN_STARTED_AT:-}"
+          if [ -z "$run_started_at" ] && [ "${GITHUB_RUN_ATTEMPT:-1}" -gt 1 ]; then
+            attempt_json=$(gh_api_retry "repos/${GITHUB_REPOSITORY}/actions/runs/${GITHUB_RUN_ID}/attempts/${GITHUB_RUN_ATTEMPT}") || {
+              echo "::error::enact-gate: failed to query run attempt metadata for job-window verification" >&2
+              exit 1
+            }
+            run_started_at=$(printf '%s' "$attempt_json" | jq -r '.run_started_at // ""')
+          fi
+          repo_id_val="${ENACT_GATE_REPOSITORY_ID:-${GITHUB_REPOSITORY_ID:-}}"
+          head_repo_id_val="${ENACT_GATE_HEAD_REPOSITORY_ID:-}"
+          set -- \
+            --repo "${GITHUB_REPOSITORY}" \
+            --run-id "${GITHUB_RUN_ID}" \
+            --run-attempt "${GITHUB_RUN_ATTEMPT:-1}" \
+            --head-sha "${ENACT_GATE_HEAD_SHA}" \
+            --tested-tree-sha "$tested_tree" \
+            --tested-parents-json "$tested_parents" \
+            --artifacts-json-file "$artifacts_file" \
+            --recording-scopes-json "$recording_scopes_json" \
+            --expected-scopes-json "$expected_scopes_json" \
+            --idle-scopes-json "$idle_scopes_json" \
+            --expected-recorders-json "$expected_recorders_json" \
+            --scope-recorders-json "$scope_recorders_json" \
+            --packed-members-json "$packed_members_json" \
+            --non-recording-scopes-json "$non_rec_json" \
+            --require-footprints "${ENACT_GATE_REQUIRE_FOOTPRINTS:-false}" \
+            --out-attestation "${RUNNER_TEMP}/enact-gate-attestation.json"
+          [ -n "$repo_id_val" ] && set -- "$@" --repository-id "$repo_id_val"
+          [ -n "$head_repo_id_val" ] && set -- "$@" --head-repository-id "$head_repo_id_val"
+          [ -n "$tested_commit" ] && set -- "$@" --tested-commit-sha "$tested_commit"
+          [ -n "$jobs_file" ] && set -- "$@" --jobs-json-file "$jobs_file"
+          [ -n "$run_started_at" ] && set -- "$@" --run-started-at "$run_started_at"
+          if ! enact ci gate-verify "$@"; then
+            echo "::error::enact-gate: shared scope-policy and artifact verification failed" >&2
             rm -f "${RUNNER_TEMP}/enact-gate-attestation.json"
             exit 1
           fi
@@ -1250,9 +1461,11 @@ jobs:
         ENACT_GATE_EMPTY_PLAN: ${{ needs.detect.outputs.empty_plan }}
         ENACT_GATE_EXPECTED: ${{ needs.detect.outputs.gate_expected }}
         ENACT_GATE_EXPECTED_RECORDERS: "[\"enact-trace\"]"
+        ENACT_GATE_HEAD_REPOSITORY_ID: ${{ github.event.pull_request.head.repo.id || github.repository_id }}
         ENACT_GATE_HEAD_SHA: ${{ github.event.pull_request.head.sha || github.sha }}
-        ENACT_GATE_NON_RECORDING_SCOPES: "[]"
+        ENACT_GATE_NON_RECORDING_SCOPES: "[\"backend-lint\",\"base-lint\",\"e2e\",\"frontend-lint\",\"frontend-typecheck\",\"go-root\",\"grafana-alerting-lint\",\"grafana-alerting-typecheck\",\"grafana-api-clients-lint\",\"grafana-api-clients-typecheck\",\"grafana-data-lint\",\"grafana-data-typecheck\",\"grafana-e2e-selectors-lint\",\"grafana-e2e-selectors-typecheck\",\"grafana-eslint-plugin-lint\",\"grafana-eslint-plugin-typecheck\",\"grafana-flamegraph-lint\",\"grafana-flamegraph-typecheck\",\"grafana-i18n-lint\",\"grafana-i18n-typecheck\",\"grafana-o11y-ds-frontend-lint\",\"grafana-o11y-ds-frontend-typecheck\",\"grafana-openapi-lint\",\"grafana-plugin-compat-lint\",\"grafana-plugin-compat-typecheck\",\"grafana-plugin-configs\",\"grafana-plugins-grafana-azure-monitor-datasource-lint\",\"grafana-plugins-grafana-azure-monitor-datasource-typecheck\",\"grafana-plugins-grafana-testdata-datasource-lint\",\"grafana-plugins-grafana-testdata-datasource-typecheck\",\"grafana-plugins-graphite-lint\",\"grafana-plugins-graphite-typecheck\",\"grafana-runtime-lint\",\"grafana-runtime-typecheck\",\"grafana-schema\",\"grafana-sql-lint\",\"grafana-sql-typecheck\",\"grafana-test-utils-lint\",\"grafana-test-utils-typecheck\",\"grafana-ui-lint\",\"grafana-ui-typecheck\",\"js-root\",\"repository\"]"
         ENACT_GATE_PACKED_MEMBERS: ${{ needs.detect.outputs.gate_packed_members }}
+        ENACT_GATE_REPOSITORY_ID: ${{ github.repository_id }}
         ENACT_GATE_REQUIRE_FOOTPRINTS: ${{ (github.event_name == 'push' && github.ref_name == github.event.repository.default_branch || github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository && github.head_ref != github.event.repository.default_branch || github.event_name == 'workflow_dispatch' && inputs.warm_reach == 'true' && inputs.control_pin_required != 'true' && github.ref_name == github.event.repository.default_branch) && 'true' || 'false' }}
         ENACT_GATE_SCOPE_RECORDERS: "{\"backend\":[\"enact-trace\"],\"backend-test\":[\"enact-trace\"],\"base\":[\"enact-trace\"],\"base-test\":[\"enact-trace\"],\"dashboard-golden\":[\"enact-trace\"],\"dashboard-golden-test\":[\"enact-trace\"],\"frontend\":[\"enact-node\",\"enact-trace\"],\"frontend-test\":[\"enact-node\",\"enact-trace\"],\"grafana-alerting\":[\"enact-node\",\"enact-trace\"],\"grafana-alerting-test\":[\"enact-node\",\"enact-trace\"],\"grafana-api-clients\":[\"enact-node\",\"enact-trace\"],\"grafana-api-clients-test\":[\"enact-node\",\"enact-trace\"],\"grafana-data\":[\"enact-node\",\"enact-trace\"],\"grafana-data-test\":[\"enact-node\",\"enact-trace\"],\"grafana-e2e-selectors\":[\"enact-node\",\"enact-trace\"],\"grafana-e2e-selectors-test\":[\"enact-node\",\"enact-trace\"],\"grafana-eslint-plugin\":[\"enact-node\",\"enact-trace\"],\"grafana-eslint-plugin-test\":[\"enact-node\",\"enact-trace\"],\"grafana-flamegraph\":[\"enact-node\",\"enact-trace\"],\"grafana-flamegraph-test\":[\"enact-node\",\"enact-trace\"],\"grafana-i18n\":[\"enact-node\",\"enact-trace\"],\"grafana-i18n-test\":[\"enact-node\",\"enact-trace\"],\"grafana-o11y-ds-frontend\":[\"enact-node\",\"enact-trace\"],\"grafana-o11y-ds-frontend-test\":[\"enact-node\",\"enact-trace\"],\"grafana-openapi\":[\"enact-node\",\"enact-trace\"],\"grafana-openapi-test\":[\"enact-node\",\"enact-trace\"],\"grafana-plugin-compat\":[\"enact-node\",\"enact-trace\"],\"grafana-plugin-compat-test\":[\"enact-node\",\"enact-trace\"],\"grafana-plugins-grafana-azure-monitor-datasource\":[\"enact-node\",\"enact-trace\"],\"grafana-plugins-grafana-azure-monitor-datasource-test\":[\"enact-node\",\"enact-trace\"],\"grafana-plugins-grafana-testdata-datasource\":[\"enact-node\",\"enact-trace\"],\"grafana-plugins-grafana-testdata-datasource-test\":[\"enact-node\",\"enact-trace\"],\"grafana-plugins-graphite\":[\"enact-node\",\"enact-trace\"],\"grafana-plugins-graphite-test\":[\"enact-node\",\"enact-trace\"],\"grafana-runtime\":[\"enact-node\",\"enact-trace\"],\"grafana-runtime-test\":[\"enact-node\",\"enact-trace\"],\"grafana-sql\":[\"enact-node\",\"enact-trace\"],\"grafana-sql-test\":[\"enact-node\",\"enact-trace\"],\"grafana-test-utils\":[\"enact-node\",\"enact-trace\"],\"grafana-test-utils-test\":[\"enact-node\",\"enact-trace\"],\"grafana-ui\":[\"enact-node\",\"enact-trace\"],\"grafana-ui-test\":[\"enact-node\",\"enact-trace\"],\"integration-mysql\":[],\"integration-mysql-test\":[],\"integration-postgres\":[],\"integration-postgres-test\":[],\"integration-sqlite\":[\"enact-trace\"],\"integration-sqlite-test\":[\"enact-trace\"]}"
         ENACT_GATE_STAGE_0_RESULT: ${{ needs.preflight.result }}
@@ -1952,20 +2165,35 @@ jobs:
         set -euo pipefail
         arch="$(uname -m)"
         case "$arch" in
-          x86_64|amd64) arch="x86_64" ;;
-          aarch64|arm64) arch="aarch64" ;;
+          x86_64|amd64)
+            arch="x86_64"
+            S_enact="ba05926989bbcaad428ee787d4b82186fee427d0c2aa1dd09312fb4698535a64"
+            S_enve="380eb6c718f5f5b66e80ebaeffac9cb4a14827366f191bbfe4da49b3c211971b"
+            S_loader="c5597efa8ea623eeba7269c6fbfa806c5610193ccb25675fdf493af6dc17b1da"
+            ;;
+          aarch64|arm64)
+            arch="aarch64"
+            S_enact="188d20ea431f3b4eff7d40ca05feac2a03e4d5632862a8f011b6dce20e7fd2e0"
+            S_enve="7c7e129bbdff86fc639a17fdaf5d19a93d04294cf0f3f0cd22cccc3631089603"
+            S_loader="44c8ad37bbf888e130d43bc135ab731ce3f283ab13aa90f53d46a93f3fff66e3"
+            ;;
           *) echo "unsupported arch: $arch" >&2; exit 1 ;;
         esac
         mkdir -p "bin/linux-${arch}"
-        base="https://github.com/tonky/grafana/releases/download/enact-bin-fe1607b531c42b88"
-        curl -fsSL "$base/enact-linux-${arch}" -o "bin/linux-${arch}/enact" & _enact_fetch_p1=$!
-        curl -fsSL "$base/enve-linux-${arch}" -o "bin/linux-${arch}/enve" & _enact_fetch_p2=$!
-        curl -fsSL "$base/enact-ebpf-loader-linux-${arch}" -o "bin/linux-${arch}/enact-ebpf-loader" & _enact_fetch_p3=$!
+        tag="enact-bin-1969afe7129cb809"
+        base="https://github.com/tonky/grafana/releases/download/$tag"
+        curl -fsSL --retry 4 --retry-all-errors --retry-delay 2 --connect-timeout 20 --max-time 120 "$base/enact-linux-${arch}" -o "bin/linux-${arch}/enact" & _enact_fetch_p1=$!
+        curl -fsSL --retry 4 --retry-all-errors --retry-delay 2 --connect-timeout 20 --max-time 120 "$base/enve-linux-${arch}" -o "bin/linux-${arch}/enve" & _enact_fetch_p2=$!
+        curl -fsSL --retry 4 --retry-all-errors --retry-delay 2 --connect-timeout 20 --max-time 120 "$base/enact-ebpf-loader-linux-${arch}" -o "bin/linux-${arch}/enact-ebpf-loader" & _enact_fetch_p3=$!
         _enact_fetch_rc=0
         wait "$_enact_fetch_p1" || _enact_fetch_rc=$?
         wait "$_enact_fetch_p2" || _enact_fetch_rc=$?
         wait "$_enact_fetch_p3" || _enact_fetch_rc=$?
         [ "$_enact_fetch_rc" -eq 0 ] || exit "$_enact_fetch_rc"
+        printf '%s  %s
+        %s  %s
+        %s  %s
+        ' "$S_enact" "bin/linux-${arch}/enact" "$S_enve" "bin/linux-${arch}/enve" "$S_loader" "bin/linux-${arch}/enact-ebpf-loader" | sha256sum -c --quiet -
         chmod +x "bin/linux-${arch}/enact" "bin/linux-${arch}/enve" "bin/linux-${arch}/enact-ebpf-loader"
     - name: Install committed enact & enve builds
       run: |
@@ -2576,20 +2804,35 @@ jobs:
         set -euo pipefail
         arch="$(uname -m)"
         case "$arch" in
-          x86_64|amd64) arch="x86_64" ;;
-          aarch64|arm64) arch="aarch64" ;;
+          x86_64|amd64)
+            arch="x86_64"
+            S_enact="ba05926989bbcaad428ee787d4b82186fee427d0c2aa1dd09312fb4698535a64"
+            S_enve="380eb6c718f5f5b66e80ebaeffac9cb4a14827366f191bbfe4da49b3c211971b"
+            S_loader="c5597efa8ea623eeba7269c6fbfa806c5610193ccb25675fdf493af6dc17b1da"
+            ;;
+          aarch64|arm64)
+            arch="aarch64"
+            S_enact="188d20ea431f3b4eff7d40ca05feac2a03e4d5632862a8f011b6dce20e7fd2e0"
+            S_enve="7c7e129bbdff86fc639a17fdaf5d19a93d04294cf0f3f0cd22cccc3631089603"
+            S_loader="44c8ad37bbf888e130d43bc135ab731ce3f283ab13aa90f53d46a93f3fff66e3"
+            ;;
           *) echo "unsupported arch: $arch" >&2; exit 1 ;;
         esac
         mkdir -p "bin/linux-${arch}"
-        base="https://github.com/tonky/grafana/releases/download/enact-bin-fe1607b531c42b88"
-        curl -fsSL "$base/enact-linux-${arch}" -o "bin/linux-${arch}/enact" & _enact_fetch_p1=$!
-        curl -fsSL "$base/enve-linux-${arch}" -o "bin/linux-${arch}/enve" & _enact_fetch_p2=$!
-        curl -fsSL "$base/enact-ebpf-loader-linux-${arch}" -o "bin/linux-${arch}/enact-ebpf-loader" & _enact_fetch_p3=$!
+        tag="enact-bin-1969afe7129cb809"
+        base="https://github.com/tonky/grafana/releases/download/$tag"
+        curl -fsSL --retry 4 --retry-all-errors --retry-delay 2 --connect-timeout 20 --max-time 120 "$base/enact-linux-${arch}" -o "bin/linux-${arch}/enact" & _enact_fetch_p1=$!
+        curl -fsSL --retry 4 --retry-all-errors --retry-delay 2 --connect-timeout 20 --max-time 120 "$base/enve-linux-${arch}" -o "bin/linux-${arch}/enve" & _enact_fetch_p2=$!
+        curl -fsSL --retry 4 --retry-all-errors --retry-delay 2 --connect-timeout 20 --max-time 120 "$base/enact-ebpf-loader-linux-${arch}" -o "bin/linux-${arch}/enact-ebpf-loader" & _enact_fetch_p3=$!
         _enact_fetch_rc=0
         wait "$_enact_fetch_p1" || _enact_fetch_rc=$?
         wait "$_enact_fetch_p2" || _enact_fetch_rc=$?
         wait "$_enact_fetch_p3" || _enact_fetch_rc=$?
         [ "$_enact_fetch_rc" -eq 0 ] || exit "$_enact_fetch_rc"
+        printf '%s  %s
+        %s  %s
+        %s  %s
+        ' "$S_enact" "bin/linux-${arch}/enact" "$S_enve" "bin/linux-${arch}/enve" "$S_loader" "bin/linux-${arch}/enact-ebpf-loader" | sha256sum -c --quiet -
         chmod +x "bin/linux-${arch}/enact" "bin/linux-${arch}/enve" "bin/linux-${arch}/enact-ebpf-loader"
     - name: Install committed enact & enve builds
       run: |
@@ -2696,7 +2939,9 @@ jobs:
       pin_reach_age_sha256: ${{ inputs.pin_reach_age_sha256 }}
       pin_reach_map_sha256: ${{ inputs.pin_reach_map_sha256 }}
       reach_map_ready: ${{ needs.detect.outputs.reach_map_ready }}
+      recording_reach_ready: ${{ needs.detect.outputs.recording_reach_ready }}
       seed_caches: ${{ inputs.seed_caches }}
+      shard_manifest_artifact_id: ${{ needs.detect.outputs.shard_manifest_artifact_id }}
       warm_reach: ${{ inputs.warm_reach }}
     secrets: inherit
   test-built:
@@ -2719,14 +2964,22 @@ jobs:
       pin_reach_age_sha256: ${{ inputs.pin_reach_age_sha256 }}
       pin_reach_map_sha256: ${{ inputs.pin_reach_map_sha256 }}
       reach_map_ready: ${{ needs.detect.outputs.reach_map_ready }}
+      recording_reach_ready: ${{ needs.detect.outputs.recording_reach_ready }}
       seed_caches: ${{ inputs.seed_caches }}
+      shard_manifest_artifact_id: ${{ needs.detect.outputs.shard_manifest_artifact_id }}
       warm_reach: ${{ inputs.warm_reach }}
     secrets: inherit
   warm-hosted-caches:
     name: Warm Hosted L1 Caches
+    permissions:
+      actions: write
+      contents: read
     if: ${{ github.event_name != 'pull_request' && (github.event_name == 'push' && github.ref_name == github.event.repository.default_branch || github.event_name == 'workflow_dispatch' && inputs.seed_caches == 'true') }}
     runs-on: ubuntu-26.04
     timeout-minutes: 90
+    concurrency:
+      group: warm-l1-linux-x64
+      cancel-in-progress: false
     steps:
     - name: Probe Runner Caches
       id: runner_caches
@@ -3430,20 +3683,35 @@ jobs:
         set -euo pipefail
         arch="$(uname -m)"
         case "$arch" in
-          x86_64|amd64) arch="x86_64" ;;
-          aarch64|arm64) arch="aarch64" ;;
+          x86_64|amd64)
+            arch="x86_64"
+            S_enact="ba05926989bbcaad428ee787d4b82186fee427d0c2aa1dd09312fb4698535a64"
+            S_enve="380eb6c718f5f5b66e80ebaeffac9cb4a14827366f191bbfe4da49b3c211971b"
+            S_loader="c5597efa8ea623eeba7269c6fbfa806c5610193ccb25675fdf493af6dc17b1da"
+            ;;
+          aarch64|arm64)
+            arch="aarch64"
+            S_enact="188d20ea431f3b4eff7d40ca05feac2a03e4d5632862a8f011b6dce20e7fd2e0"
+            S_enve="7c7e129bbdff86fc639a17fdaf5d19a93d04294cf0f3f0cd22cccc3631089603"
+            S_loader="44c8ad37bbf888e130d43bc135ab731ce3f283ab13aa90f53d46a93f3fff66e3"
+            ;;
           *) echo "unsupported arch: $arch" >&2; exit 1 ;;
         esac
         mkdir -p "bin/linux-${arch}"
-        base="https://github.com/tonky/grafana/releases/download/enact-bin-fe1607b531c42b88"
-        curl -fsSL "$base/enact-linux-${arch}" -o "bin/linux-${arch}/enact" & _enact_fetch_p1=$!
-        curl -fsSL "$base/enve-linux-${arch}" -o "bin/linux-${arch}/enve" & _enact_fetch_p2=$!
-        curl -fsSL "$base/enact-ebpf-loader-linux-${arch}" -o "bin/linux-${arch}/enact-ebpf-loader" & _enact_fetch_p3=$!
+        tag="enact-bin-1969afe7129cb809"
+        base="https://github.com/tonky/grafana/releases/download/$tag"
+        curl -fsSL --retry 4 --retry-all-errors --retry-delay 2 --connect-timeout 20 --max-time 120 "$base/enact-linux-${arch}" -o "bin/linux-${arch}/enact" & _enact_fetch_p1=$!
+        curl -fsSL --retry 4 --retry-all-errors --retry-delay 2 --connect-timeout 20 --max-time 120 "$base/enve-linux-${arch}" -o "bin/linux-${arch}/enve" & _enact_fetch_p2=$!
+        curl -fsSL --retry 4 --retry-all-errors --retry-delay 2 --connect-timeout 20 --max-time 120 "$base/enact-ebpf-loader-linux-${arch}" -o "bin/linux-${arch}/enact-ebpf-loader" & _enact_fetch_p3=$!
         _enact_fetch_rc=0
         wait "$_enact_fetch_p1" || _enact_fetch_rc=$?
         wait "$_enact_fetch_p2" || _enact_fetch_rc=$?
         wait "$_enact_fetch_p3" || _enact_fetch_rc=$?
         [ "$_enact_fetch_rc" -eq 0 ] || exit "$_enact_fetch_rc"
+        printf '%s  %s
+        %s  %s
+        %s  %s
+        ' "$S_enact" "bin/linux-${arch}/enact" "$S_enve" "bin/linux-${arch}/enve" "$S_loader" "bin/linux-${arch}/enact-ebpf-loader" | sha256sum -c --quiet -
         chmod +x "bin/linux-${arch}/enact" "bin/linux-${arch}/enve" "bin/linux-${arch}/enact-ebpf-loader"
     - name: Install committed enact & enve builds
       run: |
@@ -3494,9 +3762,11 @@ jobs:
         continue-on-error: true
         uses: actions/cache/restore@v6
         with:
-          key: ${{ runner.os }}-${{ runner.arch }}-go-seed-${{ hashFiles('go.mod', 'go.sum', 'go.work', 'go.work.sum', 'enve.lock') }}
+          key: ${{ runner.os }}-${{ runner.arch }}-go-seed-${{ hashFiles('go.mod', 'go.sum', 'go.work', 'go.work.sum', 'enve.lock') }}-${{ github.sha }}
           path: /tmp/go-build
-          restore-keys: ${{ runner.os }}-${{ runner.arch }}-go-seed-
+          restore-keys: |-
+            ${{ runner.os }}-${{ runner.arch }}-go-seed-${{ hashFiles('go.mod', 'go.sum', 'go.work', 'go.work.sum', 'enve.lock') }}-
+            ${{ runner.os }}-${{ runner.arch }}-go-seed-
     - name: Record Restored Package Caches
       if: steps.runner_caches.outputs.host == '' && steps.node_l1_cache.outputs.cache-hit != 'true' && github.event_name != 'pull_request'
       continue-on-error: true
@@ -3508,7 +3778,7 @@ jobs:
           node_l1_cache node_modules/.cache
         ENACT_CACHE_HITS: node_l1_cache=${{ steps.node_l1_cache.outputs.cache-hit }}
     - name: Pull Dependencies via enve
-      if: ${{ steps.node_l1_cache.outputs.cache-hit != 'true' || (steps.go_l1_cache.outputs.cache-hit != 'true' || steps.go_mod_l1_cache.outputs.cache-hit != 'true') && hashFiles('**/go.mod', '**/go.sum') != '' }}
+      if: ${{ steps.node_l1_cache.outputs.cache-hit != 'true' || steps.go_mod_l1_cache.outputs.cache-hit != 'true' && hashFiles('**/go.mod', '**/go.sum') != '' || steps.go_l1_cache.outputs.cache-hit != 'true' && hashFiles('**/go.mod', '**/go.sum') != '' }}
       run: enact ci deps pull --remote signed
       env:
         AWS_ACCESS_KEY_ID: ${{ secrets.R2_READ_ACCESS_KEY_ID || env.R2_READ_ACCESS_KEY_ID }}
@@ -3521,16 +3791,16 @@ jobs:
         ENACT_R2_BUCKET: ${{ secrets.R2_BUCKET || env.R2_BUCKET }}
         ENVE_CACHE_CONCURRENCY: "16"
     - name: Check enve Stores into the Host Cache
-      if: ${{ steps.runner_caches.outputs.host != '' && (steps.node_l1_cache.outputs.cache-hit != 'true' || (steps.go_l1_cache.outputs.cache-hit != 'true' || steps.go_mod_l1_cache.outputs.cache-hit != 'true') && hashFiles('**/go.mod', '**/go.sum') != '') }}
+      if: ${{ steps.runner_caches.outputs.host != '' && (steps.node_l1_cache.outputs.cache-hit != 'true' || steps.go_mod_l1_cache.outputs.cache-hit != 'true' && hashFiles('**/go.mod', '**/go.sum') != '' || steps.go_l1_cache.outputs.cache-hit != 'true' && hashFiles('**/go.mod', '**/go.sum') != '') }}
       run: enact ci check-store
     - name: Install Project Dependencies
       if: ${{ steps.node_l1_cache.outputs.cache-hit != 'true' }}
       run: enact ci deps install node --manager pnpm
       env:
         ENACT_ENVIRONMENT_FILE: .enact/env/js/enve.cue
-    - name: Warm Go Build & Module Cache
-      id: go_l1_seed
-      if: ${{ (steps.go_l1_cache.outputs.cache-hit != 'true' || steps.go_mod_l1_cache.outputs.cache-hit != 'true') && hashFiles('**/go.mod', '**/go.sum') != '' }}
+    - name: Warm Go Module Cache
+      id: go_mod_l1_seed
+      if: ${{ steps.go_mod_l1_cache.outputs.cache-hit != 'true' && hashFiles('**/go.mod', '**/go.sum') != '' }}
       continue-on-error: true
       run: |-
         set -eu
@@ -3543,51 +3813,80 @@ jobs:
         }
         run_go <<'ENACT_GO_SEED_EOF'
         echo ">>> Downloading Go modules..."
-        if [ -f go.work ]; then
-          go mod download
-        fi
-        find . -maxdepth 4 -name go.mod -not -path '*/node_modules/*' -not -path '*/.git/*' -not -path '*/vendor/*' | sort | while IFS= read -r mod; do
-          dir=$(dirname "$mod")
-          (cd "$dir" && go mod download)
-        done
-        warm_non_main() {
-          tmp_pkgs=$(mktemp)
-          if ! go list -f '{{if ne .Name "main"}}{{.ImportPath}}{{end}}' ./... >"$tmp_pkgs"; then
-            rm -f "$tmp_pkgs"
-            return 1
-          fi
-          pkgs=$(awk 'NF' "$tmp_pkgs")
-          rm -f "$tmp_pkgs"
-          if [ -n "$pkgs" ]; then
-            printf '%s\n' "$pkgs" | xargs go build
+        list_go_dirs() {
+          if [ -f go.work ]; then
+            if command -v jq >/dev/null 2>&1; then
+              work_json=$(go work edit -json)
+              raw_dirs=$(printf '%s\n' "$work_json" | jq -r '.Use[]?.DiskPath')
+            else
+              raw_dirs=$(awk '
+                {
+                  sub(/\r$/, ""); sub(/\/\/.*/, ""); gsub(/^[ \t]+|[ \t]+$/, "")
+                  if ($0 == "") next
+                  if (in_use) {
+                    if ($0 == ")") { in_use = 0; next }
+                    if (sub(/\)$/, "")) { gsub(/^[ \t]+|[ \t]+$/, ""); in_use = 0; if ($0 == "") next }
+                    entry = $0
+                  } else if ($0 ~ /^use[ \t]*\(/) {
+                    sub(/^use[ \t]*\(/, ""); gsub(/^[ \t]+|[ \t]+$/, "")
+                    if ($0 == "") { in_use = 1; next }
+                    if (sub(/\)$/, "")) { gsub(/^[ \t]+|[ \t]+$/, ""); if ($0 == "") next; entry = $0 }
+                    else { in_use = 1; entry = $0 }
+                  } else if ($0 ~ /^use[ \t]+/) {
+                    sub(/^use[ \t]+/, ""); gsub(/^[ \t]+|[ \t]+$/, "")
+                    if ($0 == "") next
+                    entry = $0
+                  } else { next }
+                  if (entry ~ /^".*"$/ || entry ~ /^`.*`$/) entry = substr(entry, 2, length(entry) - 2)
+                  print entry
+                }
+                END { if (in_use) exit 2 }
+              ' go.work)
+            fi
+            norm_dirs=$(printf '%s\n' "$raw_dirs" | awk '
+              {
+                sub(/\r$/, "")
+                if ($0 == "") next
+                while ($0 ~ /^\.\//) sub(/^\.\//, "")
+                while (length($0) > 1 && $0 ~ /\/$/) sub(/\/$/, "")
+                if ($0 == "" || $0 == ".") $0 = "."
+                if (!seen[$0]++) print $0
+              }
+            ')
+            printf '%s\n' "$norm_dirs" | while IFS= read -r dir; do
+              [ -n "$dir" ] || continue
+              if [ ! -f "$dir/go.mod" ]; then
+                echo "::error::go.work declared member '$dir' is missing go.mod" >&2
+                exit 1
+              fi
+              printf '%s\n' "$dir"
+            done
+          elif [ -f go.mod ]; then
+            printf '.\n'
           else
-            echo ">>> No non-main Go packages to build in $(pwd); skipping go build."
+            raw_mods=$(find . -maxdepth 4 -name go.mod -not -path '*/node_modules/*' -not -path '*/.git/*' -not -path '*/vendor/*' -not -path '*/testdata/*')
+            [ -n "$raw_mods" ] || return 0
+            printf '%s\n' "$raw_mods" | LC_ALL=C sort | while IFS= read -r mod; do
+              [ -n "$mod" ] || continue
+              dirname "$mod"
+            done
           fi
         }
-        echo ">>> Pre-compiling non-main Go packages into GOCACHE (go build)..."
-        if [ -f go.mod ]; then
-          warm_non_main
-        else
-          find . -maxdepth 4 -name go.mod -not -path '*/node_modules/*' -not -path '*/.git/*' -not -path '*/vendor/*' | sort | while IFS= read -r mod; do
-            dir=$(dirname "$mod")
-            (cd "$dir" && warm_non_main)
-          done
+        dirs_file=$(mktemp)
+        trap 'rm -f "$dirs_file"' EXIT
+        list_go_dirs > "$dirs_file"
+        if [ ! -s "$dirs_file" ]; then
+          echo "::error::No Go modules found to warm." >&2
+          exit 1
         fi
-        echo ">>> Go cache warm complete."
+        while IFS= read -r dir; do
+          [ -n "$dir" ] || continue
+          (cd "$dir" && go mod download)
+        done < "$dirs_file"
+        echo ">>> Go module cache warm complete."
         ENACT_GO_SEED_EOF
-    - name: Check Package Caches for New Entries
-      id: cache_delta
-      if: ${{ !cancelled() && steps.runner_caches.outputs.host == '' && steps.node_l1_cache.outputs.cache-hit != 'true' && github.event_name != 'pull_request' && github.event_name != 'pull_request' }}
-      continue-on-error: true
-      run: enact ci cache-delta check
-      env:
-        ENACT_CACHE_DELTA: |-
-          node_l1_cache .enact/state/pnpm-store
-          node_l1_cache .enact/state/pnpm-cache
-          node_l1_cache node_modules/.cache
-        ENACT_CACHE_HITS: node_l1_cache=${{ steps.node_l1_cache.outputs.cache-hit }}
     - name: Trim Go module download zips
-      if: github.event_name != 'pull_request' && hashFiles('**/go.mod', '**/go.sum', 'go.work', 'go.work.sum') != '' && steps.runner_caches.outputs.host == '' && steps.go_l1_seed.outcome == 'success'
+      if: github.event_name != 'pull_request' && hashFiles('**/go.mod', '**/go.sum', 'go.work', 'go.work.sum') != '' && steps.runner_caches.outputs.host == '' && steps.go_mod_l1_seed.outcome == 'success'
       continue-on-error: true
       run: |-
         if [ -n "${ENACT_GO_MOD_CACHE_HOME_REL:-}" ]; then
@@ -3600,6 +3899,112 @@ jobs:
         find "$mod_cache/cache/download" -type f -name '*.zip' -delete 2>/dev/null || true
       env:
         ENACT_GO_MOD_CACHE: /tmp/go/pkg/mod
+    - name: Save Go module seed cache
+      id: go_mod_l1_save
+      if: (github.event_name != 'pull_request' && hashFiles('**/go.mod', '**/go.sum', 'go.work', 'go.work.sum') != '' && steps.runner_caches.outputs.host == '' && steps.go_mod_l1_seed.outcome == 'success') && github.event_name != 'pull_request' && steps.go_mod_l1_cache.outputs.cache-hit != 'true'
+      continue-on-error: true
+      uses: actions/cache/save@v6
+      with:
+        key: ${{ steps.go_mod_l1_cache.outputs.cache-primary-key }}
+        path: /tmp/go/pkg/mod
+    - name: Warm Go Build Cache
+      id: go_build_l1_seed
+      if: ${{ steps.go_l1_cache.outputs.cache-hit != 'true' && hashFiles('**/go.mod', '**/go.sum') != '' && steps.go_mod_l1_seed.outcome != 'failure' }}
+      continue-on-error: true
+      run: |-
+        set -eu
+        run_go() {
+          if command -v enve >/dev/null 2>&1 && [ -f "enve.lock" ]; then
+            enve run --locked -- sh -eu
+          else
+            sh -eu
+          fi
+        }
+        run_go <<'ENACT_GO_SEED_EOF'
+        echo ">>> Pre-compiling Go packages and tests into GOCACHE (go test -vet=off -exec=true)..."
+        list_go_dirs() {
+          if [ -f go.work ]; then
+            if command -v jq >/dev/null 2>&1; then
+              work_json=$(go work edit -json)
+              raw_dirs=$(printf '%s\n' "$work_json" | jq -r '.Use[]?.DiskPath')
+            else
+              raw_dirs=$(awk '
+                {
+                  sub(/\r$/, ""); sub(/\/\/.*/, ""); gsub(/^[ \t]+|[ \t]+$/, "")
+                  if ($0 == "") next
+                  if (in_use) {
+                    if ($0 == ")") { in_use = 0; next }
+                    if (sub(/\)$/, "")) { gsub(/^[ \t]+|[ \t]+$/, ""); in_use = 0; if ($0 == "") next }
+                    entry = $0
+                  } else if ($0 ~ /^use[ \t]*\(/) {
+                    sub(/^use[ \t]*\(/, ""); gsub(/^[ \t]+|[ \t]+$/, "")
+                    if ($0 == "") { in_use = 1; next }
+                    if (sub(/\)$/, "")) { gsub(/^[ \t]+|[ \t]+$/, ""); if ($0 == "") next; entry = $0 }
+                    else { in_use = 1; entry = $0 }
+                  } else if ($0 ~ /^use[ \t]+/) {
+                    sub(/^use[ \t]+/, ""); gsub(/^[ \t]+|[ \t]+$/, "")
+                    if ($0 == "") next
+                    entry = $0
+                  } else { next }
+                  if (entry ~ /^".*"$/ || entry ~ /^`.*`$/) entry = substr(entry, 2, length(entry) - 2)
+                  print entry
+                }
+                END { if (in_use) exit 2 }
+              ' go.work)
+            fi
+            norm_dirs=$(printf '%s\n' "$raw_dirs" | awk '
+              {
+                sub(/\r$/, "")
+                if ($0 == "") next
+                while ($0 ~ /^\.\//) sub(/^\.\//, "")
+                while (length($0) > 1 && $0 ~ /\/$/) sub(/\/$/, "")
+                if ($0 == "" || $0 == ".") $0 = "."
+                if (!seen[$0]++) print $0
+              }
+            ')
+            printf '%s\n' "$norm_dirs" | while IFS= read -r dir; do
+              [ -n "$dir" ] || continue
+              if [ ! -f "$dir/go.mod" ]; then
+                echo "::error::go.work declared member '$dir' is missing go.mod" >&2
+                exit 1
+              fi
+              printf '%s\n' "$dir"
+            done
+          elif [ -f go.mod ]; then
+            printf '.\n'
+          else
+            raw_mods=$(find . -maxdepth 4 -name go.mod -not -path '*/node_modules/*' -not -path '*/.git/*' -not -path '*/vendor/*' -not -path '*/testdata/*')
+            [ -n "$raw_mods" ] || return 0
+            printf '%s\n' "$raw_mods" | LC_ALL=C sort | while IFS= read -r mod; do
+              [ -n "$mod" ] || continue
+              dirname "$mod"
+            done
+          fi
+        }
+        dirs_file=$(mktemp)
+        trap 'rm -f "$dirs_file"' EXIT
+        list_go_dirs > "$dirs_file"
+        if [ ! -s "$dirs_file" ]; then
+          echo "::error::No Go modules found to warm." >&2
+          exit 1
+        fi
+        while IFS= read -r dir; do
+          [ -n "$dir" ] || continue
+          (cd "$dir" && go test -vet=off -exec=true ./...)
+        done < "$dirs_file"
+        echo ">>> Go build cache warm complete."
+        ENACT_GO_SEED_EOF
+    - name: Check Package Caches for New Entries
+      id: cache_delta
+      if: ${{ !cancelled() && steps.runner_caches.outputs.host == '' && steps.node_l1_cache.outputs.cache-hit != 'true' && github.event_name != 'pull_request' && github.event_name != 'pull_request' }}
+      continue-on-error: true
+      run: enact ci cache-delta check
+      env:
+        ENACT_CACHE_DELTA: |-
+          node_l1_cache .enact/state/pnpm-store
+          node_l1_cache .enact/state/pnpm-cache
+          node_l1_cache node_modules/.cache
+        ENACT_CACHE_HITS: node_l1_cache=${{ steps.node_l1_cache.outputs.cache-hit }}
     - parallel:
       - name: Save Node dependency cache
         if: (github.event_name != 'pull_request' && steps.cache_delta.outputs.node_l1_cache == 'true' && steps.runner_caches.outputs.host == '') && github.event_name != 'pull_request' && steps.node_l1_cache.outputs.cache-hit != 'true'
@@ -3611,17 +4016,79 @@ jobs:
             .enact/state/pnpm-store
             .enact/state/pnpm-cache
             node_modules/.cache
-      - name: Save Go module seed cache
-        if: (github.event_name != 'pull_request' && hashFiles('**/go.mod', '**/go.sum', 'go.work', 'go.work.sum') != '' && steps.runner_caches.outputs.host == '' && steps.go_l1_seed.outcome == 'success') && github.event_name != 'pull_request' && steps.go_mod_l1_cache.outputs.cache-hit != 'true'
-        continue-on-error: true
-        uses: actions/cache/save@v6
-        with:
-          key: ${{ steps.go_mod_l1_cache.outputs.cache-primary-key }}
-          path: /tmp/go/pkg/mod
       - name: Save Go build seed cache
-        if: (github.event_name != 'pull_request' && hashFiles('go.mod', 'go.sum', 'go.work', 'go.work.sum', 'enve.lock') != '' && steps.runner_caches.outputs.host == '' && steps.go_l1_seed.outcome == 'success') && github.event_name != 'pull_request' && steps.go_l1_cache.outputs.cache-hit != 'true'
+        id: go_l1_save
+        if: ((github.event_name != 'pull_request' && hashFiles('go.mod', 'go.sum', 'go.work', 'go.work.sum', 'enve.lock') != '' && steps.runner_caches.outputs.host == '' && steps.go_build_l1_seed.outcome == 'success') && (github.event_name == 'schedule' || github.event_name != 'pull_request' && github.ref_name == github.event.repository.default_branch || !startsWith(steps.go_l1_cache.outputs.cache-matched-key, format('{0}-{1}-go-seed-{2}-', runner.os, runner.arch, hashFiles('go.mod', 'go.sum', 'go.work', 'go.work.sum', 'enve.lock'))))) && github.event_name != 'pull_request' && steps.go_l1_cache.outputs.cache-hit != 'true'
         continue-on-error: true
         uses: actions/cache/save@v6
         with:
           key: ${{ steps.go_l1_cache.outputs.cache-primary-key }}
           path: /tmp/go-build
+    - name: Prune Superseded Go Seed Caches
+      id: go_l1_seed_prune
+      if: steps.go_l1_save.outcome == 'success'
+      continue-on-error: true
+      run: |-
+        set -eu
+        if ! command -v gh >/dev/null 2>&1; then
+          echo "::warning::gh CLI unavailable; skipping older Go seed cache pruning."
+          exit 0
+        fi
+        if [ -z "${GITHUB_REF:-}" ] || [ -z "${ENACT_GO_SEED_KEEP_KEY:-}" ]; then
+          echo "::warning::Missing GITHUB_REF or ENACT_GO_SEED_KEEP_KEY; skipping older Go seed cache pruning."
+          exit 0
+        fi
+        if ! confirmed=$(gh api "repos/${GITHUB_REPOSITORY}/actions/caches?ref=${GITHUB_REF}&key=${ENACT_GO_SEED_KEEP_KEY}&per_page=100" \
+          --jq '[.actions_caches[] | select(.key == env.ENACT_GO_SEED_KEEP_KEY)] | length' 2>/dev/null); then
+          echo "::warning::Could not verify published Go seed cache via gh api; skipping older cache pruning."
+          exit 0
+        fi
+        if [ "${confirmed:-0}" -lt 1 ]; then
+          echo "::warning::New Go seed cache ${ENACT_GO_SEED_KEEP_KEY} not confirmed on ${GITHUB_REF}; skipping older cache pruning."
+          exit 0
+        fi
+        keep="${ENACT_GO_SEED_KEEP_COUNT:-2}"
+        keep_older=$((keep > 1 ? keep - 1 : 0))
+        ids=$(gh api "repos/${GITHUB_REPOSITORY}/actions/caches?ref=${GITHUB_REF}&key=${ENACT_GO_SEED_PREFIX}&sort=created_at&direction=desc&per_page=100" \
+          --jq ".actions_caches | map(select(.key != env.ENACT_GO_SEED_KEEP_KEY)) | .[$keep_older:] | .[].id" 2>/dev/null || true)
+        if [ -z "$ids" ]; then
+          echo "No older ${ENACT_GO_SEED_PREFIX}* caches on ${GITHUB_REF} to prune."
+          exit 0
+        fi
+        for id in $ids; do
+          echo "Pruning superseded Go seed cache id=$id (ref=${GITHUB_REF}, prefix=${ENACT_GO_SEED_PREFIX})"
+          gh cache delete "$id" >/dev/null 2>&1 || gh api -X DELETE "repos/${GITHUB_REPOSITORY}/actions/caches/$id" >/dev/null 2>&1 || true
+        done
+      env:
+        ENACT_GO_SEED_KEEP_COUNT: "2"
+        ENACT_GO_SEED_KEEP_KEY: ${{ steps.go_l1_cache.outputs.cache-primary-key }}
+        ENACT_GO_SEED_PREFIX: ${{ runner.os }}-${{ runner.arch }}-go-seed-
+        GH_TOKEN: ${{ github.token }}
+    - name: Report Go Seed Cache Outcome
+      id: go_l1_seed_report
+      if: ${{ !cancelled() && hashFiles('**/go.mod', '**/go.sum') != '' }}
+      run: |-
+        set -eu
+        mod_ready=0
+        build_ready=0
+        if [ "${ENACT_GO_MOD_HIT:-}" = "true" ] || [ "${ENACT_GO_MOD_SAVE:-}" = "success" ]; then mod_ready=1; fi
+        if [ "${ENACT_GO_BUILD_HIT:-}" = "true" ] || [ "${ENACT_GO_BUILD_SAVE:-}" = "success" ]; then build_ready=1; fi
+        if [ "${ENACT_GO_MOD_SEED:-}" = "failure" ]; then
+          echo "::warning title=Go module seed failed::go_mod_l1_seed failed (hit=${ENACT_GO_MOD_HIT:-false}, save=${ENACT_GO_MOD_SAVE:-skipped})."
+        fi
+        if [ "${ENACT_GO_BUILD_SEED:-}" = "failure" ]; then
+          echo "::warning title=Go build seed failed::go_build_l1_seed failed (hit=${ENACT_GO_BUILD_HIT:-false}, save=${ENACT_GO_BUILD_SAVE:-skipped})."
+        fi
+        echo "Go L1 seed summary: mod_ready=$mod_ready (hit=${ENACT_GO_MOD_HIT:-false}, seed=${ENACT_GO_MOD_SEED:-skipped}, save=${ENACT_GO_MOD_SAVE:-skipped}), build_ready=$build_ready (hit=${ENACT_GO_BUILD_HIT:-false}, seed=${ENACT_GO_BUILD_SEED:-skipped}, save=${ENACT_GO_BUILD_SAVE:-skipped})"
+        if [ "${ENACT_EVENT_NAME:-}" = "workflow_dispatch" ] && [ "$mod_ready" = "0" ] && [ "$build_ready" = "0" ]; then
+          echo "::error title=Go L1 seed produced no cache::Neither Go module nor Go build cache hit or saved during workflow_dispatch."
+          exit 1
+        fi
+      env:
+        ENACT_EVENT_NAME: ${{ github.event_name }}
+        ENACT_GO_BUILD_HIT: ${{ steps.go_l1_cache.outputs.cache-hit }}
+        ENACT_GO_BUILD_SAVE: ${{ steps.go_l1_save.outcome }}
+        ENACT_GO_BUILD_SEED: ${{ steps.go_build_l1_seed.outcome }}
+        ENACT_GO_MOD_HIT: ${{ steps.go_mod_l1_cache.outputs.cache-hit }}
+        ENACT_GO_MOD_SAVE: ${{ steps.go_mod_l1_save.outcome }}
+        ENACT_GO_MOD_SEED: ${{ steps.go_mod_l1_seed.outcome }}
