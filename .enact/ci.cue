@@ -72,20 +72,20 @@ pipeline: schema.#Pipeline & {
 				case "$arch" in
 				  x86_64|amd64)
 				    arch="x86_64"
-				    S_enact="ba05926989bbcaad428ee787d4b82186fee427d0c2aa1dd09312fb4698535a64"
-				    S_enve="380eb6c718f5f5b66e80ebaeffac9cb4a14827366f191bbfe4da49b3c211971b"
+				    S_enact="ae77bad3e53d1419f179060dde454c6736770213292b5c0a9f3a611b7297834d"
+				    S_enve="7180ed5031992354190f1378012af6817391dbe3a61892c9d102c84dbfa05f5a"
 				    S_loader="c5597efa8ea623eeba7269c6fbfa806c5610193ccb25675fdf493af6dc17b1da"
 				    ;;
 				  aarch64|arm64)
 				    arch="aarch64"
-				    S_enact="188d20ea431f3b4eff7d40ca05feac2a03e4d5632862a8f011b6dce20e7fd2e0"
-				    S_enve="7c7e129bbdff86fc639a17fdaf5d19a93d04294cf0f3f0cd22cccc3631089603"
+				    S_enact="f98d0b476012fecc74caf32634a5a2c1112198725da1f68784c005cffd2e619d"
+				    S_enve="d78635dbc6e4b4b53a1513803adc8820bd35a6502cc2b338b48619423d6b155c"
 				    S_loader="44c8ad37bbf888e130d43bc135ab731ce3f283ab13aa90f53d46a93f3fff66e3"
 				    ;;
 				  *) echo "unsupported arch: $arch" >&2; exit 1 ;;
 				esac
 				mkdir -p "bin/linux-${arch}"
-				tag="enact-bin-1969afe7129cb809"
+				tag="enact-bin-b39ed5ba9a9c9ac9"
 				base="https://github.com/tonky/grafana/releases/download/$tag"
 				curl -fsSL --retry 4 --retry-all-errors --retry-delay 2 --connect-timeout 20 --max-time 120 "$base/enact-linux-${arch}" -o "bin/linux-${arch}/enact"
 				curl -fsSL --retry 4 --retry-all-errors --retry-delay 2 --connect-timeout 20 --max-time 120 "$base/enve-linux-${arch}" -o "bin/linux-${arch}/enve"
