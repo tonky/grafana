@@ -38,8 +38,89 @@ jobs:
       group: warm-l1-linux-x64
       cancel-in-progress: false
     steps:
+    - name: Select Warm Targets
+      id: warm_select
+      run: |-
+        set -eu
+        zero_sha="0000000000000000000000000000000000000000"
+        full_warm=0
+        if [ "${ENACT_EVENT_NAME:-}" != "push" ]; then
+          full_warm=1
+        elif [ -z "${ENACT_PUSH_BEFORE:-}" ] || [ "${ENACT_PUSH_BEFORE:-}" = "$zero_sha" ] || [ -z "${ENACT_PUSH_SHA:-}" ]; then
+          full_warm=1
+        fi
+        files_tmp=$(mktemp)
+        trap 'rm -f "$files_tmp"' EXIT
+        if [ "$full_warm" = "0" ]; then
+          if [ -n "${ENACT_CHANGED_FILES_FILE:-}" ] && [ -f "$ENACT_CHANGED_FILES_FILE" ]; then
+            cat "$ENACT_CHANGED_FILES_FILE" > "$files_tmp"
+          elif command -v gh >/dev/null 2>&1 && [ -n "${GITHUB_REPOSITORY:-}" ]; then
+            if raw_json=$(gh api "repos/${GITHUB_REPOSITORY}/compare/${ENACT_PUSH_BEFORE}...${ENACT_PUSH_SHA}" 2>/dev/null); then
+              count=$(printf '%s' "$raw_json" | jq -r '.files | length' 2>/dev/null || echo 300)
+              if [ "${count:-300}" -ge 300 ]; then
+                full_warm=1
+              else
+                printf '%s' "$raw_json" | jq -r '.files[].filename' > "$files_tmp" 2>/dev/null || full_warm=1
+              fi
+            else
+              full_warm=1
+            fi
+          else
+            full_warm=1
+          fi
+        fi
+        node=false
+        python=false
+        go=false
+        if [ "$full_warm" = "1" ]; then
+          node="${ENACT_WARM_HAS_NODE:-false}"
+          python="${ENACT_WARM_HAS_PYTHON:-false}"
+          go="${ENACT_WARM_HAS_GO:-false}"
+        else
+          while IFS= read -r f || [ -n "$f" ]; do
+            [ -n "$f" ] || continue
+            if [ "${ENACT_WARM_HAS_NODE:-false}" = "true" ]; then
+              case "$f" in
+                package.json|*/package.json|pnpm-lock.yaml|*/pnpm-lock.yaml|package-lock.json|*/package-lock.json|yarn.lock|*/yarn.lock|bun.lock|*/bun.lock|bun.lockb|*/bun.lockb|enve.lock|*/enve.lock|enve.cue|*/enve.cue)
+                  node=true ;;
+              esac
+            fi
+            if [ "${ENACT_WARM_HAS_PYTHON:-false}" = "true" ]; then
+              case "$f" in
+                uv.lock|*/uv.lock|pyproject.toml|*/pyproject.toml|requirements.txt|*/requirements.txt|poetry.lock|*/poetry.lock|enve.lock|*/enve.lock|enve.cue|*/enve.cue)
+                  python=true ;;
+              esac
+            fi
+            if [ "${ENACT_WARM_HAS_GO:-false}" = "true" ]; then
+              case "$f" in
+                *.go|go.mod|*/go.mod|go.sum|*/go.sum|go.work|go.work.sum|enve.lock|*/enve.lock|enve.cue|*/enve.cue)
+                  go=true ;;
+              esac
+            fi
+          done < "$files_tmp"
+        fi
+        any=false
+        if [ "$node" = "true" ] || [ "$python" = "true" ] || [ "$go" = "true" ]; then
+          any=true
+        fi
+        {
+          echo "any=$any"
+          echo "node=$node"
+          echo "python=$python"
+          echo "go=$go"
+        } >> "$GITHUB_OUTPUT"
+        echo "Warm selection (event=${ENACT_EVENT_NAME:-}, full=$full_warm): any=$any node=$node python=$python go=$go"
+      env:
+        ENACT_EVENT_NAME: ${{ github.event_name }}
+        ENACT_PUSH_BEFORE: ${{ github.event.before }}
+        ENACT_PUSH_SHA: ${{ github.sha }}
+        ENACT_WARM_HAS_GO: "true"
+        ENACT_WARM_HAS_NODE: "true"
+        ENACT_WARM_HAS_PYTHON: "false"
+        GH_TOKEN: ${{ github.token }}
     - name: Probe Runner Caches
       id: runner_caches
+      if: ${{ steps.warm_select.outputs.any == 'true' }}
       run: |
         set -euo pipefail
         host="${ENACT_HOST_CACHE:-}"
@@ -57,7 +138,7 @@ jobs:
         printf 'Host cache: %s\n' "${host:-none}"
     - name: Checkout Repository (sparse) from the Host Mirror
       id: host_checkout
-      if: ${{ steps.runner_caches.outputs.host != '' }}
+      if: ${{ steps.runner_caches.outputs.host != '' && steps.warm_select.outputs.any == 'true' }}
       continue-on-error: true
       run: |
         set -euo pipefail
@@ -413,7 +494,7 @@ jobs:
           .enact/ci.cue
     - name: Checkout Repository (sparse)
       id: sparse_checkout
-      if: ${{ steps.runner_caches.outputs.host == '' || steps.host_checkout.outcome == 'failure' }}
+      if: ${{ steps.runner_caches.outputs.host == '' || steps.host_checkout.outcome == 'failure' && steps.warm_select.outputs.any == 'true' }}
       run: |
         set -euo pipefail
         url="$GITHUB_SERVER_URL/$GITHUB_REPOSITORY"
@@ -731,6 +812,7 @@ jobs:
           devenv/docker/blocks/postgres_tests
           .enact/ci.cue
     - name: Fetch enact & enve
+      if: ${{ steps.warm_select.outputs.any == 'true' }}
       timeout-minutes: 5
       run: |
         set -euo pipefail
@@ -738,20 +820,20 @@ jobs:
         case "$arch" in
           x86_64|amd64)
             arch="x86_64"
-            S_enact="ba05926989bbcaad428ee787d4b82186fee427d0c2aa1dd09312fb4698535a64"
-            S_enve="380eb6c718f5f5b66e80ebaeffac9cb4a14827366f191bbfe4da49b3c211971b"
+            S_enact="ae77bad3e53d1419f179060dde454c6736770213292b5c0a9f3a611b7297834d"
+            S_enve="7180ed5031992354190f1378012af6817391dbe3a61892c9d102c84dbfa05f5a"
             S_loader="c5597efa8ea623eeba7269c6fbfa806c5610193ccb25675fdf493af6dc17b1da"
             ;;
           aarch64|arm64)
             arch="aarch64"
-            S_enact="188d20ea431f3b4eff7d40ca05feac2a03e4d5632862a8f011b6dce20e7fd2e0"
-            S_enve="7c7e129bbdff86fc639a17fdaf5d19a93d04294cf0f3f0cd22cccc3631089603"
+            S_enact="f98d0b476012fecc74caf32634a5a2c1112198725da1f68784c005cffd2e619d"
+            S_enve="d78635dbc6e4b4b53a1513803adc8820bd35a6502cc2b338b48619423d6b155c"
             S_loader="44c8ad37bbf888e130d43bc135ab731ce3f283ab13aa90f53d46a93f3fff66e3"
             ;;
           *) echo "unsupported arch: $arch" >&2; exit 1 ;;
         esac
         mkdir -p "bin/linux-${arch}"
-        tag="enact-bin-1969afe7129cb809"
+        tag="enact-bin-b39ed5ba9a9c9ac9"
         base="https://github.com/tonky/grafana/releases/download/$tag"
         curl -fsSL --retry 4 --retry-all-errors --retry-delay 2 --connect-timeout 20 --max-time 120 "$base/enact-linux-${arch}" -o "bin/linux-${arch}/enact" & _enact_fetch_p1=$!
         curl -fsSL --retry 4 --retry-all-errors --retry-delay 2 --connect-timeout 20 --max-time 120 "$base/enve-linux-${arch}" -o "bin/linux-${arch}/enve" & _enact_fetch_p2=$!
@@ -767,6 +849,7 @@ jobs:
         ' "$S_enact" "bin/linux-${arch}/enact" "$S_enve" "bin/linux-${arch}/enve" "$S_loader" "bin/linux-${arch}/enact-ebpf-loader" | sha256sum -c --quiet -
         chmod +x "bin/linux-${arch}/enact" "bin/linux-${arch}/enve" "bin/linux-${arch}/enact-ebpf-loader"
     - name: Install committed enact & enve builds
+      if: ${{ steps.warm_select.outputs.any == 'true' }}
       run: |
         P="$(uname -s | tr '[:upper:]' '[:lower:]' | sed 's/^darwin$/macos/')-$(uname -m | sed 's/^arm64$/aarch64/')"
         if [ -n "${ENACT_BINARIES_DIR:-}" ]; then
@@ -786,11 +869,12 @@ jobs:
         fi
     - name: Ensure enve & enact CLI on PATH
       id: setup-runner
+      if: ${{ steps.warm_select.outputs.any == 'true' }}
       run: enact ci setup-runner
     - parallel:
       - name: Restore Node dependency cache
         id: node_l1_cache
-        if: ${{ steps.runner_caches.outputs.host == '' }}
+        if: ${{ steps.runner_caches.outputs.host == '' && steps.warm_select.outputs.node == 'true' }}
         continue-on-error: true
         uses: actions/cache/restore@v6
         with:
@@ -802,7 +886,7 @@ jobs:
           restore-keys: ${{ runner.os }}-${{ runner.arch }}-node-v4-
       - name: Restore Go module seed cache
         id: go_mod_l1_cache
-        if: hashFiles('**/go.mod', '**/go.sum', 'go.work', 'go.work.sum') != '' && steps.runner_caches.outputs.host == ''
+        if: ${{ hashFiles('**/go.mod', '**/go.sum', 'go.work', 'go.work.sum') != '' && steps.runner_caches.outputs.host == '' && steps.warm_select.outputs.go == 'true' }}
         continue-on-error: true
         uses: actions/cache/restore@v6
         with:
@@ -811,7 +895,7 @@ jobs:
           restore-keys: ${{ runner.os }}-${{ runner.arch }}-go-mod-seed-
       - name: Restore Go build seed cache
         id: go_l1_cache
-        if: hashFiles('go.mod', 'go.sum', 'go.work', 'go.work.sum', 'enve.lock') != '' && steps.runner_caches.outputs.host == ''
+        if: ${{ hashFiles('go.mod', 'go.sum', 'go.work', 'go.work.sum', 'enve.lock') != '' && steps.runner_caches.outputs.host == '' && steps.warm_select.outputs.go == 'true' }}
         continue-on-error: true
         uses: actions/cache/restore@v6
         with:
@@ -821,7 +905,7 @@ jobs:
             ${{ runner.os }}-${{ runner.arch }}-go-seed-${{ hashFiles('go.mod', 'go.sum', 'go.work', 'go.work.sum', 'enve.lock') }}-
             ${{ runner.os }}-${{ runner.arch }}-go-seed-
     - name: Record Restored Package Caches
-      if: steps.runner_caches.outputs.host == '' && steps.node_l1_cache.outputs.cache-hit != 'true' && github.event_name != 'pull_request'
+      if: ${{ steps.runner_caches.outputs.host == '' && steps.node_l1_cache.outputs.cache-hit != 'true' && github.event_name != 'pull_request' && steps.warm_select.outputs.any == 'true' }}
       continue-on-error: true
       run: enact ci cache-delta record
       env:
@@ -831,7 +915,7 @@ jobs:
           node_l1_cache node_modules/.cache
         ENACT_CACHE_HITS: node_l1_cache=${{ steps.node_l1_cache.outputs.cache-hit }}
     - name: Pull Dependencies via enve
-      if: ${{ steps.node_l1_cache.outputs.cache-hit != 'true' || steps.go_mod_l1_cache.outputs.cache-hit != 'true' && hashFiles('**/go.mod', '**/go.sum') != '' || steps.go_l1_cache.outputs.cache-hit != 'true' && hashFiles('**/go.mod', '**/go.sum') != '' }}
+      if: ${{ steps.warm_select.outputs.node == 'true' && steps.node_l1_cache.outputs.cache-hit != 'true' || steps.warm_select.outputs.go == 'true' && steps.go_mod_l1_cache.outputs.cache-hit != 'true' && hashFiles('**/go.mod', '**/go.sum') != '' || steps.warm_select.outputs.go == 'true' && steps.go_l1_cache.outputs.cache-hit != 'true' && hashFiles('**/go.mod', '**/go.sum') != '' }}
       run: enact ci deps pull --remote signed
       env:
         AWS_ACCESS_KEY_ID: ${{ secrets.R2_READ_ACCESS_KEY_ID || env.R2_READ_ACCESS_KEY_ID }}
@@ -844,16 +928,16 @@ jobs:
         ENACT_R2_BUCKET: ${{ secrets.R2_BUCKET || env.R2_BUCKET }}
         ENVE_CACHE_CONCURRENCY: "16"
     - name: Check enve Stores into the Host Cache
-      if: ${{ steps.runner_caches.outputs.host != '' && (steps.node_l1_cache.outputs.cache-hit != 'true' || steps.go_mod_l1_cache.outputs.cache-hit != 'true' && hashFiles('**/go.mod', '**/go.sum') != '' || steps.go_l1_cache.outputs.cache-hit != 'true' && hashFiles('**/go.mod', '**/go.sum') != '') }}
+      if: ${{ steps.runner_caches.outputs.host != '' && (steps.warm_select.outputs.node == 'true' && steps.node_l1_cache.outputs.cache-hit != 'true' || steps.warm_select.outputs.go == 'true' && steps.go_mod_l1_cache.outputs.cache-hit != 'true' && hashFiles('**/go.mod', '**/go.sum') != '' || steps.warm_select.outputs.go == 'true' && steps.go_l1_cache.outputs.cache-hit != 'true' && hashFiles('**/go.mod', '**/go.sum') != '') }}
       run: enact ci check-store
     - name: Install Project Dependencies
-      if: ${{ steps.node_l1_cache.outputs.cache-hit != 'true' }}
+      if: ${{ steps.warm_select.outputs.node == 'true' && steps.node_l1_cache.outputs.cache-hit != 'true' }}
       run: enact ci deps install node --manager pnpm
       env:
         ENACT_ENVIRONMENT_FILE: .enact/env/js/enve.cue
     - name: Warm Go Module Cache
       id: go_mod_l1_seed
-      if: ${{ steps.go_mod_l1_cache.outputs.cache-hit != 'true' && hashFiles('**/go.mod', '**/go.sum') != '' }}
+      if: ${{ steps.warm_select.outputs.go == 'true' && steps.go_mod_l1_cache.outputs.cache-hit != 'true' && hashFiles('**/go.mod', '**/go.sum') != '' }}
       continue-on-error: true
       run: |-
         set -eu
@@ -939,7 +1023,7 @@ jobs:
         echo ">>> Go module cache warm complete."
         ENACT_GO_SEED_EOF
     - name: Trim Go module download zips
-      if: github.event_name != 'pull_request' && hashFiles('**/go.mod', '**/go.sum', 'go.work', 'go.work.sum') != '' && steps.runner_caches.outputs.host == '' && steps.go_mod_l1_seed.outcome == 'success'
+      if: github.event_name != 'pull_request' && steps.warm_select.outputs.any == 'true' && hashFiles('**/go.mod', '**/go.sum', 'go.work', 'go.work.sum') != '' && steps.runner_caches.outputs.host == '' && steps.go_mod_l1_seed.outcome == 'success'
       continue-on-error: true
       run: |-
         if [ -n "${ENACT_GO_MOD_CACHE_HOME_REL:-}" ]; then
@@ -954,7 +1038,7 @@ jobs:
         ENACT_GO_MOD_CACHE: /tmp/go/pkg/mod
     - name: Save Go module seed cache
       id: go_mod_l1_save
-      if: (github.event_name != 'pull_request' && hashFiles('**/go.mod', '**/go.sum', 'go.work', 'go.work.sum') != '' && steps.runner_caches.outputs.host == '' && steps.go_mod_l1_seed.outcome == 'success') && github.event_name != 'pull_request' && steps.go_mod_l1_cache.outputs.cache-hit != 'true'
+      if: (github.event_name != 'pull_request' && steps.warm_select.outputs.any == 'true' && hashFiles('**/go.mod', '**/go.sum', 'go.work', 'go.work.sum') != '' && steps.runner_caches.outputs.host == '' && steps.go_mod_l1_seed.outcome == 'success') && github.event_name != 'pull_request' && steps.go_mod_l1_cache.outputs.cache-hit != 'true'
       continue-on-error: true
       uses: actions/cache/save@v6
       with:
@@ -962,7 +1046,7 @@ jobs:
         path: /tmp/go/pkg/mod
     - name: Warm Go Build Cache
       id: go_build_l1_seed
-      if: ${{ steps.go_l1_cache.outputs.cache-hit != 'true' && hashFiles('**/go.mod', '**/go.sum') != '' && steps.go_mod_l1_seed.outcome != 'failure' }}
+      if: ${{ steps.warm_select.outputs.go == 'true' && steps.go_l1_cache.outputs.cache-hit != 'true' && hashFiles('**/go.mod', '**/go.sum') != '' && steps.go_mod_l1_seed.outcome != 'failure' }}
       continue-on-error: true
       run: |-
         set -eu
@@ -1049,7 +1133,7 @@ jobs:
         ENACT_GO_SEED_EOF
     - name: Check Package Caches for New Entries
       id: cache_delta
-      if: ${{ !cancelled() && steps.runner_caches.outputs.host == '' && steps.node_l1_cache.outputs.cache-hit != 'true' && github.event_name != 'pull_request' && github.event_name != 'pull_request' }}
+      if: ${{ !cancelled() && steps.runner_caches.outputs.host == '' && steps.node_l1_cache.outputs.cache-hit != 'true' && github.event_name != 'pull_request' && steps.warm_select.outputs.any == 'true' && github.event_name != 'pull_request' }}
       continue-on-error: true
       run: enact ci cache-delta check
       env:
@@ -1060,7 +1144,7 @@ jobs:
         ENACT_CACHE_HITS: node_l1_cache=${{ steps.node_l1_cache.outputs.cache-hit }}
     - parallel:
       - name: Save Node dependency cache
-        if: (github.event_name != 'pull_request' && steps.cache_delta.outputs.node_l1_cache == 'true' && steps.runner_caches.outputs.host == '') && github.event_name != 'pull_request' && steps.node_l1_cache.outputs.cache-hit != 'true'
+        if: ${{ (github.event_name != 'pull_request' && steps.warm_select.outputs.any == 'true' && steps.cache_delta.outputs.node_l1_cache == 'true' && steps.runner_caches.outputs.host == '') && github.event_name != 'pull_request' && steps.node_l1_cache.outputs.cache-hit != 'true' && steps.warm_select.outputs.node == 'true' }}
         continue-on-error: true
         uses: actions/cache/save@v6
         with:
@@ -1071,7 +1155,7 @@ jobs:
             node_modules/.cache
       - name: Save Go build seed cache
         id: go_l1_save
-        if: ((github.event_name != 'pull_request' && hashFiles('go.mod', 'go.sum', 'go.work', 'go.work.sum', 'enve.lock') != '' && steps.runner_caches.outputs.host == '' && steps.go_build_l1_seed.outcome == 'success') && (github.event_name == 'schedule' || github.event_name != 'pull_request' && github.ref_name == github.event.repository.default_branch || !startsWith(steps.go_l1_cache.outputs.cache-matched-key, format('{0}-{1}-go-seed-{2}-', runner.os, runner.arch, hashFiles('go.mod', 'go.sum', 'go.work', 'go.work.sum', 'enve.lock'))))) && github.event_name != 'pull_request' && steps.go_l1_cache.outputs.cache-hit != 'true'
+        if: ((github.event_name != 'pull_request' && steps.warm_select.outputs.any == 'true' && hashFiles('go.mod', 'go.sum', 'go.work', 'go.work.sum', 'enve.lock') != '' && steps.runner_caches.outputs.host == '' && steps.go_build_l1_seed.outcome == 'success') && (github.event_name == 'schedule' || github.event_name != 'pull_request' && github.ref_name == github.event.repository.default_branch || !startsWith(steps.go_l1_cache.outputs.cache-matched-key, format('{0}-{1}-go-seed-{2}-', runner.os, runner.arch, hashFiles('go.mod', 'go.sum', 'go.work', 'go.work.sum', 'enve.lock'))))) && github.event_name != 'pull_request' && steps.go_l1_cache.outputs.cache-hit != 'true'
         continue-on-error: true
         uses: actions/cache/save@v6
         with:
@@ -1119,7 +1203,7 @@ jobs:
         GH_TOKEN: ${{ github.token }}
     - name: Report Go Seed Cache Outcome
       id: go_l1_seed_report
-      if: ${{ !cancelled() && hashFiles('**/go.mod', '**/go.sum') != '' }}
+      if: ${{ !cancelled() && hashFiles('**/go.mod', '**/go.sum') != '' && steps.warm_select.outputs.go == 'true' }}
       run: |-
         set -eu
         mod_ready=0
