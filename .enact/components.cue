@@ -297,6 +297,9 @@ pipeline: {
 	// the same footprints as a cold one, so enact-node/2 jest footprints stay current
 	// (FINDINGS#F-js-jest-transform-cache-keeps-reads).
 	analysis: jest_cache_keeps_reads: true
+	// Static prepare-time audit (048-agy): integration-{sqlite,mysql,postgres} never materialize
+	// public/build via checkout cone, actions/cache, enve prepare/fixture, or helpers/go-*.sh.
+	analysis: producer_absence_narrowing: ["public/build"]
 	analysis: derived: list.Concat([[
 		{
 			outputs: ["apps/dashboard/pkg/migration/testdata/output/**", "apps/dashboard/pkg/migration/testdata/dev-dashboards-output/**", "apps/dashboard/pkg/migration/conversion/testdata/output/**", "apps/dashboard/pkg/migration/conversion/testdata/migrated_dashboards_output/**"]
