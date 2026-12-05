@@ -221,14 +221,16 @@ package schema
 	// naming no runner). Unset, on a fleet of several architectures they ask the labels
 	// every worker carries, so any host serves them; else the "standard" worker.
 	control_worker?: string
-	gate?:           bool | *false
-	plan_artifact?:  bool | *false
+	gate?:                bool | *false
+	collector_inventory?: bool | *false
+	plan_artifact?:       bool | *false
 	dispatch?:       *"static" | "work_stealing"
 	work_stealing?:  #WorkStealingConfig
 
 	// Global concurrency limits across the pipeline
 	concurrency?: {
-		max_parallel_jobs?: int
+		max_parallel_jobs?:      int
+		hosted_control_reserve?: int & >=0
 	}
 
 	// PR labels and branch prefixes that make a run skip the task cache, besides
@@ -676,6 +678,15 @@ package schema
 	// projected slice identical, those suites' footprints neither age nor select on the
 	// file; any parse failure, deletion, or missing section fails closed (whole-file).
 	projected_inputs?: [...#ProjectedInput]
+	// Opt-in fail-closed producer-output absence narrowing: list of approved `#Job.outputs`
+	// output roots/globs (e.g. `["public/build"]` or `["public/build/**"]`). For listed
+	// paths only, a suite that does not materialize the producer (no direct/transitive
+	// `needs`, no materializing `footprints_from` borrower, no checkout-cone include of the
+	// output root) and recorded positive `absent` evidence for a probe of that path is not
+	// selected by edits to the producer's inputs. Direct reads, directory listings,
+	// present/conflicting entries, explicit `analysis.derived` rules, unlisted outputs, and
+	// missing metadata remain fail-closed. Default: empty (disabled).
+	producer_absence_narrowing?: [...string]
 }
 
 #ProjectedInput: {
