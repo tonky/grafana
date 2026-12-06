@@ -58,12 +58,83 @@ tree_find() {
     rm -f "${errors}"
 }
 
+# Candidate non-Go frontend, docs, and E2E roots for `find .` discovery pruning.
+# Each candidate is ONLY pruned when `git ls-files` (which reads `.git/index` without
+# walking directory trees) and `go.work` confirm zero eligible `*.go` or `go.mod` files
+# under it (explicitly allowing only the known `//go:build ignore` generator
+# `public/app/plugins/gen.go`). Outside a git worktree, nothing is pruned (fail-open).
+GO_DISCOVERY_PRUNE_CANDIDATES=(
+    public
+    packages
+    docs
+    e2e-playwright
+    conf
+    contribute
+    emails
+    grafana-mixin
+    packaging
+    patches
+)
+
+# Populates `GO_DISCOVERY_PRUNE_ARGS` with `-path ./<dir> -o ...` for safe roots only.
+# Fast path runs only in tracked CI checkouts (`CI=true`, `GITHUB_ACTIONS=true`, or
+# `ENACT_GO_DISCOVERY_FAST=1`); local working trees keep full unpruned discovery so
+# untracked/generated Go files are always found.
+go_discovery_prune_args() {
+    GO_DISCOVERY_PRUNE_ARGS=()
+    case "${CI:-}:${GITHUB_ACTIONS:-}:${ENACT_GO_DISCOVERY_FAST:-}" in
+        true:* | *:true:* | *:*:1) ;;
+        *) return 0 ;;
+    esac
+    git rev-parse --is-inside-work-tree >/dev/null 2>&1 || return 0
+    local workspace allow_public_gen=0 safe_roots root
+    workspace="$(go_workspace_modules)"
+    # Allow skipping `public/app/plugins/gen.go` ONLY when the file itself still carries
+    # `//go:build ignore` (verified via git index + clean working-tree check, zero dir walk).
+    if git diff --quiet -- public/app/plugins/gen.go 2>/dev/null \
+        && git show :public/app/plugins/gen.go 2>/dev/null \
+            | tr -d '\r' | grep -Fqx '//go:build ignore'; then
+        allow_public_gen=1
+    fi
+    safe_roots="$(git ls-files -z -- '*.go' 'go.mod' '*/go.mod' 2>/dev/null \
+        | tr '\0' '\n' \
+        | awk -v ws="${workspace}" -v allow_gen="${allow_public_gen}" \
+            -v cands="${GO_DISCOVERY_PRUNE_CANDIDATES[*]}" '
+            BEGIN {
+                n = split(cands, c, " ")
+                for (i = 1; i <= n; i++) ok[c[i]] = 1
+                m = split(ws, w, " ")
+                for (i = 1; i <= m; i++) {
+                    split(w[i], seg, "/")
+                    if (seg[1] in ok) ok[seg[1]] = 0
+                }
+            }
+            {
+                if (allow_gen == 1 && $0 == "public/app/plugins/gen.go") next
+                split($0, seg, "/")
+                if (seg[1] in ok) ok[seg[1]] = 0
+            }
+            END {
+                for (i = 1; i <= n; i++) if (ok[c[i]]) print c[i]
+            }')"
+    while IFS= read -r root; do
+        [[ -n "${root}" ]] || continue
+        [[ ${#GO_DISCOVERY_PRUNE_ARGS[@]} -gt 0 ]] && GO_DISCOVERY_PRUNE_ARGS+=(-o)
+        GO_DISCOVERY_PRUNE_ARGS+=(-path "./${root}")
+    done <<< "${safe_roots}"
+}
+
 # Tools pinned in their own modules (.citools/src/*), devenv's, hack, scripts/*, the wire
 # fork: no suite's and no lint's (upstream's go-lint lints `go list -m`).
 go_foreign_modules() {
     local workspace
     workspace="$(go_workspace_modules)"
-    tree_find \( -name node_modules -o -name testdata -o -name '.?*' -a ! -name .citools \) -prune -o -name go.mod -print \
+    go_discovery_prune_args
+    local prune=(-name node_modules -o -name testdata -o \( -name '.?*' -a ! -name .citools \))
+    if [[ ${#GO_DISCOVERY_PRUNE_ARGS[@]} -gt 0 ]]; then
+        prune+=(-o "${GO_DISCOVERY_PRUNE_ARGS[@]}")
+    fi
+    tree_find \( "${prune[@]}" \) -prune -o -name go.mod -print \
         | sed -e 's|^\./||' -e 's|/\{0,1\}go\.mod$||' \
         | awk -v ws="${workspace}" 'BEGIN {n = split(ws, w, " "); for (i = 1; i <= n; i++) in_ws[w[i]] = 1}
             $0 != "" && !($0 in in_ws)' | tr '\n' ' '

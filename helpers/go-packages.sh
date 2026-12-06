@@ -69,7 +69,11 @@ while IFS= read -r file; do
 done < <(repo_paths "$@")
 [[ $# -eq 0 || -n "${seeds}${test_seeds}${module_seeds}" ]] || exit 0
 
+go_discovery_prune_args
 prune=(-name testdata -o -name node_modules -o -name '.?*' -o -name '_*')
+if [[ ${#GO_DISCOVERY_PRUNE_ARGS[@]} -gt 0 ]]; then
+    prune+=(-o "${GO_DISCOVERY_PRUNE_ARGS[@]}")
+fi
 for dir in ${foreign}; do prune+=(-o -path "./${dir}"); done
 
 # The go tool skips testdata trees and directories starting with `.` or `_`.
