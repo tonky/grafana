@@ -214,9 +214,10 @@ run_whole_go_test() {
         else
             go test -json "$@"
         fi | python3 -u -c '
-import json, sys
+import json, os, sys
 module = sys.argv[1]
 out_path = sys.argv[2]
+emit_json = bool(os.environ.get("ENACT_PR_UNIT_BINDINGS"))
 passed = set()
 for line in sys.stdin:
     try:
@@ -225,10 +226,14 @@ for line in sys.stdin:
         sys.stdout.write(line)
         sys.stdout.flush()
         continue
-    out = ev.get("Output")
-    if out is not None:
-        sys.stdout.write(out)
+    if emit_json:
+        sys.stdout.write(line)
         sys.stdout.flush()
+    else:
+        out = ev.get("Output")
+        if out is not None:
+            sys.stdout.write(out)
+            sys.stdout.flush()
     if ev.get("Action") == "pass":
         test = ev.get("Test") or ""
         pkg = ev.get("Package") or ""
@@ -260,11 +265,16 @@ if passed:
         return 0
     fi
     if [[ "${lock_fd}" == "9" ]]; then
-        go test "$@" 9>&-
+        go test ${go_json_flag[@]+"${go_json_flag[@]}"} "$@" 9>&-
     else
-        exec go test "$@"
+        exec go test ${go_json_flag[@]+"${go_json_flag[@]}"} "$@"
     fi
 }
+
+# Gate 81+ exact-cover PR receipt binding (`GoObservedFileIndex`) requires per-test
+# outcomes with Package hints (`go test -json`) so multi-package shards disambiguate cleanly.
+go_json_flag=()
+[[ -n "${ENACT_PR_UNIT_BINDINGS:-}" ]] && go_json_flag=(-json)
 
 case "${suite}" in
     base | backend)
@@ -278,10 +288,10 @@ case "${suite}" in
             # chunks so `-run` never exceeds Linux's 128 KiB MAX_ARG_STRLEN.
             status=0
             if [[ ${#whole[@]} -gt 0 ]]; then
-                go test -vet=off -short -timeout=30m ${extra[@]+"${extra[@]}"} "${whole[@]}" || status=$?
+                go test -vet=off -short -timeout=30m ${go_json_flag[@]+"${go_json_flag[@]}"} ${extra[@]+"${extra[@]}"} "${whole[@]}" || status=$?
             fi
             if [[ ${#partial[@]} -gt 0 ]]; then
-                run_named_chunks "" go test -vet=off -short -timeout=30m ${extra[@]+"${extra[@]}"} -- "${partial[@]}" || status=$?
+                run_named_chunks "" go test -vet=off -short -timeout=30m ${go_json_flag[@]+"${go_json_flag[@]}"} ${extra[@]+"${extra[@]}"} -- "${partial[@]}" || status=$?
             fi
             exit "${status}"
         fi
@@ -310,13 +320,13 @@ case "${suite}" in
                 local status=0
                 if [[ ${#whole[@]} -gt 0 ]]; then
                     if [[ "${lock_fd}" == "9" ]]; then
-                        go test -vet=off -count=1 "$@" ${ENACT_TEST_VERBOSE:+-v} -timeout=12m -run '^TestIntegration' -skip "${skip}" "${whole[@]}" 9>&- || status=$?
+                        go test -vet=off -count=1 "$@" ${go_json_flag[@]+"${go_json_flag[@]}"} ${ENACT_TEST_VERBOSE:+-v} -timeout=12m -run '^TestIntegration' -skip "${skip}" "${whole[@]}" 9>&- || status=$?
                     else
-                        go test -vet=off -count=1 "$@" ${ENACT_TEST_VERBOSE:+-v} -timeout=12m -run '^TestIntegration' -skip "${skip}" "${whole[@]}" || status=$?
+                        go test -vet=off -count=1 "$@" ${go_json_flag[@]+"${go_json_flag[@]}"} ${ENACT_TEST_VERBOSE:+-v} -timeout=12m -run '^TestIntegration' -skip "${skip}" "${whole[@]}" || status=$?
                     fi
                 fi
                 if [[ ${#partial[@]} -gt 0 ]]; then
-                    run_named_chunks "${lock_fd}" go test -vet=off -count=1 "$@" ${ENACT_TEST_VERBOSE:+-v} -timeout=12m -skip "${skip}" -- "${partial[@]}" || status=$?
+                    run_named_chunks "${lock_fd}" go test -vet=off -count=1 "$@" ${go_json_flag[@]+"${go_json_flag[@]}"} ${ENACT_TEST_VERBOSE:+-v} -timeout=12m -skip "${skip}" -- "${partial[@]}" || status=$?
                 fi
                 return "${status}"
             fi

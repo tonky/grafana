@@ -598,33 +598,111 @@ jobs:
         case "$arch" in
           x86_64|amd64)
             arch="x86_64"
-            S_enact="5c77a67961616ccd2007ea87b7fc7c1f06d0e667386c4289305159e4af942a21"
+            S_enact="ad81dd1f64efb708bd64045679588acb2196f1dfd200463935914fef35067bc1"
             S_enve="7180ed5031992354190f1378012af6817391dbe3a61892c9d102c84dbfa05f5a"
-            S_loader="b38c35d9a834a659eb36f737793b609a721401ef9a8df7d0a5d68aebc91af872"
+            S_loader="10d3a8f25af0cb1d580d731cc6caea8e9a1a33c1a1b7327c746f573aa537f3a7"
             ;;
           aarch64|arm64)
             arch="aarch64"
-            S_enact="a5cb170651813c97ad8a9aeb55efdcd5341b7dcf04912046dd9b669f26539565"
+            S_enact="e78e97dcf5f997a16eb381b98f47a7de924900c67293195f02df2d2489dd92a8"
             S_enve="d78635dbc6e4b4b53a1513803adc8820bd35a6502cc2b338b48619423d6b155c"
             S_loader="44c8ad37bbf888e130d43bc135ab731ce3f283ab13aa90f53d46a93f3fff66e3"
             ;;
           *) echo "unsupported arch: $arch" >&2; exit 1 ;;
         esac
         mkdir -p "bin/linux-${arch}"
-        tag="enact-bin-ce6351a75ece3645"
+        tag="enact-bin-a4ea8a39efaabda1"
         base="https://github.com/tonky/grafana/releases/download/$tag"
-        curl -fsSL --retry 4 --retry-all-errors --retry-delay 2 --connect-timeout 20 --max-time 120 "$base/enact-linux-${arch}" -o "bin/linux-${arch}/enact" & _enact_fetch_p1=$!
-        curl -fsSL --retry 4 --retry-all-errors --retry-delay 2 --connect-timeout 20 --max-time 120 "$base/enve-linux-${arch}" -o "bin/linux-${arch}/enve" & _enact_fetch_p2=$!
-        curl -fsSL --retry 4 --retry-all-errors --retry-delay 2 --connect-timeout 20 --max-time 120 "$base/enact-ebpf-loader-linux-${arch}" -o "bin/linux-${arch}/enact-ebpf-loader" & _enact_fetch_p3=$!
-        _enact_fetch_rc=0
-        wait "$_enact_fetch_p1" || _enact_fetch_rc=$?
-        wait "$_enact_fetch_p2" || _enact_fetch_rc=$?
-        wait "$_enact_fetch_p3" || _enact_fetch_rc=$?
-        [ "$_enact_fetch_rc" -eq 0 ] || exit "$_enact_fetch_rc"
-        printf '%s  %s
+        _enact_bin_t0=$(date +%s)
+        _enact_bin_manifest=$(printf '%s  %s
         %s  %s
         %s  %s
-        ' "$S_enact" "bin/linux-${arch}/enact" "$S_enve" "bin/linux-${arch}/enve" "$S_loader" "bin/linux-${arch}/enact-ebpf-loader" | sha256sum -c --quiet -
+        ' "$S_enact" "bin/linux-${arch}/enact" "$S_enve" "bin/linux-${arch}/enve" "$S_loader" "bin/linux-${arch}/enact-ebpf-loader")
+        _enact_bin_cache_root=""
+        if [ -n "${ENACT_HOST_CACHE:-}" ]; then
+          _enact_bin_cache_root="$ENACT_HOST_CACHE"
+        elif [ -z "${ENACT_HOST_CACHE+x}" ] && [ -d /cache/shared ]; then
+          _enact_bin_cache_root="/cache"
+        fi
+        _enact_bin_cache_dir=""
+        if [ -n "$_enact_bin_cache_root" ] && [ -d "$_enact_bin_cache_root" ]; then
+          _enact_bin_plat="$(uname -s | tr '[:upper:]' '[:lower:]')-$(uname -m | sed 's/^arm64$/aarch64/;s/^amd64$/x86_64/')"
+          _enact_bin_cache_dir="$_enact_bin_cache_root/shared/enact-bin/$_enact_bin_plat"
+        fi
+        _enact_bin_hit=0
+        _enact_bin_miss_reason="disabled"
+        if [ -n "$_enact_bin_cache_dir" ]; then
+          _enact_bin_miss_reason="missing"
+          _enact_bin_all=1
+          _enact_bin_count=0
+          while IFS= read -r _enact_bin_line; do
+            [ -n "$_enact_bin_line" ] || continue
+            _enact_bin_sha="${_enact_bin_line%% *}"
+            _enact_bin_dst="${_enact_bin_line#* }"
+            _enact_bin_dst="${_enact_bin_dst# }"
+            _enact_bin_dst="${_enact_bin_dst#\*}"
+            _enact_bin_name="${_enact_bin_dst##*/}"
+            _enact_bin_cached="$_enact_bin_cache_dir/${_enact_bin_name}-${_enact_bin_sha}"
+            case "$_enact_bin_sha" in
+              *[!0-9a-fA-F]*|"") _enact_bin_all=0; break ;;
+            esac
+            if [ -f "$_enact_bin_cached" ] && cp -f "$_enact_bin_cached" "$_enact_bin_dst" 2>/dev/null; then
+              _enact_bin_count=$(( _enact_bin_count + 1 ))
+            else
+              _enact_bin_all=0
+              break
+            fi
+          done <<< "$_enact_bin_manifest"
+          if [ "$_enact_bin_all" -eq 1 ] && [ "$_enact_bin_count" -gt 0 ]; then
+            if printf '%s\n' "$_enact_bin_manifest" | sha256sum -c --quiet - >/dev/null 2>&1; then
+              _enact_bin_hit=1
+            else
+              _enact_bin_miss_reason="digest-mismatch"
+              echo "enact-bin fetch: host cache digest verification failed; falling back to network download" >&2
+            fi
+          fi
+        fi
+        if [ "$_enact_bin_hit" -ne 1 ]; then
+          curl -fsSL --retry 4 --retry-all-errors --retry-delay 2 --connect-timeout 20 --max-time 120 "$base/enact-linux-${arch}" -o "bin/linux-${arch}/enact" & _enact_fetch_p1=$!
+          curl -fsSL --retry 4 --retry-all-errors --retry-delay 2 --connect-timeout 20 --max-time 120 "$base/enve-linux-${arch}" -o "bin/linux-${arch}/enve" & _enact_fetch_p2=$!
+          curl -fsSL --retry 4 --retry-all-errors --retry-delay 2 --connect-timeout 20 --max-time 120 "$base/enact-ebpf-loader-linux-${arch}" -o "bin/linux-${arch}/enact-ebpf-loader" & _enact_fetch_p3=$!
+          _enact_fetch_rc=0
+          wait "$_enact_fetch_p1" || _enact_fetch_rc=$?
+          wait "$_enact_fetch_p2" || _enact_fetch_rc=$?
+          wait "$_enact_fetch_p3" || _enact_fetch_rc=$?
+          [ "$_enact_fetch_rc" -eq 0 ] || exit "$_enact_fetch_rc"
+          printf '%s\n' "$_enact_bin_manifest" | sha256sum -c --quiet -
+          if [ -n "$_enact_bin_cache_dir" ]; then
+            (
+              mkdir -p "$_enact_bin_cache_dir" 2>/dev/null || exit 0
+              [ -w "$_enact_bin_cache_dir" ] || exit 0
+              while IFS= read -r _enact_bin_line; do
+                [ -n "$_enact_bin_line" ] || continue
+                _enact_bin_sha="${_enact_bin_line%% *}"
+                _enact_bin_dst="${_enact_bin_line#* }"
+                _enact_bin_dst="${_enact_bin_dst# }"
+                _enact_bin_dst="${_enact_bin_dst#\*}"
+                _enact_bin_name="${_enact_bin_dst##*/}"
+                _enact_bin_target="$_enact_bin_cache_dir/${_enact_bin_name}-${_enact_bin_sha}"
+                _enact_bin_tmp="$_enact_bin_target.tmp.$$"
+                if cp -f "$_enact_bin_dst" "$_enact_bin_tmp" 2>/dev/null; then
+                  chmod 0755 "$_enact_bin_tmp" 2>/dev/null || true
+                  mv -f "$_enact_bin_tmp" "$_enact_bin_target" 2>/dev/null || rm -f "$_enact_bin_tmp" 2>/dev/null || true
+                else
+                  rm -f "$_enact_bin_tmp" 2>/dev/null || true
+                fi
+              done <<< "$_enact_bin_manifest"
+            ) || true
+          fi
+        fi
+        _enact_bin_dt=$(( $(date +%s) - _enact_bin_t0 ))
+        if [ "$_enact_bin_hit" -eq 1 ]; then
+          echo "enact-bin fetch: cache=hit dir=$_enact_bin_cache_dir elapsed=${_enact_bin_dt}s"
+        elif [ -n "$_enact_bin_cache_dir" ]; then
+          echo "enact-bin fetch: cache=miss reason=$_enact_bin_miss_reason dir=$_enact_bin_cache_dir elapsed=${_enact_bin_dt}s"
+        else
+          echo "enact-bin fetch: cache=disabled elapsed=${_enact_bin_dt}s"
+        fi
         chmod +x "bin/linux-${arch}/enact" "bin/linux-${arch}/enve" "bin/linux-${arch}/enact-ebpf-loader"
     - name: Install committed enact & enve builds
       run: |
@@ -970,6 +1048,11 @@ jobs:
           echo "gate_expected=$GATE_EXPECTED"
           echo "gate_packed_members=$GATE_PACKED_MEMBERS"
         } >> "$GITHUB_OUTPUT"
+        if [ -f "$RUNNER_TEMP/enact-shard-manifest/manifest.json" ]; then
+          echo "shard_manifest_ready=true" >> "$GITHUB_OUTPUT"
+        else
+          echo "shard_manifest_ready=false" >> "$GITHUB_OUTPUT"
+        fi
         if [ -f "$RUNNER_TEMP/enact-reach/map.bin" ]; then
           echo "reach_map_ready=true" >> "$GITHUB_OUTPUT"
         else
@@ -1013,14 +1096,17 @@ jobs:
       continue-on-error: true
       uses: actions/upload-artifact@v7
       with:
+        compression-level: "1"
         if-no-files-found: ignore
         name: enact-selection
         path: .enact/state/selection.json
         retention-days: "30"
     - name: Hand the Frozen Shard Manifest to the Jobs
       id: upload_shard_manifest
+      if: steps.diff.outputs.shard_manifest_ready == 'true'
       uses: actions/upload-artifact@v7
       with:
+        compression-level: "1"
         if-no-files-found: ignore
         name: enact-shard-manifest-a${{ github.run_attempt }}
         path: ${{ runner.temp }}/enact-shard-manifest
@@ -1093,33 +1179,111 @@ jobs:
         case "$arch" in
           x86_64|amd64)
             arch="x86_64"
-            S_enact="5c77a67961616ccd2007ea87b7fc7c1f06d0e667386c4289305159e4af942a21"
+            S_enact="ad81dd1f64efb708bd64045679588acb2196f1dfd200463935914fef35067bc1"
             S_enve="7180ed5031992354190f1378012af6817391dbe3a61892c9d102c84dbfa05f5a"
-            S_loader="b38c35d9a834a659eb36f737793b609a721401ef9a8df7d0a5d68aebc91af872"
+            S_loader="10d3a8f25af0cb1d580d731cc6caea8e9a1a33c1a1b7327c746f573aa537f3a7"
             ;;
           aarch64|arm64)
             arch="aarch64"
-            S_enact="a5cb170651813c97ad8a9aeb55efdcd5341b7dcf04912046dd9b669f26539565"
+            S_enact="e78e97dcf5f997a16eb381b98f47a7de924900c67293195f02df2d2489dd92a8"
             S_enve="d78635dbc6e4b4b53a1513803adc8820bd35a6502cc2b338b48619423d6b155c"
             S_loader="44c8ad37bbf888e130d43bc135ab731ce3f283ab13aa90f53d46a93f3fff66e3"
             ;;
           *) echo "unsupported arch: $arch" >&2; exit 1 ;;
         esac
         mkdir -p "bin/linux-${arch}"
-        tag="enact-bin-ce6351a75ece3645"
+        tag="enact-bin-a4ea8a39efaabda1"
         base="https://github.com/tonky/grafana/releases/download/$tag"
-        curl -fsSL --retry 4 --retry-all-errors --retry-delay 2 --connect-timeout 20 --max-time 120 "$base/enact-linux-${arch}" -o "bin/linux-${arch}/enact" & _enact_fetch_p1=$!
-        curl -fsSL --retry 4 --retry-all-errors --retry-delay 2 --connect-timeout 20 --max-time 120 "$base/enve-linux-${arch}" -o "bin/linux-${arch}/enve" & _enact_fetch_p2=$!
-        curl -fsSL --retry 4 --retry-all-errors --retry-delay 2 --connect-timeout 20 --max-time 120 "$base/enact-ebpf-loader-linux-${arch}" -o "bin/linux-${arch}/enact-ebpf-loader" & _enact_fetch_p3=$!
-        _enact_fetch_rc=0
-        wait "$_enact_fetch_p1" || _enact_fetch_rc=$?
-        wait "$_enact_fetch_p2" || _enact_fetch_rc=$?
-        wait "$_enact_fetch_p3" || _enact_fetch_rc=$?
-        [ "$_enact_fetch_rc" -eq 0 ] || exit "$_enact_fetch_rc"
-        printf '%s  %s
+        _enact_bin_t0=$(date +%s)
+        _enact_bin_manifest=$(printf '%s  %s
         %s  %s
         %s  %s
-        ' "$S_enact" "bin/linux-${arch}/enact" "$S_enve" "bin/linux-${arch}/enve" "$S_loader" "bin/linux-${arch}/enact-ebpf-loader" | sha256sum -c --quiet -
+        ' "$S_enact" "bin/linux-${arch}/enact" "$S_enve" "bin/linux-${arch}/enve" "$S_loader" "bin/linux-${arch}/enact-ebpf-loader")
+        _enact_bin_cache_root=""
+        if [ -n "${ENACT_HOST_CACHE:-}" ]; then
+          _enact_bin_cache_root="$ENACT_HOST_CACHE"
+        elif [ -z "${ENACT_HOST_CACHE+x}" ] && [ -d /cache/shared ]; then
+          _enact_bin_cache_root="/cache"
+        fi
+        _enact_bin_cache_dir=""
+        if [ -n "$_enact_bin_cache_root" ] && [ -d "$_enact_bin_cache_root" ]; then
+          _enact_bin_plat="$(uname -s | tr '[:upper:]' '[:lower:]')-$(uname -m | sed 's/^arm64$/aarch64/;s/^amd64$/x86_64/')"
+          _enact_bin_cache_dir="$_enact_bin_cache_root/shared/enact-bin/$_enact_bin_plat"
+        fi
+        _enact_bin_hit=0
+        _enact_bin_miss_reason="disabled"
+        if [ -n "$_enact_bin_cache_dir" ]; then
+          _enact_bin_miss_reason="missing"
+          _enact_bin_all=1
+          _enact_bin_count=0
+          while IFS= read -r _enact_bin_line; do
+            [ -n "$_enact_bin_line" ] || continue
+            _enact_bin_sha="${_enact_bin_line%% *}"
+            _enact_bin_dst="${_enact_bin_line#* }"
+            _enact_bin_dst="${_enact_bin_dst# }"
+            _enact_bin_dst="${_enact_bin_dst#\*}"
+            _enact_bin_name="${_enact_bin_dst##*/}"
+            _enact_bin_cached="$_enact_bin_cache_dir/${_enact_bin_name}-${_enact_bin_sha}"
+            case "$_enact_bin_sha" in
+              *[!0-9a-fA-F]*|"") _enact_bin_all=0; break ;;
+            esac
+            if [ -f "$_enact_bin_cached" ] && cp -f "$_enact_bin_cached" "$_enact_bin_dst" 2>/dev/null; then
+              _enact_bin_count=$(( _enact_bin_count + 1 ))
+            else
+              _enact_bin_all=0
+              break
+            fi
+          done <<< "$_enact_bin_manifest"
+          if [ "$_enact_bin_all" -eq 1 ] && [ "$_enact_bin_count" -gt 0 ]; then
+            if printf '%s\n' "$_enact_bin_manifest" | sha256sum -c --quiet - >/dev/null 2>&1; then
+              _enact_bin_hit=1
+            else
+              _enact_bin_miss_reason="digest-mismatch"
+              echo "enact-bin fetch: host cache digest verification failed; falling back to network download" >&2
+            fi
+          fi
+        fi
+        if [ "$_enact_bin_hit" -ne 1 ]; then
+          curl -fsSL --retry 4 --retry-all-errors --retry-delay 2 --connect-timeout 20 --max-time 120 "$base/enact-linux-${arch}" -o "bin/linux-${arch}/enact" & _enact_fetch_p1=$!
+          curl -fsSL --retry 4 --retry-all-errors --retry-delay 2 --connect-timeout 20 --max-time 120 "$base/enve-linux-${arch}" -o "bin/linux-${arch}/enve" & _enact_fetch_p2=$!
+          curl -fsSL --retry 4 --retry-all-errors --retry-delay 2 --connect-timeout 20 --max-time 120 "$base/enact-ebpf-loader-linux-${arch}" -o "bin/linux-${arch}/enact-ebpf-loader" & _enact_fetch_p3=$!
+          _enact_fetch_rc=0
+          wait "$_enact_fetch_p1" || _enact_fetch_rc=$?
+          wait "$_enact_fetch_p2" || _enact_fetch_rc=$?
+          wait "$_enact_fetch_p3" || _enact_fetch_rc=$?
+          [ "$_enact_fetch_rc" -eq 0 ] || exit "$_enact_fetch_rc"
+          printf '%s\n' "$_enact_bin_manifest" | sha256sum -c --quiet -
+          if [ -n "$_enact_bin_cache_dir" ]; then
+            (
+              mkdir -p "$_enact_bin_cache_dir" 2>/dev/null || exit 0
+              [ -w "$_enact_bin_cache_dir" ] || exit 0
+              while IFS= read -r _enact_bin_line; do
+                [ -n "$_enact_bin_line" ] || continue
+                _enact_bin_sha="${_enact_bin_line%% *}"
+                _enact_bin_dst="${_enact_bin_line#* }"
+                _enact_bin_dst="${_enact_bin_dst# }"
+                _enact_bin_dst="${_enact_bin_dst#\*}"
+                _enact_bin_name="${_enact_bin_dst##*/}"
+                _enact_bin_target="$_enact_bin_cache_dir/${_enact_bin_name}-${_enact_bin_sha}"
+                _enact_bin_tmp="$_enact_bin_target.tmp.$$"
+                if cp -f "$_enact_bin_dst" "$_enact_bin_tmp" 2>/dev/null; then
+                  chmod 0755 "$_enact_bin_tmp" 2>/dev/null || true
+                  mv -f "$_enact_bin_tmp" "$_enact_bin_target" 2>/dev/null || rm -f "$_enact_bin_tmp" 2>/dev/null || true
+                else
+                  rm -f "$_enact_bin_tmp" 2>/dev/null || true
+                fi
+              done <<< "$_enact_bin_manifest"
+            ) || true
+          fi
+        fi
+        _enact_bin_dt=$(( $(date +%s) - _enact_bin_t0 ))
+        if [ "$_enact_bin_hit" -eq 1 ]; then
+          echo "enact-bin fetch: cache=hit dir=$_enact_bin_cache_dir elapsed=${_enact_bin_dt}s"
+        elif [ -n "$_enact_bin_cache_dir" ]; then
+          echo "enact-bin fetch: cache=miss reason=$_enact_bin_miss_reason dir=$_enact_bin_cache_dir elapsed=${_enact_bin_dt}s"
+        else
+          echo "enact-bin fetch: cache=disabled elapsed=${_enact_bin_dt}s"
+        fi
         chmod +x "bin/linux-${arch}/enact" "bin/linux-${arch}/enve" "bin/linux-${arch}/enact-ebpf-loader"
     - name: Install committed enact & enve builds
       run: |
@@ -1142,153 +1306,18 @@ jobs:
     - name: Verify Required Stage Results
       run: |
         set -eu
-        fail=0
-        succeeded_non_matrix_stages=0
-        nl='
-        '
-        stage_records=""
-        detect_err=""
+        if [ -z "${ENACT_GATE_STAGES+set}" ]; then
+          ENACT_GATE_STAGES='[{"idx":0,"job_key":"preflight","kind":"non_matrix"},{"idx":1,"job_key":"test","kind":"matrix","detect_output":"matrix"},{"idx":2,"job_key":"build-outputs","kind":"matrix","detect_output":"builds","is_build_producer":true},{"idx":3,"job_key":"test-built","kind":"matrix","detect_output":"built"}]'
+        fi
+        stage_eval_json=$(enact ci gate-verify --eval-stages --stages-spec-json "$ENACT_GATE_STAGES") || exit 1
+        fail=$(printf '%s' "$stage_eval_json" | jq -r '.fail')
+        succeeded_non_matrix_stages=$(printf '%s' "$stage_eval_json" | jq -r '.succeeded_non_matrix_stages')
+        expected_shards=$(printf '%s' "$stage_eval_json" | jq -r '.expected_shards')
+        expected_recording_shards=$(printf '%s' "$stage_eval_json" | jq -r '.expected_recording_shards')
         empty_plan_err=""
         missing_receipts=""
         missing_fp_steps=""
         missing_fp_arts=""
-        expected_json="${ENACT_GATE_EXPECTED:-}"
-        [ -n "$expected_json" ] || expected_json='{}'
-        expected_shards="${ENACT_GATE_EXPECTED_SHARDS:-}"
-        expected_recording_shards="${ENACT_GATE_EXPECTED_SHARDS:-}"
-        ENACT_GATE_EXPECTED_SHARDS_OVERRIDE="$expected_shards"
-        if [ "${ENACT_GATE_DETECT_RESULT:-}" != "success" ]; then
-          detect_err="required job 'detect' did not succeed (result=${ENACT_GATE_DETECT_RESULT:-<empty>})"
-          fail=1
-        fi
-        if [ "${ENACT_GATE_STAGE_0_RESULT:-}" != "success" ]; then
-          stage_rec=$(jq -cn --arg stage 'preflight' --arg res "${ENACT_GATE_STAGE_0_RESULT:-<empty>}" '{stage:$stage,result:$res,failed:true,unexpected_skip:false,shards:[],recording_shards:[]}')
-          stage_records="${stage_records}${stage_rec}${nl}"
-          fail=1
-        else
-          succeeded_non_matrix_stages=$((succeeded_non_matrix_stages + 1))
-        fi
-        stage_present=$(printf '%s' "$expected_json" | jq -r --arg k "matrix" 'if has($k) then "true" else "false" end')
-        stage_count=$(printf '%s' "$expected_json" | jq -r --arg k "matrix" '(.[$k] // []) | length')
-        stage_failed=0
-        stage_unexpected_skip=false
-        stage_shards=""
-        stage_recording_shards=""
-        case "${ENACT_GATE_STAGE_1_RESULT:-}" in
-          success) ;;
-          skipped)
-            if ! { [ "${ENACT_GATE_DETECT_RESULT:-}" = "success" ] && { { [ "$stage_present" = "true" ] && [ "$stage_count" = "0" ]; } || { [ "${ENACT_GATE_EMPTY_PLAN:-}" = "true" ] && [ "$stage_count" = "0" ]; } || [ "${ENACT_GATE_COLLECTOR_DISPATCH:-}" = "skip_all_ineligible" ]; }; }; then
-              stage_failed=1
-              stage_unexpected_skip=true
-              fail=1
-            fi
-            ;;
-          *)
-            stage_failed=1
-            fail=1
-            ;;
-        esac
-        if [ -z "${ENACT_GATE_EXPECTED_SHARDS_OVERRIDE:-}" ] && ! { false; }; then
-          missing_task_id=$(printf '%s' "$expected_json" | jq -r --arg k "matrix" '[(.[$k] // [])[] | select(. == "" or . == "__MISSING_TASK_ID__")] | length')
-          if [ "$missing_task_id" -ne 0 ]; then
-            echo "::error::enact-gate: stage 'test' matrix has $missing_task_id row(s) missing required task_id" >&2
-            fail=1
-          fi
-          stage_shards=$(printf '%s' "$expected_json" | jq -r --arg k "matrix" '(.[$k] // [])[] | select(. != "" and . != "__MISSING_TASK_ID__")' | paste -sd ',' -)
-          if [ -n "$stage_shards" ]; then
-            expected_shards="${expected_shards:+$expected_shards,}$stage_shards"
-            packed_members_stage="${ENACT_GATE_PACKED_MEMBERS:-}"
-            [ -n "$packed_members_stage" ] || packed_members_stage='{}'
-            scope_recorders_stage="${ENACT_GATE_SCOPE_RECORDERS:-}"
-            [ -n "$scope_recorders_stage" ] || scope_recorders_stage='{}'
-            stage_recording_shards=$(printf '%s' "$expected_json" | jq -r --arg k "matrix" --argjson non_rec "${ENACT_GATE_NON_RECORDING_SCOPES:-[]}" --argjson packed "$packed_members_stage" --argjson rec "$scope_recorders_stage" 'def is_nr($x): (([$non_rec[] | select(. as $p | $x == $p or ($x | startswith($p + "-"))) | length] | max) // -1) > (([($rec | keys)[] | select(. as $p | $x == $p or ($x | startswith($p + "-"))) | length] | max) // -1); (.[$k] // [])[] | select(. != "" and . != "__MISSING_TASK_ID__") | select(. as $s | (is_nr($s) or ((($packed[$s] // []) | length) > 0 and ($packed[$s] | all(is_nr(.))))) | not)' | paste -sd ',' -)
-            if [ -n "$stage_recording_shards" ]; then
-              expected_recording_shards="${expected_recording_shards:+$expected_recording_shards,}$stage_recording_shards"
-            fi
-          fi
-        fi
-        if [ "$stage_failed" -ne 0 ] || [ -n "$stage_shards" ]; then
-          stage_rec=$(jq -cn --arg stage 'test' --arg res "${ENACT_GATE_STAGE_1_RESULT:-<empty>}" --argjson failed "$stage_failed" --argjson unexpected_skip "$stage_unexpected_skip" --arg shards "$stage_shards" --arg rec "$stage_recording_shards" '{stage:$stage,result:$res,failed:($failed==1),unexpected_skip:$unexpected_skip,shards:($shards|split(",")|map(select(length>0))),recording_shards:($rec|split(",")|map(select(length>0)))}')
-          stage_records="${stage_records}${stage_rec}${nl}"
-        fi
-        stage_present=$(printf '%s' "$expected_json" | jq -r --arg k "builds" 'if has($k) then "true" else "false" end')
-        stage_count=$(printf '%s' "$expected_json" | jq -r --arg k "builds" '(.[$k] // []) | length')
-        stage_failed=0
-        stage_unexpected_skip=false
-        stage_shards=""
-        stage_recording_shards=""
-        case "${ENACT_GATE_STAGE_2_RESULT:-}" in
-          success) ;;
-          skipped)
-            if ! { [ "${ENACT_GATE_DETECT_RESULT:-}" = "success" ] && { { [ "$stage_present" = "true" ] && [ "$stage_count" = "0" ]; } || { [ "${ENACT_GATE_EMPTY_PLAN:-}" = "true" ] && [ "$stage_count" = "0" ]; } || [ "${ENACT_GATE_COLLECTOR_DISPATCH:-}" = "skip_all_ineligible" ]; }; }; then
-              stage_failed=1
-              stage_unexpected_skip=true
-              fail=1
-            fi
-            ;;
-          *)
-            stage_failed=1
-            fail=1
-            ;;
-        esac
-        if [ -z "${ENACT_GATE_EXPECTED_SHARDS_OVERRIDE:-}" ] && ! { false; }; then
-          missing_task_id=$(printf '%s' "$expected_json" | jq -r --arg k "builds" '[(.[$k] // [])[] | select(. == "" or . == "__MISSING_TASK_ID__")] | length')
-          if [ "$missing_task_id" -ne 0 ]; then
-            echo "::error::enact-gate: stage 'build-outputs' matrix has $missing_task_id row(s) missing required task_id" >&2
-            fail=1
-          fi
-          stage_shards=$(printf '%s' "$expected_json" | jq -r --arg k "builds" '(.[$k] // [])[] | select(. != "" and . != "__MISSING_TASK_ID__")' | paste -sd ',' -)
-          if [ -n "$stage_shards" ]; then
-            expected_shards="${expected_shards:+$expected_shards,}$stage_shards"
-          fi
-        fi
-        if [ "$stage_failed" -ne 0 ] || [ -n "$stage_shards" ]; then
-          stage_rec=$(jq -cn --arg stage 'build-outputs' --arg res "${ENACT_GATE_STAGE_2_RESULT:-<empty>}" --argjson failed "$stage_failed" --argjson unexpected_skip "$stage_unexpected_skip" --arg shards "$stage_shards" --arg rec "$stage_recording_shards" '{stage:$stage,result:$res,failed:($failed==1),unexpected_skip:$unexpected_skip,shards:($shards|split(",")|map(select(length>0))),recording_shards:($rec|split(",")|map(select(length>0)))}')
-          stage_records="${stage_records}${stage_rec}${nl}"
-        fi
-        stage_present=$(printf '%s' "$expected_json" | jq -r --arg k "built" 'if has($k) then "true" else "false" end')
-        stage_count=$(printf '%s' "$expected_json" | jq -r --arg k "built" '(.[$k] // []) | length')
-        stage_failed=0
-        stage_unexpected_skip=false
-        stage_shards=""
-        stage_recording_shards=""
-        case "${ENACT_GATE_STAGE_3_RESULT:-}" in
-          success) ;;
-          skipped)
-            if ! { [ "${ENACT_GATE_DETECT_RESULT:-}" = "success" ] && { { [ "$stage_present" = "true" ] && [ "$stage_count" = "0" ]; } || { [ "${ENACT_GATE_EMPTY_PLAN:-}" = "true" ] && [ "$stage_count" = "0" ]; } || [ "${ENACT_GATE_COLLECTOR_DISPATCH:-}" = "skip_all_ineligible" ]; }; }; then
-              stage_failed=1
-              stage_unexpected_skip=true
-              fail=1
-            fi
-            ;;
-          *)
-            stage_failed=1
-            fail=1
-            ;;
-        esac
-        if [ -z "${ENACT_GATE_EXPECTED_SHARDS_OVERRIDE:-}" ] && ! { false; }; then
-          missing_task_id=$(printf '%s' "$expected_json" | jq -r --arg k "built" '[(.[$k] // [])[] | select(. == "" or . == "__MISSING_TASK_ID__")] | length')
-          if [ "$missing_task_id" -ne 0 ]; then
-            echo "::error::enact-gate: stage 'test-built' matrix has $missing_task_id row(s) missing required task_id" >&2
-            fail=1
-          fi
-          stage_shards=$(printf '%s' "$expected_json" | jq -r --arg k "built" '(.[$k] // [])[] | select(. != "" and . != "__MISSING_TASK_ID__")' | paste -sd ',' -)
-          if [ -n "$stage_shards" ]; then
-            expected_shards="${expected_shards:+$expected_shards,}$stage_shards"
-            packed_members_stage="${ENACT_GATE_PACKED_MEMBERS:-}"
-            [ -n "$packed_members_stage" ] || packed_members_stage='{}'
-            scope_recorders_stage="${ENACT_GATE_SCOPE_RECORDERS:-}"
-            [ -n "$scope_recorders_stage" ] || scope_recorders_stage='{}'
-            stage_recording_shards=$(printf '%s' "$expected_json" | jq -r --arg k "built" --argjson non_rec "${ENACT_GATE_NON_RECORDING_SCOPES:-[]}" --argjson packed "$packed_members_stage" --argjson rec "$scope_recorders_stage" 'def is_nr($x): (([$non_rec[] | select(. as $p | $x == $p or ($x | startswith($p + "-"))) | length] | max) // -1) > (([($rec | keys)[] | select(. as $p | $x == $p or ($x | startswith($p + "-"))) | length] | max) // -1); (.[$k] // [])[] | select(. != "" and . != "__MISSING_TASK_ID__") | select(. as $s | (is_nr($s) or ((($packed[$s] // []) | length) > 0 and ($packed[$s] | all(is_nr(.))))) | not)' | paste -sd ',' -)
-            if [ -n "$stage_recording_shards" ]; then
-              expected_recording_shards="${expected_recording_shards:+$expected_recording_shards,}$stage_recording_shards"
-            fi
-          fi
-        fi
-        if [ "$stage_failed" -ne 0 ] || [ -n "$stage_shards" ]; then
-          stage_rec=$(jq -cn --arg stage 'test-built' --arg res "${ENACT_GATE_STAGE_3_RESULT:-<empty>}" --argjson failed "$stage_failed" --argjson unexpected_skip "$stage_unexpected_skip" --arg shards "$stage_shards" --arg rec "$stage_recording_shards" '{stage:$stage,result:$res,failed:($failed==1),unexpected_skip:$unexpected_skip,shards:($shards|split(",")|map(select(length>0))),recording_shards:($rec|split(",")|map(select(length>0)))}')
-          stage_records="${stage_records}${stage_rec}${nl}"
-        fi
         gh_api_retry() {
           local _gh_attempt=1
           local _gh_max=5
@@ -1345,7 +1374,7 @@ jobs:
             observed_fp_arts_raw="$ENACT_GATE_OBSERVED_SHARDS"
             observed_nodelta_arts_raw=""
           else
-            jobs_json=$(gh_api_retry --paginate "repos/${GITHUB_REPOSITORY}/actions/runs/${GITHUB_RUN_ID}/attempts/${GITHUB_RUN_ATTEMPT}/jobs?per_page=30") || {
+            jobs_json=$(gh_api_retry --paginate "repos/${GITHUB_REPOSITORY}/actions/runs/${GITHUB_RUN_ID}/attempts/${GITHUB_RUN_ATTEMPT}/jobs?per_page=25") || {
               echo "::error::enact-gate: failed to query run attempt jobs for shard receipt verification" >&2
               exit 1
             }
@@ -1412,119 +1441,43 @@ jobs:
           IFS=$old_ifs
         fi
         if [ "$fail" -ne 0 ]; then
-          diag_json=$(printf '%s' "${jobs_json:-}" | jq -s \
-            --arg stages_raw "$stage_records" \
-            --arg miss_rcpt "$missing_receipts" \
-            --arg miss_step "$missing_fp_steps" \
-            --arg miss_art "$missing_fp_arts" \
-            --arg detect_err "$detect_err" \
-            --arg empty_err "$empty_plan_err" \
-            '
-          def split_csv($s): ($s | split(",") | map(select(length > 0)) | unique);
-          def job_scope($j): ([$j.steps[]? | .name | capture("\\[telemetry-(?<scope>[^\\]]+)\\]")? | .scope] | first // null);
-          def first_failed_step($j): ([$j.steps[]? | select(.conclusion == "failure" or .conclusion == "timed_out") | .name] | first // null);
-          ($stages_raw | split("\n") | map(select(length > 0) | fromjson)) as $stages
-          | ([.[].jobs[]?]) as $jobs
-          | ([ $jobs[] | select((.conclusion == "failure" or .conclusion == "timed_out") and (.name // "") != "enact-gate")
-              | { job_id: (.id // 0), job_name: (.name // "<unnamed>"), conclusion: (.conclusion // "failure"),
-                  scope: job_scope(.), failed_step: first_failed_step(.), completed_at: (.completed_at // null) }
-            ] | sort_by([(.completed_at // "9999"), .job_id, .job_name])) as $det
-          | ([ $jobs[] | select(.conclusion == "cancelled") | job_scope(.) | select(. != null) ] | unique) as $cancelled_job_scopes
-          | (reduce $stages[] as $s ({}; reduce ($s.shards[]?) as $sh (.; .[$sh] = $s.stage))) as $shard_stage
-          | (reduce ($stages[] | select(.failed and .result == "cancelled")) as $s ({}; .[$s.stage] = {missing_receipts:[], missing_footprint_steps:[], missing_footprint_artifacts:[]})) as $init_cancelled
-          | ([ $stages[] | select(.failed and .result != "cancelled") | {stage, result, unexpected_skip} ]) as $failed_stages
-          | reduce (split_csv($miss_rcpt)[]) as $sh ({c: $init_cancelled, d: {missing_receipts:[], missing_footprint_steps:[], missing_footprint_artifacts:[]}};
-              ($shard_stage[$sh] // "unknown") as $st
-              | if (.c | has($st)) or ($cancelled_job_scopes | index($sh) != null) then
-                  .c[$st] = ((.c[$st] // {missing_receipts:[], missing_footprint_steps:[], missing_footprint_artifacts:[]}) | .missing_receipts += [$sh])
-                else .d.missing_receipts += [$sh] end)
-          | reduce (split_csv($miss_step)[]) as $sh (.;
-              ($shard_stage[$sh] // "unknown") as $st
-              | if (.c | has($st)) or ($cancelled_job_scopes | index($sh) != null) then
-                  .c[$st] = ((.c[$st] // {missing_receipts:[], missing_footprint_steps:[], missing_footprint_artifacts:[]}) | .missing_footprint_steps += [$sh])
-                else .d.missing_footprint_steps += [$sh] end)
-          | reduce (split_csv($miss_art)[]) as $sh (.;
-              ($shard_stage[$sh] // "unknown") as $st
-              | if (.c | has($st)) or ($cancelled_job_scopes | index($sh) != null) then
-                  .c[$st] = ((.c[$st] // {missing_receipts:[], missing_footprint_steps:[], missing_footprint_artifacts:[]}) | .missing_footprint_artifacts += [$sh])
-                else .d.missing_footprint_artifacts += [$sh] end)
-          | {
-              deterministic_failures: $det,
-              detect_error: (if ($detect_err | length) > 0 then $detect_err else null end),
-              empty_plan_error: (if ($empty_err | length) > 0 then $empty_err else null end),
-              failed_stages: $failed_stages,
-              cancelled_stages: .c,
-              direct_absences: .d
-            }
-        ')
-          if [ -n "${RUNNER_TEMP:-}" ]; then
-            printf '%s\n' "$diag_json" > "${RUNNER_TEMP}/enact-gate-diagnostics.json"
-            echo "enact-gate: full structured failure evidence written to ${RUNNER_TEMP}/enact-gate-diagnostics.json" >&2
+          set -- --render-diagnostics \
+            --stage-eval-json "$stage_eval_json" \
+            --missing-receipts "$missing_receipts" \
+            --missing-fp-steps "$missing_fp_steps" \
+            --missing-fp-arts "$missing_fp_arts" \
+            --empty-plan-err "$empty_plan_err" \
+            --run-attempt "${GITHUB_RUN_ATTEMPT:-1}"
+          [ -n "${RUNNER_TEMP:-}" ] && set -- "$@" --out-diagnostics "${RUNNER_TEMP}/enact-gate-diagnostics.json"
+          if [ -n "${jobs_json:-}" ]; then
+            printf '%s' "$jobs_json" | enact ci gate-verify "$@" --jobs-json-stdin
+          else
+            enact ci gate-verify "$@"
           fi
-          printf '%s' "$diag_json" | jq -r --arg att "${GITHUB_RUN_ATTEMPT:-1}" '
-          def fmt_examples($xs):
-            if ($xs | length) <= 5 then ($xs | join(", "))
-            else (($xs[0:5] | join(", ")) + ", +" + ((($xs | length) - 5) | tostring) + " more") end;
-          def fmt_det($f):
-            (["conclusion=" + $f.conclusion]
-              + (if ($f.scope // "") != "" then ["scope=" + $f.scope] else [] end)
-              + (if ($f.failed_step // "") != "" then ["step=\u0027" + $f.failed_step + "\u0027"] else [] end)
-              | join(", ")) as $details
-            | "::error::enact-gate: first failed member: \u0027" + $f.job_name + "\u0027 (" + $details + ")";
-          (if (.deterministic_failures | length) > 0 then
-            [fmt_det(.deterministic_failures[0])]
-            + (if (.deterministic_failures | length) > 1 then
-                [("::error::enact-gate: " + ((.deterministic_failures | length) | tostring)
-                  + " deterministic failed member(s) total (additional: "
-                  + ([.deterministic_failures[1:5][].job_name] | join(", "))
-                  + (if (.deterministic_failures | length) > 5 then ", +" + (((.deterministic_failures | length) - 5) | tostring) + " more" else "" end)
-                  + ")")]
-              else [] end)
-           else [] end)
-          + (if .detect_error != null then ["::error::enact-gate: " + .detect_error] else [] end)
-          + (if .empty_plan_error != null then ["::error::enact-gate: " + .empty_plan_error] else [] end)
-          + [.failed_stages[] |
-              if .unexpected_skip then
-                "::error::enact-gate: required stage \u0027" + .stage + "\u0027 was unexpectedly skipped without affirmative empty-plan evidence"
-              else
-                "::error::enact-gate: required stage \u0027" + .stage + "\u0027 did not succeed (result=" + .result + ")"
-              end]
-          + [.cancelled_stages | to_entries[] |
-              ((.value.missing_receipts + .value.missing_footprint_steps + .value.missing_footprint_artifacts) | unique) as $scopes
-              | if ($scopes | length) == 0 then
-                  "::error::enact-gate: required stage \u0027" + .key + "\u0027 did not succeed (result=cancelled)"
-                else
-                  "::error::enact-gate: required stage \u0027" + .key + "\u0027 was cancelled: "
-                  + ((.value.missing_receipts | length) | tostring) + " missing receipt(s), "
-                  + ((.value.missing_footprint_steps | length) | tostring) + " missing upload step(s), "
-                  + ((.value.missing_footprint_artifacts | length) | tostring) + " missing footprint/no-delta artifact(s) across "
-                  + (($scopes | length) | tostring) + " scope(s) (examples: " + fmt_examples($scopes) + ")"
-                end]
-          + [.direct_absences.missing_receipts[] | "::error::enact-gate: missing expected shard receipt \u0027" + . + "\u0027"]
-          + [.direct_absences.missing_footprint_steps[] | "::error::enact-gate: missing successful \u0027Upload Recorded Footprints\u0027 step for recording shard \u0027" + . + "\u0027"]
-          + [.direct_absences.missing_footprint_artifacts[] | "::error::enact-gate: missing non-empty uploaded artifact \u0027enact-footprints-" + . + "\u0027 or \u0027enact-no-delta-a" + $att + "-" + . + "\u0027"]
-          | .[]
-        ' >&2
           exit 1
         fi
         if [ -n "${RUNNER_TEMP:-}" ] && [ -n "${GITHUB_RUN_ID:-}" ] && [ "${ENACT_GATE_OBSERVED_SHARDS+set}" != "set" ]; then
-          if [ -z "$artifacts_json" ]; then
-            artifacts_json=$(gh_api_retry --paginate "repos/${GITHUB_REPOSITORY}/actions/runs/${GITHUB_RUN_ID}/artifacts?per_page=100") || {
-              echo "::error::enact-gate: failed to query run artifacts for gate attestation" >&2
-              exit 1
-            }
-          fi
           if [ -z "${ENACT_GATE_HEAD_SHA:-}" ]; then
             echo "::error::enact-gate: missing ENACT_GATE_HEAD_SHA for gate attestation" >&2
             exit 1
           fi
-          tested_commit=$(git rev-parse HEAD 2>/dev/null || echo "")
-          tested_tree=$(git rev-parse 'HEAD^{tree}' 2>/dev/null || echo "")
-          tested_parents=$(git rev-list --parents -n 1 HEAD 2>/dev/null | awk '{for (i=2; i<=NF; i++) print $i}' | jq -R . | jq -cs '.')
-          tested_parents_len=$(printf '%s' "$tested_parents" | jq 'length')
-          if [ -z "$tested_tree" ] || [ "${tested_parents_len:-0}" -eq 0 ]; then
-            echo "::error::enact-gate: missing git tested_tree_sha or tested_parents for gate attestation" >&2
-            exit 1
+          if git rev-parse HEAD >/dev/null 2>&1; then
+            tested_commit=$(git rev-parse HEAD 2>/dev/null || echo "")
+            tested_tree=$(git rev-parse 'HEAD^{tree}' 2>/dev/null || echo "")
+            tested_parents=$(git rev-list --parents -n 1 HEAD 2>/dev/null | awk '{for (i=2; i<=NF; i++) print $i}' | jq -R . | jq -cs '.')
+            tested_parents_len=$(printf '%s' "$tested_parents" | jq 'length')
+            if [ -z "$tested_tree" ] || [ "${tested_parents_len:-0}" -eq 0 ]; then
+              echo "::error::enact-gate: missing git tested_tree_sha or tested_parents for gate attestation" >&2
+              exit 1
+            fi
+          else
+            tested_commit="${ENACT_GATE_TESTED_COMMIT_SHA:-${GITHUB_SHA:-}}"
+            tested_tree=""
+            tested_parents=""
+            if [ -z "$tested_commit" ]; then
+              echo "::error::enact-gate: missing ENACT_GATE_TESTED_COMMIT_SHA / GITHUB_SHA for checkoutless gate attestation" >&2
+              exit 1
+            fi
           fi
           recording_scopes_json=$(printf '%s' "$expected_recording_shards" | tr ',' '\n' | awk 'NF' | jq -R . | jq -cs 'unique')
           expected_scopes_json=$(printf '%s' "$recorded_scopes" | tr ',' '\n' | awk 'NF' | jq -R . | jq -cs 'unique')
@@ -1537,10 +1490,19 @@ jobs:
           [ -n "$packed_members_json" ] || packed_members_json='{}'
           non_rec_json="${ENACT_GATE_NON_RECORDING_SCOPES:-}"
           [ -n "$non_rec_json" ] || non_rec_json='[]'
-          artifacts_file="${RUNNER_TEMP}/enact-gate-artifacts.json"
-          printf '%s' "$artifacts_json" > "$artifacts_file"
-          if [ -z "$jobs_json" ] && [ "${GITHUB_RUN_ATTEMPT:-1}" -gt 1 ]; then
-            jobs_json=$(gh_api_retry --paginate "repos/${GITHUB_REPOSITORY}/actions/runs/${GITHUB_RUN_ID}/attempts/${GITHUB_RUN_ATTEMPT}/jobs?per_page=30") || {
+          artifacts_file=""
+          if [ -z "$artifacts_json" ] && [ -z "${GH_TOKEN:-}" ] && [ -z "${GITHUB_TOKEN:-}" ]; then
+            artifacts_json=$(gh_api_retry --paginate "repos/${GITHUB_REPOSITORY}/actions/runs/${GITHUB_RUN_ID}/artifacts?per_page=100") || {
+              echo "::error::enact-gate: failed to query run artifacts for gate attestation" >&2
+              exit 1
+            }
+          fi
+          if [ -n "$artifacts_json" ]; then
+            artifacts_file="${RUNNER_TEMP}/enact-gate-artifacts.json"
+            printf '%s' "$artifacts_json" > "$artifacts_file"
+          fi
+          if [ -z "$jobs_json" ] && [ "${GITHUB_RUN_ATTEMPT:-1}" -gt 1 ] && [ -z "${GH_TOKEN:-}" ] && [ -z "${GITHUB_TOKEN:-}" ]; then
+            jobs_json=$(gh_api_retry --paginate "repos/${GITHUB_REPOSITORY}/actions/runs/${GITHUB_RUN_ID}/attempts/${GITHUB_RUN_ATTEMPT}/jobs?per_page=25") || {
               echo "::error::enact-gate: failed to query run attempt jobs for selection job-window verification" >&2
               exit 1
             }
@@ -1551,7 +1513,7 @@ jobs:
             printf '%s' "$jobs_json" > "$jobs_file"
           fi
           run_started_at="${ENACT_GATE_RUN_STARTED_AT:-}"
-          if [ -z "$run_started_at" ] && [ "${GITHUB_RUN_ATTEMPT:-1}" -gt 1 ]; then
+          if [ -z "$run_started_at" ] && [ "${GITHUB_RUN_ATTEMPT:-1}" -gt 1 ] && [ -z "${GH_TOKEN:-}" ] && [ -z "${GITHUB_TOKEN:-}" ]; then
             attempt_json=$(gh_api_retry "repos/${GITHUB_REPOSITORY}/actions/runs/${GITHUB_RUN_ID}/attempts/${GITHUB_RUN_ATTEMPT}") || {
               echo "::error::enact-gate: failed to query run attempt metadata for job-window verification" >&2
               exit 1
@@ -1560,14 +1522,26 @@ jobs:
           fi
           repo_id_val="${ENACT_GATE_REPOSITORY_ID:-${GITHUB_REPOSITORY_ID:-}}"
           head_repo_id_val="${ENACT_GATE_HEAD_REPOSITORY_ID:-}"
+          workflow_closure_sha="${ENACT_GATE_WORKFLOW_CLOSURE_SHA256:-${ENACT_WORKFLOW_SHA256:-}}"
+          binary_digest="${ENACT_GATE_BINARY_DIGEST:-}"
+          if [ -z "$binary_digest" ]; then
+            enact_bin_path=$(command -v enact 2>/dev/null || true)
+            if [ -n "$enact_bin_path" ] && [ -r "$enact_bin_path" ]; then
+              if command -v sha256sum >/dev/null 2>&1; then
+                bin_hex=$(sha256sum "$enact_bin_path" | awk '{print $1}')
+              elif command -v shasum >/dev/null 2>&1; then
+                bin_hex=$(shasum -a 256 "$enact_bin_path" | awk '{print $1}')
+              else
+                bin_hex=""
+              fi
+              [ -n "$bin_hex" ] && binary_digest="sha256:${bin_hex}"
+            fi
+          fi
           set -- \
             --repo "${GITHUB_REPOSITORY}" \
             --run-id "${GITHUB_RUN_ID}" \
             --run-attempt "${GITHUB_RUN_ATTEMPT:-1}" \
             --head-sha "${ENACT_GATE_HEAD_SHA}" \
-            --tested-tree-sha "$tested_tree" \
-            --tested-parents-json "$tested_parents" \
-            --artifacts-json-file "$artifacts_file" \
             --recording-scopes-json "$recording_scopes_json" \
             --expected-scopes-json "$expected_scopes_json" \
             --idle-scopes-json "$idle_scopes_json" \
@@ -1577,14 +1551,26 @@ jobs:
             --non-recording-scopes-json "$non_rec_json" \
             --require-footprints "${ENACT_GATE_REQUIRE_FOOTPRINTS:-false}" \
             --out-attestation "${RUNNER_TEMP}/enact-gate-attestation.json"
+          [ -n "$artifacts_file" ] && set -- "$@" --artifacts-json-file "$artifacts_file"
+          [ -n "$tested_tree" ] && set -- "$@" --tested-tree-sha "$tested_tree"
+          [ -n "$tested_parents" ] && set -- "$@" --tested-parents-json "$tested_parents"
           [ -n "$repo_id_val" ] && set -- "$@" --repository-id "$repo_id_val"
           [ -n "$head_repo_id_val" ] && set -- "$@" --head-repository-id "$head_repo_id_val"
           [ -n "$tested_commit" ] && set -- "$@" --tested-commit-sha "$tested_commit"
           [ -n "$jobs_file" ] && set -- "$@" --jobs-json-file "$jobs_file"
           [ -n "$run_started_at" ] && set -- "$@" --run-started-at "$run_started_at"
+          [ -n "${ENACT_PR_NUMBER:-}" ] && set -- "$@" --pr-number "${ENACT_PR_NUMBER}"
+          [ -n "$workflow_closure_sha" ] && set -- "$@" --current-workflow-closure-sha256 "$workflow_closure_sha"
+          [ -n "$binary_digest" ] && set -- "$@" --current-binary-digest "$binary_digest"
+          [ -n "${ENACT_GATE_BINARY_DIGESTS_JSON:-}" ] && set -- "$@" --current-binary-digests-json "${ENACT_GATE_BINARY_DIGESTS_JSON}"
+          [ -n "${ENACT_GATE_CARRIED_PASSES_FILE:-}" ] && [ -f "${ENACT_GATE_CARRIED_PASSES_FILE}" ] && set -- "$@" --carried-passes-file "${ENACT_GATE_CARRIED_PASSES_FILE}"
           [ -n "${ENACT_GATE_COLLECTOR_EXPECTED_FILE:-}" ] && set -- "$@" --collector-expected-file "${ENACT_GATE_COLLECTOR_EXPECTED_FILE}"
           [ -n "${ENACT_GATE_COLLECTOR_INVENTORY_FILE:-}" ] && set -- "$@" --collector-inventory-file "${ENACT_GATE_COLLECTOR_INVENTORY_FILE}"
           [ -n "${ENACT_GATE_COLLECTOR_RECEIPTS_FILE:-}" ] && set -- "$@" --collector-receipts-file "${ENACT_GATE_COLLECTOR_RECEIPTS_FILE}"
+          [ -n "${ENACT_GATE_BOOT_SURFACE_BASE_TREE_SHA:-}" ] && set -- "$@" --boot-surface-base-tree-sha "${ENACT_GATE_BOOT_SURFACE_BASE_TREE_SHA}"
+          [ -n "${ENACT_GATE_BOOT_SURFACE_DUMPER_SCHEMA_VERSION:-}" ] && set -- "$@" --boot-surface-dumper-schema-version "${ENACT_GATE_BOOT_SURFACE_DUMPER_SCHEMA_VERSION}"
+          [ -n "${ENACT_GATE_BOOT_SURFACE_LOCKED_ENV_DIGEST:-}" ] && set -- "$@" --boot-surface-locked-env-digest "${ENACT_GATE_BOOT_SURFACE_LOCKED_ENV_DIGEST}"
+          [ -n "${ENACT_GATE_BOOT_SURFACE_FIXTURE_PROFILE:-}" ] && set -- "$@" --boot-surface-fixture-profile "${ENACT_GATE_BOOT_SURFACE_FIXTURE_PROFILE}"
           if ! enact ci gate-verify "$@"; then
             echo "::error::enact-gate: shared scope-policy and artifact verification failed" >&2
             rm -f "${RUNNER_TEMP}/enact-gate-attestation.json"
@@ -1608,6 +1594,8 @@ jobs:
         ENACT_GATE_STAGE_1_RESULT: ${{ needs.test.result }}
         ENACT_GATE_STAGE_2_RESULT: ${{ needs.build-outputs.result }}
         ENACT_GATE_STAGE_3_RESULT: ${{ needs.test-built.result }}
+        ENACT_GATE_TESTED_COMMIT_SHA: ${{ github.sha }}
+        ENACT_PR_NUMBER: ${{ github.event.pull_request.number || '' }}
         GH_TOKEN: ${{ github.token }}
     - name: Upload Gate Attestation
       uses: actions/upload-artifact@v7
@@ -1615,6 +1603,14 @@ jobs:
         if-no-files-found: error
         name: enact-gate-attestation-a${{ github.run_attempt }}
         path: ${{ runner.temp }}/enact-gate-attestation.json
+        retention-days: "30"
+    - name: Upload Gate Diagnostics
+      if: failure()
+      uses: actions/upload-artifact@v7
+      with:
+        if-no-files-found: ignore
+        name: enact-gate-diagnostics-a${{ github.run_attempt }}
+        path: ${{ runner.temp }}/enact-gate-diagnostics.json
         retention-days: "30"
   preflight:
     name: "Stage: Preflight [enact-prefer=ibp8;wait=15]"
@@ -2303,33 +2299,111 @@ jobs:
         case "$arch" in
           x86_64|amd64)
             arch="x86_64"
-            S_enact="5c77a67961616ccd2007ea87b7fc7c1f06d0e667386c4289305159e4af942a21"
+            S_enact="ad81dd1f64efb708bd64045679588acb2196f1dfd200463935914fef35067bc1"
             S_enve="7180ed5031992354190f1378012af6817391dbe3a61892c9d102c84dbfa05f5a"
-            S_loader="b38c35d9a834a659eb36f737793b609a721401ef9a8df7d0a5d68aebc91af872"
+            S_loader="10d3a8f25af0cb1d580d731cc6caea8e9a1a33c1a1b7327c746f573aa537f3a7"
             ;;
           aarch64|arm64)
             arch="aarch64"
-            S_enact="a5cb170651813c97ad8a9aeb55efdcd5341b7dcf04912046dd9b669f26539565"
+            S_enact="e78e97dcf5f997a16eb381b98f47a7de924900c67293195f02df2d2489dd92a8"
             S_enve="d78635dbc6e4b4b53a1513803adc8820bd35a6502cc2b338b48619423d6b155c"
             S_loader="44c8ad37bbf888e130d43bc135ab731ce3f283ab13aa90f53d46a93f3fff66e3"
             ;;
           *) echo "unsupported arch: $arch" >&2; exit 1 ;;
         esac
         mkdir -p "bin/linux-${arch}"
-        tag="enact-bin-ce6351a75ece3645"
+        tag="enact-bin-a4ea8a39efaabda1"
         base="https://github.com/tonky/grafana/releases/download/$tag"
-        curl -fsSL --retry 4 --retry-all-errors --retry-delay 2 --connect-timeout 20 --max-time 120 "$base/enact-linux-${arch}" -o "bin/linux-${arch}/enact" & _enact_fetch_p1=$!
-        curl -fsSL --retry 4 --retry-all-errors --retry-delay 2 --connect-timeout 20 --max-time 120 "$base/enve-linux-${arch}" -o "bin/linux-${arch}/enve" & _enact_fetch_p2=$!
-        curl -fsSL --retry 4 --retry-all-errors --retry-delay 2 --connect-timeout 20 --max-time 120 "$base/enact-ebpf-loader-linux-${arch}" -o "bin/linux-${arch}/enact-ebpf-loader" & _enact_fetch_p3=$!
-        _enact_fetch_rc=0
-        wait "$_enact_fetch_p1" || _enact_fetch_rc=$?
-        wait "$_enact_fetch_p2" || _enact_fetch_rc=$?
-        wait "$_enact_fetch_p3" || _enact_fetch_rc=$?
-        [ "$_enact_fetch_rc" -eq 0 ] || exit "$_enact_fetch_rc"
-        printf '%s  %s
+        _enact_bin_t0=$(date +%s)
+        _enact_bin_manifest=$(printf '%s  %s
         %s  %s
         %s  %s
-        ' "$S_enact" "bin/linux-${arch}/enact" "$S_enve" "bin/linux-${arch}/enve" "$S_loader" "bin/linux-${arch}/enact-ebpf-loader" | sha256sum -c --quiet -
+        ' "$S_enact" "bin/linux-${arch}/enact" "$S_enve" "bin/linux-${arch}/enve" "$S_loader" "bin/linux-${arch}/enact-ebpf-loader")
+        _enact_bin_cache_root=""
+        if [ -n "${ENACT_HOST_CACHE:-}" ]; then
+          _enact_bin_cache_root="$ENACT_HOST_CACHE"
+        elif [ -z "${ENACT_HOST_CACHE+x}" ] && [ -d /cache/shared ]; then
+          _enact_bin_cache_root="/cache"
+        fi
+        _enact_bin_cache_dir=""
+        if [ -n "$_enact_bin_cache_root" ] && [ -d "$_enact_bin_cache_root" ]; then
+          _enact_bin_plat="$(uname -s | tr '[:upper:]' '[:lower:]')-$(uname -m | sed 's/^arm64$/aarch64/;s/^amd64$/x86_64/')"
+          _enact_bin_cache_dir="$_enact_bin_cache_root/shared/enact-bin/$_enact_bin_plat"
+        fi
+        _enact_bin_hit=0
+        _enact_bin_miss_reason="disabled"
+        if [ -n "$_enact_bin_cache_dir" ]; then
+          _enact_bin_miss_reason="missing"
+          _enact_bin_all=1
+          _enact_bin_count=0
+          while IFS= read -r _enact_bin_line; do
+            [ -n "$_enact_bin_line" ] || continue
+            _enact_bin_sha="${_enact_bin_line%% *}"
+            _enact_bin_dst="${_enact_bin_line#* }"
+            _enact_bin_dst="${_enact_bin_dst# }"
+            _enact_bin_dst="${_enact_bin_dst#\*}"
+            _enact_bin_name="${_enact_bin_dst##*/}"
+            _enact_bin_cached="$_enact_bin_cache_dir/${_enact_bin_name}-${_enact_bin_sha}"
+            case "$_enact_bin_sha" in
+              *[!0-9a-fA-F]*|"") _enact_bin_all=0; break ;;
+            esac
+            if [ -f "$_enact_bin_cached" ] && cp -f "$_enact_bin_cached" "$_enact_bin_dst" 2>/dev/null; then
+              _enact_bin_count=$(( _enact_bin_count + 1 ))
+            else
+              _enact_bin_all=0
+              break
+            fi
+          done <<< "$_enact_bin_manifest"
+          if [ "$_enact_bin_all" -eq 1 ] && [ "$_enact_bin_count" -gt 0 ]; then
+            if printf '%s\n' "$_enact_bin_manifest" | sha256sum -c --quiet - >/dev/null 2>&1; then
+              _enact_bin_hit=1
+            else
+              _enact_bin_miss_reason="digest-mismatch"
+              echo "enact-bin fetch: host cache digest verification failed; falling back to network download" >&2
+            fi
+          fi
+        fi
+        if [ "$_enact_bin_hit" -ne 1 ]; then
+          curl -fsSL --retry 4 --retry-all-errors --retry-delay 2 --connect-timeout 20 --max-time 120 "$base/enact-linux-${arch}" -o "bin/linux-${arch}/enact" & _enact_fetch_p1=$!
+          curl -fsSL --retry 4 --retry-all-errors --retry-delay 2 --connect-timeout 20 --max-time 120 "$base/enve-linux-${arch}" -o "bin/linux-${arch}/enve" & _enact_fetch_p2=$!
+          curl -fsSL --retry 4 --retry-all-errors --retry-delay 2 --connect-timeout 20 --max-time 120 "$base/enact-ebpf-loader-linux-${arch}" -o "bin/linux-${arch}/enact-ebpf-loader" & _enact_fetch_p3=$!
+          _enact_fetch_rc=0
+          wait "$_enact_fetch_p1" || _enact_fetch_rc=$?
+          wait "$_enact_fetch_p2" || _enact_fetch_rc=$?
+          wait "$_enact_fetch_p3" || _enact_fetch_rc=$?
+          [ "$_enact_fetch_rc" -eq 0 ] || exit "$_enact_fetch_rc"
+          printf '%s\n' "$_enact_bin_manifest" | sha256sum -c --quiet -
+          if [ -n "$_enact_bin_cache_dir" ]; then
+            (
+              mkdir -p "$_enact_bin_cache_dir" 2>/dev/null || exit 0
+              [ -w "$_enact_bin_cache_dir" ] || exit 0
+              while IFS= read -r _enact_bin_line; do
+                [ -n "$_enact_bin_line" ] || continue
+                _enact_bin_sha="${_enact_bin_line%% *}"
+                _enact_bin_dst="${_enact_bin_line#* }"
+                _enact_bin_dst="${_enact_bin_dst# }"
+                _enact_bin_dst="${_enact_bin_dst#\*}"
+                _enact_bin_name="${_enact_bin_dst##*/}"
+                _enact_bin_target="$_enact_bin_cache_dir/${_enact_bin_name}-${_enact_bin_sha}"
+                _enact_bin_tmp="$_enact_bin_target.tmp.$$"
+                if cp -f "$_enact_bin_dst" "$_enact_bin_tmp" 2>/dev/null; then
+                  chmod 0755 "$_enact_bin_tmp" 2>/dev/null || true
+                  mv -f "$_enact_bin_tmp" "$_enact_bin_target" 2>/dev/null || rm -f "$_enact_bin_tmp" 2>/dev/null || true
+                else
+                  rm -f "$_enact_bin_tmp" 2>/dev/null || true
+                fi
+              done <<< "$_enact_bin_manifest"
+            ) || true
+          fi
+        fi
+        _enact_bin_dt=$(( $(date +%s) - _enact_bin_t0 ))
+        if [ "$_enact_bin_hit" -eq 1 ]; then
+          echo "enact-bin fetch: cache=hit dir=$_enact_bin_cache_dir elapsed=${_enact_bin_dt}s"
+        elif [ -n "$_enact_bin_cache_dir" ]; then
+          echo "enact-bin fetch: cache=miss reason=$_enact_bin_miss_reason dir=$_enact_bin_cache_dir elapsed=${_enact_bin_dt}s"
+        else
+          echo "enact-bin fetch: cache=disabled elapsed=${_enact_bin_dt}s"
+        fi
         chmod +x "bin/linux-${arch}/enact" "bin/linux-${arch}/enve" "bin/linux-${arch}/enact-ebpf-loader"
     - name: Install committed enact & enve builds
       run: |
@@ -2403,6 +2477,7 @@ jobs:
         AWS_SECRET_ACCESS_KEY: ${{ secrets.R2_READ_SECRET_ACCESS_KEY || env.R2_READ_SECRET_ACCESS_KEY }}
         ENACT_BASE_REF: ${{ inputs.base_ref || github.base_ref || github.event.pull_request.base.ref }}
         ENACT_BASE_SHA: ${{ github.event.pull_request.base.sha }}
+        ENACT_CACHE_OUTCOMES_FILE: ${{ runner.temp }}/enact-cache-outcomes.jsonl
         ENACT_CONTROL_PIN_REQUIRED: ${{ inputs.control_pin_required }}
         ENACT_DEFAULT_BRANCH: ${{ github.event.repository.default_branch || 'master' }}
         ENACT_DETECT_STAGE_HAS_WORK: ${{ needs.detect.outputs.stage_work != '' && fromJson(needs.detect.outputs.stage_work)['preflight'].has_work || '' }}
@@ -2440,7 +2515,7 @@ jobs:
             node_modules/.cache
           restore-keys: ${{ runner.os }}-${{ runner.arch }}-node-v4-
     - name: Record Restored Package Caches
-      if: ${{ (steps.runner_caches.outputs.host == '' && steps.node_l1_cache.outputs.cache-hit != 'true' && github.event_name != 'pull_request') && steps.stage_plan.outputs.stage_has_work == 'true' }}
+      if: ${{ (steps.runner_caches.outputs.host == '' && steps.node_l1_cache.outputs.cache-hit != 'true' && (github.event_name == 'schedule' || (github.event_name == 'push' || github.event_name == 'workflow_dispatch') && github.ref_type == 'branch' && (github.ref_name == github.event.repository.default_branch || github.ref_name == 'enact'))) && steps.stage_plan.outputs.stage_has_work == 'true' }}
       continue-on-error: true
       run: enact ci cache-delta record
       env:
@@ -2449,6 +2524,7 @@ jobs:
           node_l1_cache .enact/state/pnpm-cache
           node_l1_cache node_modules/.cache
         ENACT_CACHE_HITS: node_l1_cache=${{ steps.node_l1_cache.outputs.cache-hit }}
+        ENACT_CACHE_OUTCOMES_FILE: ${{ runner.temp }}/enact-cache-outcomes.jsonl
     - name: Pull Dependencies via enve
       if: ${{ steps.stage_plan.outputs.stage_has_work == 'true' }}
       run: enact ci deps pull --remote signed
@@ -2494,6 +2570,7 @@ jobs:
         AWS_SECRET_ACCESS_KEY: ${{ secrets.R2_READ_SECRET_ACCESS_KEY || env.R2_READ_SECRET_ACCESS_KEY }}
         ENACT_BASE_REF: ${{ inputs.base_ref || github.base_ref || github.event.pull_request.base.ref }}
         ENACT_BASE_SHA: ${{ github.event.pull_request.base.sha }}
+        ENACT_CACHE_OUTCOMES_FILE: ${{ runner.temp }}/enact-cache-outcomes.jsonl
         ENACT_CACHE_WRITE: read_only
         ENACT_CONTROL_PIN_REQUIRED: ${{ inputs.control_pin_required }}
         ENACT_DEFAULT_BRANCH: ${{ github.event.repository.default_branch || 'master' }}
@@ -2550,7 +2627,7 @@ jobs:
         fi
     - name: Check Package Caches for New Entries
       id: cache_delta
-      if: ${{ (!cancelled() && steps.runner_caches.outputs.host == '' && steps.node_l1_cache.outputs.cache-hit != 'true' && env.ENACT_SAVE_EVENT == 'true' && github.event_name != 'pull_request') && steps.stage_plan.outputs.stage_has_work == 'true' }}
+      if: ${{ (!cancelled() && steps.runner_caches.outputs.host == '' && steps.node_l1_cache.outputs.cache-hit != 'true' && env.ENACT_SAVE_EVENT == 'true' && (github.event_name == 'schedule' || (github.event_name == 'push' || github.event_name == 'workflow_dispatch') && github.ref_type == 'branch' && (github.ref_name == github.event.repository.default_branch || github.ref_name == 'enact'))) && steps.stage_plan.outputs.stage_has_work == 'true' }}
       continue-on-error: true
       run: enact ci cache-delta check
       env:
@@ -2561,7 +2638,7 @@ jobs:
         ENACT_CACHE_HITS: node_l1_cache=${{ steps.node_l1_cache.outputs.cache-hit }}
     - parallel:
       - name: Save Node dependency cache
-        if: ${{ ((env.ENACT_SAVE_EVENT == 'true' && steps.stage_plan.outputs.stage_needs_node == 'true' && steps.cache_delta.outputs.node_l1_cache == 'true' && steps.runner_caches.outputs.host == '') && github.event_name != 'pull_request' && steps.node_l1_cache.outputs.cache-hit != 'true') && steps.stage_plan.outputs.stage_has_work == 'true' }}
+        if: ${{ ((env.ENACT_SAVE_EVENT == 'true' && steps.stage_plan.outputs.stage_needs_node == 'true' && steps.cache_delta.outputs.node_l1_cache == 'true' && steps.runner_caches.outputs.host == '') && (github.event_name == 'schedule' || (github.event_name == 'push' || github.event_name == 'workflow_dispatch') && github.ref_type == 'branch' && (github.ref_name == github.event.repository.default_branch || github.ref_name == 'enact')) && steps.node_l1_cache.outputs.cache-hit != 'true') && steps.stage_plan.outputs.stage_has_work == 'true' }}
         continue-on-error: true
         uses: actions/cache/save@v6
         with:
@@ -2579,6 +2656,7 @@ jobs:
         name: telemetry-stage-preflight
         path: |-
           .enact/state/telemetry.json
+          .enact/state/recovered-failures.json
           .enact/state/summary.html
           .enact/state/runs/*/services/*.log
           .enact/state/diagnostics/grafana-e2e/*/results/**
@@ -2942,33 +3020,111 @@ jobs:
         case "$arch" in
           x86_64|amd64)
             arch="x86_64"
-            S_enact="5c77a67961616ccd2007ea87b7fc7c1f06d0e667386c4289305159e4af942a21"
+            S_enact="ad81dd1f64efb708bd64045679588acb2196f1dfd200463935914fef35067bc1"
             S_enve="7180ed5031992354190f1378012af6817391dbe3a61892c9d102c84dbfa05f5a"
-            S_loader="b38c35d9a834a659eb36f737793b609a721401ef9a8df7d0a5d68aebc91af872"
+            S_loader="10d3a8f25af0cb1d580d731cc6caea8e9a1a33c1a1b7327c746f573aa537f3a7"
             ;;
           aarch64|arm64)
             arch="aarch64"
-            S_enact="a5cb170651813c97ad8a9aeb55efdcd5341b7dcf04912046dd9b669f26539565"
+            S_enact="e78e97dcf5f997a16eb381b98f47a7de924900c67293195f02df2d2489dd92a8"
             S_enve="d78635dbc6e4b4b53a1513803adc8820bd35a6502cc2b338b48619423d6b155c"
             S_loader="44c8ad37bbf888e130d43bc135ab731ce3f283ab13aa90f53d46a93f3fff66e3"
             ;;
           *) echo "unsupported arch: $arch" >&2; exit 1 ;;
         esac
         mkdir -p "bin/linux-${arch}"
-        tag="enact-bin-ce6351a75ece3645"
+        tag="enact-bin-a4ea8a39efaabda1"
         base="https://github.com/tonky/grafana/releases/download/$tag"
-        curl -fsSL --retry 4 --retry-all-errors --retry-delay 2 --connect-timeout 20 --max-time 120 "$base/enact-linux-${arch}" -o "bin/linux-${arch}/enact" & _enact_fetch_p1=$!
-        curl -fsSL --retry 4 --retry-all-errors --retry-delay 2 --connect-timeout 20 --max-time 120 "$base/enve-linux-${arch}" -o "bin/linux-${arch}/enve" & _enact_fetch_p2=$!
-        curl -fsSL --retry 4 --retry-all-errors --retry-delay 2 --connect-timeout 20 --max-time 120 "$base/enact-ebpf-loader-linux-${arch}" -o "bin/linux-${arch}/enact-ebpf-loader" & _enact_fetch_p3=$!
-        _enact_fetch_rc=0
-        wait "$_enact_fetch_p1" || _enact_fetch_rc=$?
-        wait "$_enact_fetch_p2" || _enact_fetch_rc=$?
-        wait "$_enact_fetch_p3" || _enact_fetch_rc=$?
-        [ "$_enact_fetch_rc" -eq 0 ] || exit "$_enact_fetch_rc"
-        printf '%s  %s
+        _enact_bin_t0=$(date +%s)
+        _enact_bin_manifest=$(printf '%s  %s
         %s  %s
         %s  %s
-        ' "$S_enact" "bin/linux-${arch}/enact" "$S_enve" "bin/linux-${arch}/enve" "$S_loader" "bin/linux-${arch}/enact-ebpf-loader" | sha256sum -c --quiet -
+        ' "$S_enact" "bin/linux-${arch}/enact" "$S_enve" "bin/linux-${arch}/enve" "$S_loader" "bin/linux-${arch}/enact-ebpf-loader")
+        _enact_bin_cache_root=""
+        if [ -n "${ENACT_HOST_CACHE:-}" ]; then
+          _enact_bin_cache_root="$ENACT_HOST_CACHE"
+        elif [ -z "${ENACT_HOST_CACHE+x}" ] && [ -d /cache/shared ]; then
+          _enact_bin_cache_root="/cache"
+        fi
+        _enact_bin_cache_dir=""
+        if [ -n "$_enact_bin_cache_root" ] && [ -d "$_enact_bin_cache_root" ]; then
+          _enact_bin_plat="$(uname -s | tr '[:upper:]' '[:lower:]')-$(uname -m | sed 's/^arm64$/aarch64/;s/^amd64$/x86_64/')"
+          _enact_bin_cache_dir="$_enact_bin_cache_root/shared/enact-bin/$_enact_bin_plat"
+        fi
+        _enact_bin_hit=0
+        _enact_bin_miss_reason="disabled"
+        if [ -n "$_enact_bin_cache_dir" ]; then
+          _enact_bin_miss_reason="missing"
+          _enact_bin_all=1
+          _enact_bin_count=0
+          while IFS= read -r _enact_bin_line; do
+            [ -n "$_enact_bin_line" ] || continue
+            _enact_bin_sha="${_enact_bin_line%% *}"
+            _enact_bin_dst="${_enact_bin_line#* }"
+            _enact_bin_dst="${_enact_bin_dst# }"
+            _enact_bin_dst="${_enact_bin_dst#\*}"
+            _enact_bin_name="${_enact_bin_dst##*/}"
+            _enact_bin_cached="$_enact_bin_cache_dir/${_enact_bin_name}-${_enact_bin_sha}"
+            case "$_enact_bin_sha" in
+              *[!0-9a-fA-F]*|"") _enact_bin_all=0; break ;;
+            esac
+            if [ -f "$_enact_bin_cached" ] && cp -f "$_enact_bin_cached" "$_enact_bin_dst" 2>/dev/null; then
+              _enact_bin_count=$(( _enact_bin_count + 1 ))
+            else
+              _enact_bin_all=0
+              break
+            fi
+          done <<< "$_enact_bin_manifest"
+          if [ "$_enact_bin_all" -eq 1 ] && [ "$_enact_bin_count" -gt 0 ]; then
+            if printf '%s\n' "$_enact_bin_manifest" | sha256sum -c --quiet - >/dev/null 2>&1; then
+              _enact_bin_hit=1
+            else
+              _enact_bin_miss_reason="digest-mismatch"
+              echo "enact-bin fetch: host cache digest verification failed; falling back to network download" >&2
+            fi
+          fi
+        fi
+        if [ "$_enact_bin_hit" -ne 1 ]; then
+          curl -fsSL --retry 4 --retry-all-errors --retry-delay 2 --connect-timeout 20 --max-time 120 "$base/enact-linux-${arch}" -o "bin/linux-${arch}/enact" & _enact_fetch_p1=$!
+          curl -fsSL --retry 4 --retry-all-errors --retry-delay 2 --connect-timeout 20 --max-time 120 "$base/enve-linux-${arch}" -o "bin/linux-${arch}/enve" & _enact_fetch_p2=$!
+          curl -fsSL --retry 4 --retry-all-errors --retry-delay 2 --connect-timeout 20 --max-time 120 "$base/enact-ebpf-loader-linux-${arch}" -o "bin/linux-${arch}/enact-ebpf-loader" & _enact_fetch_p3=$!
+          _enact_fetch_rc=0
+          wait "$_enact_fetch_p1" || _enact_fetch_rc=$?
+          wait "$_enact_fetch_p2" || _enact_fetch_rc=$?
+          wait "$_enact_fetch_p3" || _enact_fetch_rc=$?
+          [ "$_enact_fetch_rc" -eq 0 ] || exit "$_enact_fetch_rc"
+          printf '%s\n' "$_enact_bin_manifest" | sha256sum -c --quiet -
+          if [ -n "$_enact_bin_cache_dir" ]; then
+            (
+              mkdir -p "$_enact_bin_cache_dir" 2>/dev/null || exit 0
+              [ -w "$_enact_bin_cache_dir" ] || exit 0
+              while IFS= read -r _enact_bin_line; do
+                [ -n "$_enact_bin_line" ] || continue
+                _enact_bin_sha="${_enact_bin_line%% *}"
+                _enact_bin_dst="${_enact_bin_line#* }"
+                _enact_bin_dst="${_enact_bin_dst# }"
+                _enact_bin_dst="${_enact_bin_dst#\*}"
+                _enact_bin_name="${_enact_bin_dst##*/}"
+                _enact_bin_target="$_enact_bin_cache_dir/${_enact_bin_name}-${_enact_bin_sha}"
+                _enact_bin_tmp="$_enact_bin_target.tmp.$$"
+                if cp -f "$_enact_bin_dst" "$_enact_bin_tmp" 2>/dev/null; then
+                  chmod 0755 "$_enact_bin_tmp" 2>/dev/null || true
+                  mv -f "$_enact_bin_tmp" "$_enact_bin_target" 2>/dev/null || rm -f "$_enact_bin_tmp" 2>/dev/null || true
+                else
+                  rm -f "$_enact_bin_tmp" 2>/dev/null || true
+                fi
+              done <<< "$_enact_bin_manifest"
+            ) || true
+          fi
+        fi
+        _enact_bin_dt=$(( $(date +%s) - _enact_bin_t0 ))
+        if [ "$_enact_bin_hit" -eq 1 ]; then
+          echo "enact-bin fetch: cache=hit dir=$_enact_bin_cache_dir elapsed=${_enact_bin_dt}s"
+        elif [ -n "$_enact_bin_cache_dir" ]; then
+          echo "enact-bin fetch: cache=miss reason=$_enact_bin_miss_reason dir=$_enact_bin_cache_dir elapsed=${_enact_bin_dt}s"
+        else
+          echo "enact-bin fetch: cache=disabled elapsed=${_enact_bin_dt}s"
+        fi
         chmod +x "bin/linux-${arch}/enact" "bin/linux-${arch}/enve" "bin/linux-${arch}/enact-ebpf-loader"
     - name: Install committed enact & enve builds
       run: |
@@ -2997,6 +3153,12 @@ jobs:
       with:
         path: .enact/state/telemetry
         pattern: telemetry-*
+    - name: Download Advisory Step Ledgers
+      continue-on-error: true
+      uses: actions/download-artifact@v8
+      with:
+        path: .enact/state/telemetry/advisory
+        pattern: advisory-*
     - name: Generate Consolidated Telemetry Summary
       continue-on-error: true
       run: enact runs report --dir .enact/state/telemetry
@@ -3014,6 +3176,15 @@ jobs:
         if-no-files-found: ignore
         name: enact-workflow-summary
         path: .enact/state/summary.html
+        retention-days: "1"
+    - name: Upload Consolidated Advisory Ledger
+      if: always()
+      continue-on-error: true
+      uses: actions/upload-artifact@v7
+      with:
+        if-no-files-found: ignore
+        name: enact-recovered-failures
+        path: .enact/state/recovered-failures.json
         retention-days: "1"
     - name: Export CI History for All Outcomes
       if: ${{ always() }}
@@ -3110,7 +3281,7 @@ jobs:
     permissions:
       actions: write
       contents: read
-    if: ${{ github.event_name != 'pull_request' && (github.event_name == 'push' && github.ref_name == github.event.repository.default_branch || github.event_name == 'workflow_dispatch' && inputs.seed_caches == 'true') }}
+    if: ${{ (github.event_name == 'schedule' || (github.event_name == 'push' || github.event_name == 'workflow_dispatch') && github.ref_type == 'branch' && github.ref_name == github.event.repository.default_branch) && (github.event_name == 'push' && github.ref_name == github.event.repository.default_branch || github.event_name == 'workflow_dispatch' && inputs.seed_caches == 'true') }}
     runs-on: ubuntu-26.04
     timeout-minutes: 90
     concurrency:
@@ -3821,33 +3992,111 @@ jobs:
         case "$arch" in
           x86_64|amd64)
             arch="x86_64"
-            S_enact="5c77a67961616ccd2007ea87b7fc7c1f06d0e667386c4289305159e4af942a21"
+            S_enact="ad81dd1f64efb708bd64045679588acb2196f1dfd200463935914fef35067bc1"
             S_enve="7180ed5031992354190f1378012af6817391dbe3a61892c9d102c84dbfa05f5a"
-            S_loader="b38c35d9a834a659eb36f737793b609a721401ef9a8df7d0a5d68aebc91af872"
+            S_loader="10d3a8f25af0cb1d580d731cc6caea8e9a1a33c1a1b7327c746f573aa537f3a7"
             ;;
           aarch64|arm64)
             arch="aarch64"
-            S_enact="a5cb170651813c97ad8a9aeb55efdcd5341b7dcf04912046dd9b669f26539565"
+            S_enact="e78e97dcf5f997a16eb381b98f47a7de924900c67293195f02df2d2489dd92a8"
             S_enve="d78635dbc6e4b4b53a1513803adc8820bd35a6502cc2b338b48619423d6b155c"
             S_loader="44c8ad37bbf888e130d43bc135ab731ce3f283ab13aa90f53d46a93f3fff66e3"
             ;;
           *) echo "unsupported arch: $arch" >&2; exit 1 ;;
         esac
         mkdir -p "bin/linux-${arch}"
-        tag="enact-bin-ce6351a75ece3645"
+        tag="enact-bin-a4ea8a39efaabda1"
         base="https://github.com/tonky/grafana/releases/download/$tag"
-        curl -fsSL --retry 4 --retry-all-errors --retry-delay 2 --connect-timeout 20 --max-time 120 "$base/enact-linux-${arch}" -o "bin/linux-${arch}/enact" & _enact_fetch_p1=$!
-        curl -fsSL --retry 4 --retry-all-errors --retry-delay 2 --connect-timeout 20 --max-time 120 "$base/enve-linux-${arch}" -o "bin/linux-${arch}/enve" & _enact_fetch_p2=$!
-        curl -fsSL --retry 4 --retry-all-errors --retry-delay 2 --connect-timeout 20 --max-time 120 "$base/enact-ebpf-loader-linux-${arch}" -o "bin/linux-${arch}/enact-ebpf-loader" & _enact_fetch_p3=$!
-        _enact_fetch_rc=0
-        wait "$_enact_fetch_p1" || _enact_fetch_rc=$?
-        wait "$_enact_fetch_p2" || _enact_fetch_rc=$?
-        wait "$_enact_fetch_p3" || _enact_fetch_rc=$?
-        [ "$_enact_fetch_rc" -eq 0 ] || exit "$_enact_fetch_rc"
-        printf '%s  %s
+        _enact_bin_t0=$(date +%s)
+        _enact_bin_manifest=$(printf '%s  %s
         %s  %s
         %s  %s
-        ' "$S_enact" "bin/linux-${arch}/enact" "$S_enve" "bin/linux-${arch}/enve" "$S_loader" "bin/linux-${arch}/enact-ebpf-loader" | sha256sum -c --quiet -
+        ' "$S_enact" "bin/linux-${arch}/enact" "$S_enve" "bin/linux-${arch}/enve" "$S_loader" "bin/linux-${arch}/enact-ebpf-loader")
+        _enact_bin_cache_root=""
+        if [ -n "${ENACT_HOST_CACHE:-}" ]; then
+          _enact_bin_cache_root="$ENACT_HOST_CACHE"
+        elif [ -z "${ENACT_HOST_CACHE+x}" ] && [ -d /cache/shared ]; then
+          _enact_bin_cache_root="/cache"
+        fi
+        _enact_bin_cache_dir=""
+        if [ -n "$_enact_bin_cache_root" ] && [ -d "$_enact_bin_cache_root" ]; then
+          _enact_bin_plat="$(uname -s | tr '[:upper:]' '[:lower:]')-$(uname -m | sed 's/^arm64$/aarch64/;s/^amd64$/x86_64/')"
+          _enact_bin_cache_dir="$_enact_bin_cache_root/shared/enact-bin/$_enact_bin_plat"
+        fi
+        _enact_bin_hit=0
+        _enact_bin_miss_reason="disabled"
+        if [ -n "$_enact_bin_cache_dir" ]; then
+          _enact_bin_miss_reason="missing"
+          _enact_bin_all=1
+          _enact_bin_count=0
+          while IFS= read -r _enact_bin_line; do
+            [ -n "$_enact_bin_line" ] || continue
+            _enact_bin_sha="${_enact_bin_line%% *}"
+            _enact_bin_dst="${_enact_bin_line#* }"
+            _enact_bin_dst="${_enact_bin_dst# }"
+            _enact_bin_dst="${_enact_bin_dst#\*}"
+            _enact_bin_name="${_enact_bin_dst##*/}"
+            _enact_bin_cached="$_enact_bin_cache_dir/${_enact_bin_name}-${_enact_bin_sha}"
+            case "$_enact_bin_sha" in
+              *[!0-9a-fA-F]*|"") _enact_bin_all=0; break ;;
+            esac
+            if [ -f "$_enact_bin_cached" ] && cp -f "$_enact_bin_cached" "$_enact_bin_dst" 2>/dev/null; then
+              _enact_bin_count=$(( _enact_bin_count + 1 ))
+            else
+              _enact_bin_all=0
+              break
+            fi
+          done <<< "$_enact_bin_manifest"
+          if [ "$_enact_bin_all" -eq 1 ] && [ "$_enact_bin_count" -gt 0 ]; then
+            if printf '%s\n' "$_enact_bin_manifest" | sha256sum -c --quiet - >/dev/null 2>&1; then
+              _enact_bin_hit=1
+            else
+              _enact_bin_miss_reason="digest-mismatch"
+              echo "enact-bin fetch: host cache digest verification failed; falling back to network download" >&2
+            fi
+          fi
+        fi
+        if [ "$_enact_bin_hit" -ne 1 ]; then
+          curl -fsSL --retry 4 --retry-all-errors --retry-delay 2 --connect-timeout 20 --max-time 120 "$base/enact-linux-${arch}" -o "bin/linux-${arch}/enact" & _enact_fetch_p1=$!
+          curl -fsSL --retry 4 --retry-all-errors --retry-delay 2 --connect-timeout 20 --max-time 120 "$base/enve-linux-${arch}" -o "bin/linux-${arch}/enve" & _enact_fetch_p2=$!
+          curl -fsSL --retry 4 --retry-all-errors --retry-delay 2 --connect-timeout 20 --max-time 120 "$base/enact-ebpf-loader-linux-${arch}" -o "bin/linux-${arch}/enact-ebpf-loader" & _enact_fetch_p3=$!
+          _enact_fetch_rc=0
+          wait "$_enact_fetch_p1" || _enact_fetch_rc=$?
+          wait "$_enact_fetch_p2" || _enact_fetch_rc=$?
+          wait "$_enact_fetch_p3" || _enact_fetch_rc=$?
+          [ "$_enact_fetch_rc" -eq 0 ] || exit "$_enact_fetch_rc"
+          printf '%s\n' "$_enact_bin_manifest" | sha256sum -c --quiet -
+          if [ -n "$_enact_bin_cache_dir" ]; then
+            (
+              mkdir -p "$_enact_bin_cache_dir" 2>/dev/null || exit 0
+              [ -w "$_enact_bin_cache_dir" ] || exit 0
+              while IFS= read -r _enact_bin_line; do
+                [ -n "$_enact_bin_line" ] || continue
+                _enact_bin_sha="${_enact_bin_line%% *}"
+                _enact_bin_dst="${_enact_bin_line#* }"
+                _enact_bin_dst="${_enact_bin_dst# }"
+                _enact_bin_dst="${_enact_bin_dst#\*}"
+                _enact_bin_name="${_enact_bin_dst##*/}"
+                _enact_bin_target="$_enact_bin_cache_dir/${_enact_bin_name}-${_enact_bin_sha}"
+                _enact_bin_tmp="$_enact_bin_target.tmp.$$"
+                if cp -f "$_enact_bin_dst" "$_enact_bin_tmp" 2>/dev/null; then
+                  chmod 0755 "$_enact_bin_tmp" 2>/dev/null || true
+                  mv -f "$_enact_bin_tmp" "$_enact_bin_target" 2>/dev/null || rm -f "$_enact_bin_tmp" 2>/dev/null || true
+                else
+                  rm -f "$_enact_bin_tmp" 2>/dev/null || true
+                fi
+              done <<< "$_enact_bin_manifest"
+            ) || true
+          fi
+        fi
+        _enact_bin_dt=$(( $(date +%s) - _enact_bin_t0 ))
+        if [ "$_enact_bin_hit" -eq 1 ]; then
+          echo "enact-bin fetch: cache=hit dir=$_enact_bin_cache_dir elapsed=${_enact_bin_dt}s"
+        elif [ -n "$_enact_bin_cache_dir" ]; then
+          echo "enact-bin fetch: cache=miss reason=$_enact_bin_miss_reason dir=$_enact_bin_cache_dir elapsed=${_enact_bin_dt}s"
+        else
+          echo "enact-bin fetch: cache=disabled elapsed=${_enact_bin_dt}s"
+        fi
         chmod +x "bin/linux-${arch}/enact" "bin/linux-${arch}/enve" "bin/linux-${arch}/enact-ebpf-loader"
     - name: Install committed enact & enve builds
       run: |
@@ -3904,7 +4153,7 @@ jobs:
             ${{ runner.os }}-${{ runner.arch }}-go-seed-${{ hashFiles('go.mod', 'go.sum', 'go.work', 'go.work.sum', 'enve.lock') }}-
             ${{ runner.os }}-${{ runner.arch }}-go-seed-
     - name: Record Restored Package Caches
-      if: steps.runner_caches.outputs.host == '' && steps.node_l1_cache.outputs.cache-hit != 'true' && github.event_name != 'pull_request'
+      if: steps.runner_caches.outputs.host == '' && steps.node_l1_cache.outputs.cache-hit != 'true' && (github.event_name == 'schedule' || (github.event_name == 'push' || github.event_name == 'workflow_dispatch') && github.ref_type == 'branch' && github.ref_name == github.event.repository.default_branch)
       continue-on-error: true
       run: enact ci cache-delta record
       env:
@@ -3913,6 +4162,7 @@ jobs:
           node_l1_cache .enact/state/pnpm-cache
           node_l1_cache node_modules/.cache
         ENACT_CACHE_HITS: node_l1_cache=${{ steps.node_l1_cache.outputs.cache-hit }}
+        ENACT_CACHE_OUTCOMES_FILE: ${{ runner.temp }}/enact-cache-outcomes.jsonl
     - name: Pull Dependencies via enve
       if: ${{ steps.node_l1_cache.outputs.cache-hit != 'true' || steps.go_mod_l1_cache.outputs.cache-hit != 'true' && hashFiles('**/go.mod', '**/go.sum') != '' || steps.go_l1_cache.outputs.cache-hit != 'true' && hashFiles('**/go.mod', '**/go.sum') != '' }}
       run: enact ci deps pull --remote signed
@@ -4022,7 +4272,7 @@ jobs:
         echo ">>> Go module cache warm complete."
         ENACT_GO_SEED_EOF
     - name: Trim Go module download zips
-      if: github.event_name != 'pull_request' && hashFiles('**/go.mod', '**/go.sum', 'go.work', 'go.work.sum') != '' && steps.runner_caches.outputs.host == '' && steps.go_mod_l1_seed.outcome == 'success'
+      if: (github.event_name == 'schedule' || (github.event_name == 'push' || github.event_name == 'workflow_dispatch') && github.ref_type == 'branch' && github.ref_name == github.event.repository.default_branch) && hashFiles('**/go.mod', '**/go.sum', 'go.work', 'go.work.sum') != '' && steps.runner_caches.outputs.host == '' && steps.go_mod_l1_seed.outcome == 'success'
       continue-on-error: true
       run: |-
         if [ -n "${ENACT_GO_MOD_CACHE_HOME_REL:-}" ]; then
@@ -4037,7 +4287,7 @@ jobs:
         ENACT_GO_MOD_CACHE: /tmp/go/pkg/mod
     - name: Save Go module seed cache
       id: go_mod_l1_save
-      if: (github.event_name != 'pull_request' && hashFiles('**/go.mod', '**/go.sum', 'go.work', 'go.work.sum') != '' && steps.runner_caches.outputs.host == '' && steps.go_mod_l1_seed.outcome == 'success') && github.event_name != 'pull_request' && steps.go_mod_l1_cache.outputs.cache-hit != 'true'
+      if: ((github.event_name == 'schedule' || (github.event_name == 'push' || github.event_name == 'workflow_dispatch') && github.ref_type == 'branch' && github.ref_name == github.event.repository.default_branch) && hashFiles('**/go.mod', '**/go.sum', 'go.work', 'go.work.sum') != '' && steps.runner_caches.outputs.host == '' && steps.go_mod_l1_seed.outcome == 'success') && (github.event_name == 'schedule' || (github.event_name == 'push' || github.event_name == 'workflow_dispatch') && github.ref_type == 'branch' && github.ref_name == github.event.repository.default_branch) && steps.go_mod_l1_cache.outputs.cache-hit != 'true'
       continue-on-error: true
       uses: actions/cache/save@v6
       with:
@@ -4132,7 +4382,7 @@ jobs:
         ENACT_GO_SEED_EOF
     - name: Check Package Caches for New Entries
       id: cache_delta
-      if: ${{ !cancelled() && steps.runner_caches.outputs.host == '' && steps.node_l1_cache.outputs.cache-hit != 'true' && github.event_name != 'pull_request' && github.event_name != 'pull_request' }}
+      if: ${{ !cancelled() && steps.runner_caches.outputs.host == '' && steps.node_l1_cache.outputs.cache-hit != 'true' && (github.event_name == 'schedule' || (github.event_name == 'push' || github.event_name == 'workflow_dispatch') && github.ref_type == 'branch' && github.ref_name == github.event.repository.default_branch) && (github.event_name == 'schedule' || (github.event_name == 'push' || github.event_name == 'workflow_dispatch') && github.ref_type == 'branch' && github.ref_name == github.event.repository.default_branch) }}
       continue-on-error: true
       run: enact ci cache-delta check
       env:
@@ -4143,7 +4393,7 @@ jobs:
         ENACT_CACHE_HITS: node_l1_cache=${{ steps.node_l1_cache.outputs.cache-hit }}
     - parallel:
       - name: Save Node dependency cache
-        if: (github.event_name != 'pull_request' && steps.cache_delta.outputs.node_l1_cache == 'true' && steps.runner_caches.outputs.host == '') && github.event_name != 'pull_request' && steps.node_l1_cache.outputs.cache-hit != 'true'
+        if: ((github.event_name == 'schedule' || (github.event_name == 'push' || github.event_name == 'workflow_dispatch') && github.ref_type == 'branch' && github.ref_name == github.event.repository.default_branch) && steps.cache_delta.outputs.node_l1_cache == 'true' && steps.runner_caches.outputs.host == '') && (github.event_name == 'schedule' || (github.event_name == 'push' || github.event_name == 'workflow_dispatch') && github.ref_type == 'branch' && github.ref_name == github.event.repository.default_branch) && steps.node_l1_cache.outputs.cache-hit != 'true'
         continue-on-error: true
         uses: actions/cache/save@v6
         with:
@@ -4154,7 +4404,7 @@ jobs:
             node_modules/.cache
       - name: Save Go build seed cache
         id: go_l1_save
-        if: ((github.event_name != 'pull_request' && hashFiles('go.mod', 'go.sum', 'go.work', 'go.work.sum', 'enve.lock') != '' && steps.runner_caches.outputs.host == '' && steps.go_build_l1_seed.outcome == 'success') && (github.event_name == 'schedule' || github.event_name != 'pull_request' && github.ref_name == github.event.repository.default_branch || !startsWith(steps.go_l1_cache.outputs.cache-matched-key, format('{0}-{1}-go-seed-{2}-', runner.os, runner.arch, hashFiles('go.mod', 'go.sum', 'go.work', 'go.work.sum', 'enve.lock'))))) && github.event_name != 'pull_request' && steps.go_l1_cache.outputs.cache-hit != 'true'
+        if: (((github.event_name == 'schedule' || (github.event_name == 'push' || github.event_name == 'workflow_dispatch') && github.ref_type == 'branch' && github.ref_name == github.event.repository.default_branch) && hashFiles('go.mod', 'go.sum', 'go.work', 'go.work.sum', 'enve.lock') != '' && steps.runner_caches.outputs.host == '' && steps.go_build_l1_seed.outcome == 'success') && (github.event_name == 'schedule' || (github.event_name == 'push' || github.event_name == 'workflow_dispatch') && github.ref_type == 'branch' && github.ref_name == github.event.repository.default_branch || !startsWith(steps.go_l1_cache.outputs.cache-matched-key, format('{0}-{1}-go-seed-{2}-', runner.os, runner.arch, hashFiles('go.mod', 'go.sum', 'go.work', 'go.work.sum', 'enve.lock'))))) && (github.event_name == 'schedule' || (github.event_name == 'push' || github.event_name == 'workflow_dispatch') && github.ref_type == 'branch' && github.ref_name == github.event.repository.default_branch) && steps.go_l1_cache.outputs.cache-hit != 'true'
         continue-on-error: true
         uses: actions/cache/save@v6
         with:

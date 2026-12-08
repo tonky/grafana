@@ -24,6 +24,10 @@ package schema
 	environment_file?: #EnvironmentFile
 	name?:   string
 	worker?: string
+	// Opt out of fleet-wide `ci.soft_placement` spillover for this job. When `false`
+	// and a worker with `host_id` is pinned, emits a hard-pinned `runs-on` directly
+	// targeting that host without `[enact-prefer=...;wait=...]` spillover.
+	soft_placement?: bool
 	// The CPU architecture its runner must have, or `any`. Unset, CI's plan resolves one:
 	// the fleet's one architecture its `enve.lock` covers, else its outputs group's (a
 	// builder and its consumers share one, chosen by when they finish: CI caches outputs
@@ -94,6 +98,28 @@ package schema
 	events?: [...#JobEvent]
 	// Optional technology override for this job (default: inherits component.technology).
 	technology?: #TechnologyMode | [...#TechnologyMode]
+	// Lightweight producer for this job's effective collection identity digest (`sha256:<hex>`)
+	// when its test runner applies configured collection exclusions (e.g. a CI marker gate or
+	// suite-level `-m` expression). Scoped-complete footprints recorded for this suite are
+	// admitted only when the produced digest matches the footprint's `collection_identity`.
+	collection_identity?: #CollectionIdentity
+	// Opt this job into PR-attempt incremental pass reuse (`pr_pass_reuse`).
+	pr_pass_reuse?: bool
+	// Whether this job restores, prunes, and saves its component's Cargo target cache
+	// (`cargo-target`). Unset: automatically skipped for format-only jobs (`cargo fmt` /
+	// `rustfmt`) and enabled for all other jobs in a Rust component. Set `false` to opt a
+	// non-compiling wrapper script out, or `true` to force provisioning.
+	cargo_target_cache?: bool
+}
+
+// Lightweight collection identity producer for a job's configured exclusion role.
+#CollectionIdentity: {
+	// Command run from the repository root printing the job's effective collection identity
+	// digest (`sha256:<hex>`) on stdout. Non-zero exit or empty/invalid output fails closed.
+	command: string & !=""
+	// Repository-relative files or directories `command` reads (added to Detect's sparse
+	// checkout cone so the command runs without checking out the job's full workspace).
+	inputs?: [...string]
 }
 
 #JobEvent: "pull_request" | "push" | "workflow_dispatch" | "merge_group" | "schedule"
@@ -197,6 +223,21 @@ package schema
 	max_bytes:    int & >=1 & <=4194304 | *4194304
 }
 
+// Optional runner sizing and worker preference for the `detect` job
+// (`Detect Affected Components`). Unset, `detect` runs on the control jobs' runner.
+#CiDetect: {
+	// CPU cores requested for `detect` (e.g. 6 for Rayon-heavy planning).
+	cpus?: number & >0
+	// Payload memory in MiB requested for `detect` (pool quantization adds `runtime_reserve_mb`).
+	memory_mb?: int & >0
+	// Optional named worker or tier from `ci.workers` to route `detect` to (hard runner labels).
+	worker?: string & =~"[^[:space:]]"
+	// Optional preferred worker (or host_id) from `ci.workers` for soft placement
+	// (`[enact-prefer=<host_id>;wait=<secs>]`) when `ci.soft_placement` is enabled,
+	// keeping fleet-shared `runs-on` labels for fallback.
+	prefer?: string & =~"[^[:space:]]"
+}
+
 #WorkStealingConfig: {
 	hosted_workers:     int & >=0 | *20
 	self_hosted_workers: int & >=0 | *16
@@ -221,16 +262,30 @@ package schema
 	// naming no runner). Unset, on a fleet of several architectures they ask the labels
 	// every worker carries, so any host serves them; else the "standard" worker.
 	control_worker?: string
+	// Optional runner sizing and worker preference for the `detect` job.
+	detect?: #CiDetect
 	gate?:                bool | *false
 	collector_inventory?: bool | *false
+	boot_surface_confirmation?: {
+		command:               string
+		dumper_schema_version: string
+		fixture_profile:       string
+		authority?:            *"off" | "equality_only"
+		locked_env_file?:      string
+		locked_env_digest?:    string
+		worker?:               string
+		timeout_minutes?:      int & >0
+	}
 	plan_artifact?:       bool | *false
 	dispatch?:       *"static" | "work_stealing"
 	work_stealing?:  #WorkStealingConfig
 
 	// Global concurrency limits across the pipeline
 	concurrency?: {
-		max_parallel_jobs?:      int
-		hosted_control_reserve?: int & >=0
+		max_parallel_jobs?:                 int
+		hosted_control_reserve?:            int & >=0
+		hosted_early_producer_reserve?:     int & >=0 & <=2
+		hosted_early_producer_timeout_sec?: int & >0
 	}
 
 	// PR labels and branch prefixes that make a run skip the task cache, besides
@@ -322,6 +377,23 @@ package schema
 	// Default showcase/integration branch head in the remote cache that `auto_pull` and
 	// `enact reach store pull` consult alongside the current and default branches.
 	branch?: string
+	// Dedicated ephemeral PR-only remote cache bucket (isolated from the protected primary
+	// bucket) for same-repo PR result reuse and local dev read-only pre-push reuse.
+	pr?: #PrRemoteCache
+}
+
+// Dedicated ephemeral PR-only remote cache bucket configuration (`ci.remote_cache.pr`).
+#PrRemoteCache: {
+	secrets: {
+		bucket:                  string | *"R2_PR_BUCKET"
+		endpoint?:               string
+		access_key_id:           string | *"R2_PR_ACCESS_KEY_ID"
+		secret_access_key:       string | *"R2_PR_SECRET_ACCESS_KEY"
+		read_access_key_id?:     string
+		read_secret_access_key?: string
+	}
+	public_url?: string
+	ttl_days?:   int & >=1 & <=90 | *14
 }
 
 // enact and enve built from the repository's own sources: one CI job builds them into `bin/`
@@ -332,8 +404,9 @@ package schema
 	// The command putting `enact` and `enve` in place, run in bash from the
 	// repository root; it fails when no build matches the checkout.
 	fetch: string
-	// What the command reads (its sparse checkout).
-	inputs: [string, ...string]
+	// What the command reads (its sparse checkout). Empty with `dest: "job_local"` enables
+	// checkoutless gate and pre-checkout `enact ci checkout`.
+	inputs: [...string]
 	// Environment variables the command reads, each from the forge secret it names.
 	secrets?: [string]: string
 	// The fetch step's time limit, in minutes.
@@ -380,7 +453,20 @@ package schema
 		env?: [string]: string
 		outputs?: [...string]
 		workspaces?: [...string]
+		// Opt-in exact-key protected hosted Python virtualenv seed cache.
+		venv_seed?: #PythonVenvSeed
 	}
+}
+
+// Opt-in exact-key protected hosted Python virtualenv seed configuration.
+// Hosted consumers restore the exact key (no `restore-keys` fallback) outside `$UV_CACHE_DIR`
+// and skip `python_l1_cache` restore/save on a hit; `warm-hosted-caches` exports and saves
+// the seed strictly on protected default-branch runs.
+#PythonVenvSeed: {
+	enabled: bool | *true
+	// Additional repository-relative files hashed into the exact seed key
+	// (e.g. relocation/install scripts like "scripts/setup.sh").
+	key_files?: [...string]
 }
 
 // Declarative filesystem scope specification (sparse checkout cone & audit filtering).
