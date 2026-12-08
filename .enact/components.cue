@@ -310,6 +310,10 @@ pipeline: {
 			outputs: ["data", "data/**"]
 			inputs:  ["conf/defaults.ini"]
 		},
+		{
+			outputs: ["bin", "bin/**"]
+			inputs:  [".enact/ci.cue"]
+		},
 	], [
 		for _, p in plugins {
 			outputs: ["public/app/plugins/datasource/\(p.dir)/dist/**"]

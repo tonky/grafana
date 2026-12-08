@@ -44,6 +44,11 @@ package schema
 	// tree and these together: a change to either selects it, and both make its cache
 	// key. The component's checkout holds them, its dependents' checkouts don't.
 	watch_paths?: [...string]
+	// When true, this component observes watched paths (e.g. repo-wide structural lint)
+	// without claiming source ownership for Step 3 boot-surface eligibility. Its own
+	// selection and watch_paths are unchanged; if it is the only component matching a
+	// changed path, boot-surface eligibility still fails closed.
+	boot_surface_observer?: bool | *false
 	// component dependencies (accepting component references or string names)
 	depends_on?: [..._]
 
