@@ -21,6 +21,17 @@ grafana: services: enve.profiles.dev.services & {
 pipeline: schema.#Pipeline & {
 	name:        "grafana"
 	description: "Grafana: Go backend, pnpm-workspace frontend, database integration suites"
+	resource_forecast: {
+		mode:          "bounded"
+		memory_margin: 1.10
+		cpu_margin:    1.25
+		min_attempts:  3
+		min: {cpus: 1.0, memory_mb: 2048}
+		max: {cpus: 8.0, memory_mb: 16384}
+	}
+	env: {
+		ENACT_PR_PASS_REUSE: "on"
+	}
 	workspace_scope: {
 		include: [".enact", "cue.mod", "enve.cue", "enve.lock", "helpers"]
 		// Per-revision generated integration test inventory: excluded from component change
@@ -43,14 +54,14 @@ pipeline: schema.#Pipeline & {
 	ci: {
 		gate:           true
 		soft_placement: {fallback_seconds: 15}
-		scheduler: {makespan_tolerance: 1.05, default_task_sec: 180}
+		scheduler: {makespan_tolerance: 1.05, default_task_sec: 180, max_matrix_size: 128}
 		history: {workflow: ".github/workflows/ci.yml"}
 		diagnostic_paths: [
 			".enact/state/diagnostics/grafana-e2e/*/results/**",
 			".enact/state/diagnostics/grafana-e2e/*/grafana-server.log",
 		]
 		rerun: {labels: ["rerun", "showcase"], branch_prefixes: ["showcase/"]}
-		concurrency: max_parallel_jobs: 40
+		concurrency: max_parallel_jobs: 64
 		remote_cache: {
 			secrets: {
 				bucket:                 "R2_BUCKET"
@@ -65,33 +76,37 @@ pipeline: schema.#Pipeline & {
 			branch:     "enact"
 		}
 		binaries: {
-			inputs: [".enact/ci.cue"]
+			dest:   "job_local"
+			inputs: []
 			fetch: """
 				set -euo pipefail
-				arch="$(uname -m)"
-				case "$arch" in
-				  x86_64|amd64)
-				    arch="x86_64"
-				    S_enact="54e8970e168af309e92b3fde131322386a8e9cce30a05875172092f8a7ad93da"
-				    S_enve="7180ed5031992354190f1378012af6817391dbe3a61892c9d102c84dbfa05f5a"
-				    S_loader="bec890691f7e91321445f8bc35bd4df022a8979213ed8a6862254a8a01582686"
-				    ;;
-				  aarch64|arm64)
-				    arch="aarch64"
-				    S_enact="e660c0d7d684ced27fecd7975716d8f648091fb0ae21f6bc15c52f925c159caf"
-				    S_enve="d78635dbc6e4b4b53a1513803adc8820bd35a6502cc2b338b48619423d6b155c"
-				    S_loader="44c8ad37bbf888e130d43bc135ab731ce3f283ab13aa90f53d46a93f3fff66e3"
-				    ;;
-				  *) echo "unsupported arch: $arch" >&2; exit 1 ;;
+				case "$(uname -m)" in
+				  aarch64|arm64) P=linux-aarch64; S_enact="d225b273bab85f2ea24dbbdb2e8095effc9a0eb5f9bb808f6f2c421000b97e70"; S_enve="d78635dbc6e4b4b53a1513803adc8820bd35a6502cc2b338b48619423d6b155c"; S_loader="44c8ad37bbf888e130d43bc135ab731ce3f283ab13aa90f53d46a93f3fff66e3" ;;
+				  *) P=linux-x86_64; S_enact="be7bed621761267b52f44a15b621159860be32b06f391eec143d16ff919eca8d"; S_enve="7180ed5031992354190f1378012af6817391dbe3a61892c9d102c84dbfa05f5a"; S_loader="443a11e7ed9c3ada928acdc2a6adf1f0f13cffbce8a14809f3690e01bd293d15" ;;
 				esac
-				mkdir -p "bin/linux-${arch}"
-				tag="enact-bin-2bc89c6fa79400c0"
+				tag="enact-bin-e9fa9d4b856b23c2"
 				base="https://github.com/tonky/grafana/releases/download/$tag"
-				curl -fsSL --retry 4 --retry-all-errors --retry-delay 2 --connect-timeout 20 --max-time 120 "$base/enact-linux-${arch}" -o "bin/linux-${arch}/enact"
-				curl -fsSL --retry 4 --retry-all-errors --retry-delay 2 --connect-timeout 20 --max-time 120 "$base/enve-linux-${arch}" -o "bin/linux-${arch}/enve"
-				curl -fsSL --retry 4 --retry-all-errors --retry-delay 2 --connect-timeout 20 --max-time 120 "$base/enact-ebpf-loader-linux-${arch}" -o "bin/linux-${arch}/enact-ebpf-loader"
-				printf '%s  %s\n%s  %s\n%s  %s\n' "$S_enact" "bin/linux-${arch}/enact" "$S_enve" "bin/linux-${arch}/enve" "$S_loader" "bin/linux-${arch}/enact-ebpf-loader" | sha256sum -c --quiet -
-				chmod +x "bin/linux-${arch}/enact" "bin/linux-${arch}/enve" "bin/linux-${arch}/enact-ebpf-loader"
+				dest="${ENACT_BINARIES_DIR:?}/$P"
+				mkdir -p "$dest"
+				bins=(enact enve enact-ebpf-loader)
+				verify_bins() { printf '%s  %s\\n%s  %s\\n%s  %s\\n' "$S_enact" "$1/enact" "$S_enve" "$1/enve" "$S_loader" "$1/enact-ebpf-loader" | sha256sum -c --quiet -; }
+				dl() { for b in "${bins[@]}"; do curl -fsSL --retry 4 --retry-all-errors --retry-delay 2 --connect-timeout 20 --max-time 120 "$base/$b-$P" -o "$1/$b$2"; done; }
+				if [ -n "${ENACT_HOST_CACHE:-}" ] && [ -d "$ENACT_HOST_CACHE" ]; then
+				  cdir="$ENACT_HOST_CACHE/shared/enact-bin/$tag/$P"
+				  mkdir -p "$cdir"
+				  ( flock -x 9
+				    if [ ! -f "$cdir/.complete" ] || ! verify_bins "$cdir"; then
+				      rm -f "$cdir/.complete"
+				      dl "$cdir" .tmp
+				      for b in "${bins[@]}"; do chmod +x "$cdir/$b.tmp" && mv -f "$cdir/$b.tmp" "$cdir/$b"; done
+				      verify_bins "$cdir" && touch "$cdir/.complete"
+				    fi
+				  ) 9>"$cdir/.lock"
+				  cp -p "$cdir/enact" "$cdir/enve" "$cdir/enact-ebpf-loader" "$dest/"
+				else
+				  dl "$dest" "" && chmod +x "$dest/enact" "$dest/enve" "$dest/enact-ebpf-loader"
+				fi
+				verify_bins "$dest"
 				"""
 		}
 		allow_broad: branch_prefixes: ["mirror-broad/"]
@@ -123,8 +138,8 @@ pipeline: schema.#Pipeline & {
 						label_prefix:       "tonky-ci"
 						cpu_step:           1
 						memory_step_mb:     1024
-						runtime_reserve_mb: 2048
-						min: {cpus: 1, memory_mb: 4096}
+						runtime_reserve_mb: 1024
+						min: {cpus: 1, memory_mb: 2048}
 						max: {cpus: 6, memory_mb: 13312}
 						control: {cpus: 2, memory_mb: 6144}
 					}
@@ -144,8 +159,8 @@ pipeline: schema.#Pipeline & {
 						label_prefix:       "tonky-ci"
 						cpu_step:           1
 						memory_step_mb:     1024
-						runtime_reserve_mb: 2048
-						min: {cpus: 1, memory_mb: 4096}
+						runtime_reserve_mb: 1024
+						min: {cpus: 1, memory_mb: 2048}
 						max: {cpus: 6, memory_mb: 13312}
 						control: {cpus: 2, memory_mb: 6144}
 					}
@@ -161,8 +176,8 @@ pipeline: schema.#Pipeline & {
 						label_prefix:       "tonky-ci"
 						cpu_step:           1
 						memory_step_mb:     1024
-						runtime_reserve_mb: 2048
-						min: {cpus: 1, memory_mb: 4096}
+						runtime_reserve_mb: 1024
+						min: {cpus: 1, memory_mb: 2048}
 						max: {cpus: 8, memory_mb: 8192}
 						control: {cpus: 2, memory_mb: 6144}
 					}

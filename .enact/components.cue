@@ -440,7 +440,7 @@ pipeline: {
 			environment_file: ".enact/env/go/enve.cue"
 			watch_paths: [for m in baseModules {"\(m)/**"}]
 			depends_on:  ["go-root"]
-			resources:        {cpus: 4, memory_mb: 8192}
+			resources:        {cpus: 4, memory_mb: 4096}
 			shards:           2
 			recorder:         "trace"
 			record_resources: {cpus: 2, memory_mb: 4096}
@@ -505,8 +505,8 @@ pipeline: {
 				watch_paths:     list.Concat([backendSources, databaseSetup[db]])
 				depends_on:      ["go-root", "base"]
 				workspace_scope: include: backendTrees
-				resources:       {cpus: [if db == "sqlite" {4}, 2][0], memory_mb: [if db == "sqlite" {8192}, 4096][0]}
-				shards:          8
+				resources:       {cpus: [if db == "sqlite" {2}, 1][0], memory_mb: [if db == "postgres" {4096}, 6144][0]}
+				shards:          [if db == "sqlite" {8}, 16][0]
 				if db == "sqlite" {
 					recorder:         "trace"
 					record_resources: {cpus: 1.5, memory_mb: 6144}
@@ -642,7 +642,7 @@ pipeline: {
 			workspace_scope: include: [
 				"docs/sources/visualizations/panels-visualizations/query-transform-data/transform-data/index.md",
 			]
-			resources:  {cpus: 4, memory_mb: 8192}
+			resources:  {cpus: 4, memory_mb: 5120}
 			shards:     8
 			jobs: lint: (frontendLint & {
 				_up: ""
@@ -721,11 +721,12 @@ pipeline: {
 			environment_file: ".enact/env/e2e/enve.cue"
 			watch_paths: ["e2e-playwright/**", "playwright.config.ts", "playwright.storybook.config.ts", "helpers/playwright.sh", "helpers/e2e-build.sh"]
 			depends_on:  ["backend", "frontend", "@grafana-plugins/grafana-azure-monitor-datasource", "@grafana-plugins/grafana-testdata-datasource", "@grafana-plugins/graphite"]
-			resources:   {cpus: 4, memory_mb: 8192}
+			resources:   {cpus: 4, memory_mb: 7168}
 			shards:      20
 			jobs: {
 				lint: (frontendLint & {_up: "../"}).out
 				build: {
+					worker:   "github"
 					services: false, resources: {cpus: 4, memory_mb: 10240}
 					outputs: {
 						paths: ["bin/grafana", "public/build", "public/build-swagger", "public/app/plugins/datasource/*/dist", "e2e-playwright/test-plugins/*/dist"]
