@@ -62,9 +62,10 @@ let shellcheckVerify = {
 let goLint = {
 	_more: *[] | [...{}]
 	out: {
-		direct:    true
-		resources: {cpus: 3, memory_mb: 10240}
-		tasks:     list.Concat([[{command: "helpers/go-lint.sh {changed_files}", filter: {include: ["**/*.go"], on_empty: "skip"}, timeout: "20m"}], _more])
+		direct:        true
+		pr_pass_reuse: true
+		resources:     {cpus: 3, memory_mb: 10240}
+		tasks:         list.Concat([[{command: "helpers/go-lint.sh {changed_files}", filter: {include: ["**/*.go"], on_empty: "skip"}, timeout: "20m"}], _more])
 	}
 }
 
@@ -98,9 +99,12 @@ let databaseDeps = {
 
 let jestTest = {
 	_up: string
-	out: {command: "\(_up)helpers/jest.sh \(_up). {shard_index} {shard_total} . -- {relative_targets}", timeout: "30m"}
+	out: {
+		pr_pass_reuse: true
+		tasks: [{command: "\(_up)helpers/jest.sh \(_up). {shard_index} {shard_total} . -- {relative_targets}", timeout: "30m"}]
+	}
 }
-let jestResources = {cpus: 2, memory_mb: 6144}
+let jestResources = {cpus: 2, memory_mb: 3072}
 
 let jestScope = {
 	_root:    string
@@ -169,9 +173,10 @@ let frontendLint = {
 	_up:   string
 	_more: *[] | [...{}]
 	out: {
-		direct:    true
-		resources: {cpus: 2, memory_mb: 6144}
-		tasks:     list.Concat([[{command: "\(_up)helpers/frontend-lint.sh {relative_changed_files}", filter: {include: ["**/*.{ts,tsx,js,jsx,mjs,cjs,json,scss,md,mdx}"], on_empty: "skip"}}], _more])
+		direct:        true
+		pr_pass_reuse: true
+		resources:     {cpus: 2, memory_mb: 6144}
+		tasks:         list.Concat([[{command: "\(_up)helpers/frontend-lint.sh {relative_changed_files}", filter: {include: ["**/*.{ts,tsx,js,jsx,mjs,cjs,json,scss,md,mdx}"], on_empty: "skip"}}], _more])
 	}
 }
 
@@ -231,10 +236,11 @@ let circularDepsVerify = {
 }
 
 let tscJob = {
-	_command:  string
-	direct:    true
-	resources: {cpus: 2, memory_mb: 6144}
-	tasks:     [{command: _command, timeout: "20m"}]
+	_command:      string
+	direct:        true
+	pr_pass_reuse: true
+	resources:     {cpus: 2, memory_mb: 6144}
+	tasks:         [{command: _command, timeout: "20m"}]
 }
 
 let packages = {
@@ -383,7 +389,7 @@ pipeline: {
 				"hack", "tools", "scripts", ".citools", "embed.go",
 			]
 			jobs: lint: {
-				direct: true, resources: {cpus: 4, memory_mb: 8192}
+				direct: true, pr_pass_reuse: true, resources: {cpus: 4, memory_mb: 8192}
 				tasks: [
 					{name: "modowners", command: "go run scripts/modowners/modowners.go check go.mod", filter: {include: ["go.mod", "scripts/modowners/**"], on_empty: "skip"}, timeout: "5m"},
 					(goWorkspaceVerify & {_include: ["go.mod", "go.sum", "go.work", "go.work.sum", "scripts/go-workspace/**"]}).out,
@@ -433,7 +439,7 @@ pipeline: {
 				]
 			}).out
 			jobs: typecheck: {
-				direct: true, resources: {cpus: 2, memory_mb: 6144}
+				direct: true, pr_pass_reuse: true, resources: {cpus: 2, memory_mb: 6144}
 				tasks: [
 					{name: "typecheck:smoke", command: "pnpm run typecheck:smoke", filter: {include: ["tsconfig.smoke.json", "scripts/tsconfig.base.json", "scripts/cuj-smoke.ts"], on_empty: "skip"}, timeout: "5m"},
 					{name: "typecheck:rspack", command: "pnpm exec tsc --noEmit -p scripts/rspack/tsconfig.json", filter: {include: ["scripts/rspack/**", "scripts/tsconfig.base.json", "tsconfig.json"], on_empty: "skip"}, timeout: "5m"},
@@ -447,17 +453,17 @@ pipeline: {
 			environment_file: ".enact/env/go/enve.cue"
 			watch_paths: [for m in baseModules {"\(m)/**"}]
 			depends_on:  ["go-root"]
-			resources:        {cpus: 4, memory_mb: 4096}
+			resources:        {cpus: 4, memory_mb: 2048}
 			shards:           2
 			recorder:         "trace"
-			record_resources: {cpus: 2, memory_mb: 4096}
+			record_resources: {cpus: 2, memory_mb: 2048}
 			jobs: lint: (goLint & {
 				_more: [
 					(goWorkspaceVerify & {_include: [for m in baseModules {"\(m)/go.{mod,sum}"}]}).out,
 					{name: "k8s-codegen", command: "helpers/k8s-codegen.sh --common", filter: {include: ["pkg/apimachinery/apis/**", "pkg/apimachinery/generated/**"], on_empty: "skip"}, timeout: "10m"},
 				]
 			}).out
-			test: {command: "helpers/go-test.sh base {shard_index} {shard_total} @{targets_file}", timeout: "30m"}
+			jobs: test: {pr_pass_reuse: true, tasks: [{command: "helpers/go-test.sh base {shard_index} {shard_total} @{targets_file}", timeout: "30m"}]}
 			target_scope: {
 				fallback:           "none"
 				tests:              [for m in baseModules {"\(m)/**/*_test.go"}]
@@ -495,7 +501,7 @@ pipeline: {
 					{name: "k8s-codegen", command: "helpers/k8s-codegen.sh {changed_files}", filter: {include: ["pkg/apis/**", "pkg/apimachinery/apis/**", "pkg/generated/**", "apps/*/pkg/{apis,generated}/**", "apps/alerting/*/pkg/{apis,generated}/**", "apps/*/kinds/**", "apps/alerting/*/kinds/**"], on_empty: "skip"}, timeout: "15m"},
 				]
 			}).out
-			test: {command: "helpers/go-test.sh backend {shard_index} {shard_total} @{targets_file}", timeout: "45m"}
+			jobs: test: {pr_pass_reuse: true, tasks: [{command: "helpers/go-test.sh backend {shard_index} {shard_total} @{targets_file}", timeout: "45m"}]}
 			target_scope: {
 				fallback:           "none"
 				tests:              ["{pkg,apps}/**/*_test.go"]
@@ -532,7 +538,7 @@ pipeline: {
 					record_resources: {cpus: 1.5, memory_mb: 6144}
 				}
 				services: dbServices
-				test:     {command: "helpers/go-test.sh integration {shard_index} {shard_total} @{targets_file}", timeout: "60m", if db != "sqlite" {env: GRAFANA_TEST_DB: db}}
+				jobs: test: {pr_pass_reuse: true, tasks: [{command: "helpers/go-test.sh integration {shard_index} {shard_total} @{targets_file}", timeout: "60m", if db != "sqlite" {env: GRAFANA_TEST_DB: db}}]}
 				target_scope: {
 					fallback:   "none"
 					tests:      _integrationTests
@@ -579,11 +585,12 @@ pipeline: {
 					// (which cannot be in depends_on for lower packages like @grafana/data without
 					// closing a cycle through @grafana/runtime).
 					workspace_scope: include: ["packages/grafana-test-utils"]
-					recorder:     "own_linux"
-					recorded_by:  ["enact-node"]
-					test:         (jestTest & {_up: "../../"}).out
-					shards:       p.shards
-					target_scope: (jestScope & {_root: "packages/\(p.dir)"}).out
+					recorder:         "own_linux"
+					recorded_by:      ["enact-node"]
+					record_resources: jestResources
+					jobs: test:       (jestTest & {_up: "../../"}).out
+					shards:           p.shards
+					target_scope:     (jestScope & {_root: "packages/\(p.dir)"}).out
 				}
 			}
 		}
@@ -591,8 +598,9 @@ pipeline: {
 		"@grafana/test-utils": {
 			title: "@grafana/test-utils package", technology: "typescript", root: "packages/grafana-test-utils"
 			environment_file: ".enact/env/js/enve.cue"
-			depends_on: ["js-root", "@grafana/api-clients", "@grafana/runtime"]
-			resources:  jestResources
+			depends_on:       ["js-root", "@grafana/api-clients", "@grafana/runtime"]
+			resources:        jestResources
+			record_resources: jestResources
 			jobs: typecheck: tscJob & {_command: "pnpm run typecheck"}
 			jobs: lint: (frontendLint & {
 				_up: "../../"
@@ -600,9 +608,9 @@ pipeline: {
 					(circularDepsVerify & {_include: ["packages/grafana-test-utils/**/*.{ts,tsx}"]}).out,
 				]
 			}).out
+			jobs: test: {pr_pass_reuse: true, tasks: [{command: "../../helpers/jest.sh . {shard_index} {shard_total} . -- {relative_targets}", timeout: "20m"}]}
 			recorder:     "own_linux"
 			recorded_by:  ["enact-node"]
-			test:         {command: "../../helpers/jest.sh . {shard_index} {shard_total} . -- {relative_targets}", timeout: "20m"}
 			target_scope: (jestScope & {_root: "packages/grafana-test-utils", _project: "packages/grafana-test-utils"}).out
 		}
 
@@ -633,12 +641,13 @@ pipeline: {
 						],
 					])
 				}).out
-				shards:       p.shards
-				resources:    jestResources
+				shards:           p.shards
+				resources:        jestResources
+				record_resources: jestResources
 				workspace_scope: include: ["packages/grafana-test-utils"]
+				jobs: test: {pr_pass_reuse: true, tasks: [{command: "../../../../../helpers/jest.sh . {shard_index} {shard_total} . -- {relative_targets}", timeout: "20m"}]}
 				recorder:     "own_linux"
 				recorded_by:  ["enact-node"]
-				test:         {command: "../../../../../helpers/jest.sh . {shard_index} {shard_total} . -- {relative_targets}", timeout: "20m"}
 				target_scope: (jestScope & {_root: "public/app/plugins/datasource/\(p.dir)", _project: "public/app/plugins/datasource/\(p.dir)"}).out
 			}
 		}
@@ -682,16 +691,16 @@ pipeline: {
 				]
 			}).out
 			jobs: typecheck: {
-				direct: true, resources: {cpus: 4, memory_mb: 9216}
+				direct: true, pr_pass_reuse: true, resources: {cpus: 4, memory_mb: 9216}
 				tasks: [
 					{command: "pnpm exec tsc --noEmit", timeout: "30m"},
 					{name: "typecheck:smoke", command: "pnpm run typecheck:smoke", filter: {include: ["public/app/core/journeys/__smoke__/**/*.ts", "public/app/core/journeys/*.smoke.ts"], on_empty: "skip"}, timeout: "5m"},
 				]
 			}
+			jobs: test:       {pr_pass_reuse: true, tasks: [{command: "helpers/jest.sh . {shard_index} {shard_total} \(frontendTests) -- @{targets_file}", timeout: "45m"}]}
 			recorder:         "own_linux"
 			recorded_by:      ["enact-node"]
 			record_resources: {cpus: 1.5, memory_mb: 3072}
-			test:             {command: "helpers/jest.sh . {shard_index} {shard_total} \(frontendTests) -- @{targets_file}", timeout: "45m"}
 			target_scope: {
 				fallback:         "none"
 				select_in_job:    true
@@ -724,7 +733,7 @@ pipeline: {
 			resources:        {cpus: 4, memory_mb: 8192}
 			recorder:         "own_linux"
 			record_resources: {cpus: 2, memory_mb: 6144}
-			test:             {command: "helpers/dashboard-golden.sh {targets}", timeout: "20m"}
+			jobs: test:       {pr_pass_reuse: true, tasks: [{command: "helpers/dashboard-golden.sh {targets}", timeout: "20m"}]}
 			target_scope: {
 				fallback: "none", tests: goldenTests
 				rules: [
@@ -754,7 +763,7 @@ pipeline: {
 					}
 					tasks: [{command: "../helpers/e2e-build.sh", timeout: "40m"}]
 				}
-				test: {technology: "typescript", needs: ["build"], tasks: [{command: "../helpers/playwright.sh {shard_index} {shard_total} {relative_targets}", timeout: "45m"}]}
+				test: {technology: "typescript", needs: ["build"], pr_pass_reuse: true, tasks: [{command: "../helpers/playwright.sh {shard_index} {shard_total} {relative_targets}", timeout: "45m"}]}
 			}
 			workspace_scope: {
 				include:              ["e2e-playwright", "playwright.config.ts", "playwright.storybook.config.ts", "conf", "devenv", "emails", "public", "packages", "scripts", "pkg", "apps", "kinds", "embed.go", "Makefile", "go.mod", "go.sum", "go.work", "go.work.sum"]
@@ -797,7 +806,7 @@ pipeline: {
 			]
 			depends_on: ["root"]
 			jobs: lint: {
-				direct: true, resources: {cpus: 1, memory_mb: 2048}
+				direct: true, pr_pass_reuse: true, resources: {cpus: 1, memory_mb: 2048}
 				tasks: [(shellcheckVerify).out]
 			}
 		}
