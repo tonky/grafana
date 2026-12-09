@@ -12,4 +12,8 @@ func TestReverse(t *testing.T) {
 	if diff := cmp.Diff([]int{5, 4, 3, 2, 1}, Reverse(input)); diff != "" {
 		t.Errorf("Result mismatch (-want +got):\n%s", diff)
 	}
+
+	if diff := cmp.Diff([]int{}, Reverse([]int{})); diff != "" {
+		t.Errorf("Empty slice mismatch (-want +got):\n%s", diff)
+	}
 }
