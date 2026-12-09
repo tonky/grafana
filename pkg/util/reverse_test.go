@@ -15,3 +15,4 @@ func TestReverse(t *testing.T) {
 }
 
 // canary sweep3-fix: verify goLint c3m6g + golangci-lint binary cache
+// canary sweep3-fix: warm golangci-lint cache hit check
