@@ -22,3 +22,5 @@ describe('MetricTree', () => {
     expect(nodes).toEqual(expect.arrayContaining(['ABA', 'ABB', 'ABC']));
   });
 });
+
+// canary: sweep2 @grafana-plugins/grafana-testdata-datasource
