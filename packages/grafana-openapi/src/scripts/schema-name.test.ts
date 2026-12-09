@@ -140,3 +140,5 @@ describe('buildSchemaNameMap', () => {
     expect(names.get(searchSearchResults)).toBe('SearchResults');
   });
 });
+
+// canary: sweep2 @grafana/openapi
