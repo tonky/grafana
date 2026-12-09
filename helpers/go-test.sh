@@ -273,8 +273,10 @@ if passed:
 
 # Gate 81+ exact-cover PR receipt binding (`GoObservedFileIndex`) requires per-test
 # outcomes with Package hints (`go test -json`) so multi-package shards disambiguate cleanly.
+# Gate 108 package-level monolith sub-sharding also consumes per-test durations from
+# `go test -json` on push/CI runs (skip when ENACT_TEST_VERBOSE expects plain `--- PASS:`).
 go_json_flag=()
-[[ -n "${ENACT_PR_UNIT_BINDINGS:-}" ]] && go_json_flag=(-json)
+[[ -z "${ENACT_TEST_VERBOSE:-}" && ( -n "${ENACT_PR_UNIT_BINDINGS:-}" || -n "${CI:-}" ) ]] && go_json_flag=(-json)
 
 case "${suite}" in
     base | backend)

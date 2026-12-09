@@ -255,7 +255,11 @@ package schema
 
 // Global CI execution & capacity configuration
 #CiConfig: {
-	soft_placement?: {fallback_seconds: *15 | int & >=1 & <=15}
+	soft_placement?: {
+		fallback_seconds:               *15 | int & >=1 & <=15
+		arch_neutral_fallback_seconds?: int & >=1 & <=15
+		ranked_fallback?:               bool | *false
+	}
 	history?: #CiHistory
 	// Available worker / runner types in the CI environment
 	workers?: [string]: #WorkerSpec

@@ -352,10 +352,10 @@ jobs:
       run: |
         set -euo pipefail
         case "$(uname -m)" in
-          aarch64|arm64) P=linux-aarch64; S_enact="08cdfe33ccfee7d868249103d849b986cf1fdbb993e185c6ef22db47d3b0746b"; S_enve="d78635dbc6e4b4b53a1513803adc8820bd35a6502cc2b338b48619423d6b155c"; S_loader="44c8ad37bbf888e130d43bc135ab731ce3f283ab13aa90f53d46a93f3fff66e3" ;;
-          *) P=linux-x86_64; S_enact="eae82383dd2c3d290c03b5e65c53f3a78fe4e460e6f437411848552ac3d06739"; S_enve="7180ed5031992354190f1378012af6817391dbe3a61892c9d102c84dbfa05f5a"; S_loader="6a54e1dd5bfeeb7893ca5bc5189e72a8401e72ad1130002a6f2719b2eee30ca2" ;;
+          aarch64|arm64) P=linux-aarch64; S_enact="cb8e4bd2914c39a0c5c65342c0ae37ea6a8c1afda8a694dc5609107385eb6ba8"; S_enve="d78635dbc6e4b4b53a1513803adc8820bd35a6502cc2b338b48619423d6b155c"; S_loader="44c8ad37bbf888e130d43bc135ab731ce3f283ab13aa90f53d46a93f3fff66e3" ;;
+          *) P=linux-x86_64; S_enact="3abc7ee02536ca13ef0dc18e782dba49f7044e5113f2f8e16dc7d239fb0d6451"; S_enve="7180ed5031992354190f1378012af6817391dbe3a61892c9d102c84dbfa05f5a"; S_loader="c9a451a0e759000863e1ba5368b69156aaf54831e4f4a663e7948ec0b0cddb5d" ;;
         esac
-        tag="enact-bin-f58e3f0fba0206b4"
+        tag="enact-bin-c9eba4cf9f0297b1"
         base="https://github.com/tonky/grafana/releases/download/$tag"
         dest="${ENACT_BINARIES_DIR:?}/$P"
         mkdir -p "$dest"
@@ -877,10 +877,10 @@ jobs:
       run: |
         set -euo pipefail
         case "$(uname -m)" in
-          aarch64|arm64) P=linux-aarch64; S_enact="08cdfe33ccfee7d868249103d849b986cf1fdbb993e185c6ef22db47d3b0746b"; S_enve="d78635dbc6e4b4b53a1513803adc8820bd35a6502cc2b338b48619423d6b155c"; S_loader="44c8ad37bbf888e130d43bc135ab731ce3f283ab13aa90f53d46a93f3fff66e3" ;;
-          *) P=linux-x86_64; S_enact="eae82383dd2c3d290c03b5e65c53f3a78fe4e460e6f437411848552ac3d06739"; S_enve="7180ed5031992354190f1378012af6817391dbe3a61892c9d102c84dbfa05f5a"; S_loader="6a54e1dd5bfeeb7893ca5bc5189e72a8401e72ad1130002a6f2719b2eee30ca2" ;;
+          aarch64|arm64) P=linux-aarch64; S_enact="cb8e4bd2914c39a0c5c65342c0ae37ea6a8c1afda8a694dc5609107385eb6ba8"; S_enve="d78635dbc6e4b4b53a1513803adc8820bd35a6502cc2b338b48619423d6b155c"; S_loader="44c8ad37bbf888e130d43bc135ab731ce3f283ab13aa90f53d46a93f3fff66e3" ;;
+          *) P=linux-x86_64; S_enact="3abc7ee02536ca13ef0dc18e782dba49f7044e5113f2f8e16dc7d239fb0d6451"; S_enve="7180ed5031992354190f1378012af6817391dbe3a61892c9d102c84dbfa05f5a"; S_loader="c9a451a0e759000863e1ba5368b69156aaf54831e4f4a663e7948ec0b0cddb5d" ;;
         esac
-        tag="enact-bin-f58e3f0fba0206b4"
+        tag="enact-bin-c9eba4cf9f0297b1"
         base="https://github.com/tonky/grafana/releases/download/$tag"
         dest="${ENACT_BINARIES_DIR:?}/$P"
         mkdir -p "$dest"
@@ -1257,7 +1257,7 @@ jobs:
         fi
         echo "enact-gate: all required stages passed"
       env:
-        ENACT_GATE_BINARY_DIGESTS_JSON: "{\"aarch64-linux\":\"sha256:08cdfe33ccfee7d868249103d849b986cf1fdbb993e185c6ef22db47d3b0746b\",\"x86_64-linux\":\"sha256:eae82383dd2c3d290c03b5e65c53f3a78fe4e460e6f437411848552ac3d06739\"}"
+        ENACT_GATE_BINARY_DIGESTS_JSON: "{\"aarch64-linux\":\"sha256:cb8e4bd2914c39a0c5c65342c0ae37ea6a8c1afda8a694dc5609107385eb6ba8\",\"x86_64-linux\":\"sha256:3abc7ee02536ca13ef0dc18e782dba49f7044e5113f2f8e16dc7d239fb0d6451\"}"
         ENACT_GATE_DETECT_RESULT: ${{ needs.detect.result }}
         ENACT_GATE_EMPTY_PLAN: ${{ needs.detect.outputs.empty_plan }}
         ENACT_GATE_EXPECTED: ${{ needs.detect.outputs.gate_expected }}
@@ -1307,11 +1307,7 @@ jobs:
     needs:
     - detect
     if: ${{ !(github.event_name == 'workflow_dispatch' && inputs.seed_caches == 'true') && (needs.detect.outputs.stage_work == '' || fromJson(needs.detect.outputs.stage_work)['preflight'].has_work != false) }}
-    runs-on:
-    - self-hosted
-    - Linux
-    - tonky-ci
-    - tonky-ci-c6m11g
+    runs-on: ${{ needs.detect.outputs.stage_work != '' && fromJson(needs.detect.outputs.stage_work)['preflight'].runs_on || fromJson('["self-hosted","Linux","tonky-ci","tonky-ci-c6m11g"]') }}
     timeout-minutes: 90
     steps:
     - name: Probe Runner Caches
@@ -1336,10 +1332,10 @@ jobs:
       run: |
         set -euo pipefail
         case "$(uname -m)" in
-          aarch64|arm64) P=linux-aarch64; S_enact="08cdfe33ccfee7d868249103d849b986cf1fdbb993e185c6ef22db47d3b0746b"; S_enve="d78635dbc6e4b4b53a1513803adc8820bd35a6502cc2b338b48619423d6b155c"; S_loader="44c8ad37bbf888e130d43bc135ab731ce3f283ab13aa90f53d46a93f3fff66e3" ;;
-          *) P=linux-x86_64; S_enact="eae82383dd2c3d290c03b5e65c53f3a78fe4e460e6f437411848552ac3d06739"; S_enve="7180ed5031992354190f1378012af6817391dbe3a61892c9d102c84dbfa05f5a"; S_loader="6a54e1dd5bfeeb7893ca5bc5189e72a8401e72ad1130002a6f2719b2eee30ca2" ;;
+          aarch64|arm64) P=linux-aarch64; S_enact="cb8e4bd2914c39a0c5c65342c0ae37ea6a8c1afda8a694dc5609107385eb6ba8"; S_enve="d78635dbc6e4b4b53a1513803adc8820bd35a6502cc2b338b48619423d6b155c"; S_loader="44c8ad37bbf888e130d43bc135ab731ce3f283ab13aa90f53d46a93f3fff66e3" ;;
+          *) P=linux-x86_64; S_enact="3abc7ee02536ca13ef0dc18e782dba49f7044e5113f2f8e16dc7d239fb0d6451"; S_enve="7180ed5031992354190f1378012af6817391dbe3a61892c9d102c84dbfa05f5a"; S_loader="c9a451a0e759000863e1ba5368b69156aaf54831e4f4a663e7948ec0b0cddb5d" ;;
         esac
-        tag="enact-bin-f58e3f0fba0206b4"
+        tag="enact-bin-c9eba4cf9f0297b1"
         base="https://github.com/tonky/grafana/releases/download/$tag"
         dest="${ENACT_BINARIES_DIR:?}/$P"
         mkdir -p "$dest"
@@ -1441,9 +1437,13 @@ jobs:
             echo "stage_needs_node=${ENACT_DETECT_STAGE_NEEDS_NODE:-false}"
             echo "stage_needs_python=${ENACT_DETECT_STAGE_NEEDS_PYTHON:-false}"
           } >> "$GITHUB_OUTPUT"
+          if [ -n "${ENACT_DETECT_STAGE_CAP_SRC:-}" ]; then
+            echo "Stage sizing for [preflight]: cap_src=${ENACT_DETECT_STAGE_CAP_SRC} cpus=${ENACT_DETECT_STAGE_CPUS:-unknown} memory_mb=${ENACT_DETECT_STAGE_MEMORY_MB:-unknown}"
+          fi
           echo "Reused detect stage plan for [preflight]"
           exit 0
         fi
+        echo "Stage sizing for [preflight]: cap_src=static_fallback (detect stage_work unavailable)"
         RESOLVED=$(enact ci resolve-base) || exit
         eval "$RESOLVED"
         PLAN_ARGS=()
@@ -1461,7 +1461,10 @@ jobs:
         ENACT_CACHE_OUTCOMES_FILE: ${{ runner.temp }}/enact-cache-outcomes.jsonl
         ENACT_CONTROL_PIN_REQUIRED: ${{ inputs.control_pin_required }}
         ENACT_DEFAULT_BRANCH: ${{ github.event.repository.default_branch || 'master' }}
+        ENACT_DETECT_STAGE_CAP_SRC: ${{ needs.detect.outputs.stage_work != '' && fromJson(needs.detect.outputs.stage_work)['preflight'].cap_src || '' }}
+        ENACT_DETECT_STAGE_CPUS: ${{ needs.detect.outputs.stage_work != '' && fromJson(needs.detect.outputs.stage_work)['preflight'].cpus || '' }}
         ENACT_DETECT_STAGE_HAS_WORK: ${{ needs.detect.outputs.stage_work != '' && fromJson(needs.detect.outputs.stage_work)['preflight'].has_work || '' }}
+        ENACT_DETECT_STAGE_MEMORY_MB: ${{ needs.detect.outputs.stage_work != '' && fromJson(needs.detect.outputs.stage_work)['preflight'].memory_mb || '' }}
         ENACT_DETECT_STAGE_NEEDS_NODE: ${{ needs.detect.outputs.stage_work != '' && fromJson(needs.detect.outputs.stage_work)['preflight'].needs_node || '' }}
         ENACT_DETECT_STAGE_NEEDS_PYTHON: ${{ needs.detect.outputs.stage_work != '' && fromJson(needs.detect.outputs.stage_work)['preflight'].needs_python || '' }}
         ENACT_DETECT_STAGE_WORK: ${{ needs.detect.outputs.stage_work != '' && toJson(fromJson(needs.detect.outputs.stage_work)['preflight']) || '' }}
@@ -1478,7 +1481,7 @@ jobs:
         ENACT_PIN_REACH_MAP_SHA256: ${{ inputs.pin_reach_map_sha256 }}
         ENACT_R2_BUCKET: ${{ secrets.R2_BUCKET || env.R2_BUCKET }}
         ENACT_REACH_PULLED: "1"
-        ENACT_RUNNER_ALLOCATION: "{\"cpus\":6.0,\"memory_mb\":11264,\"runtime_reserve_mb\":1024}"
+        ENACT_RUNNER_ALLOCATION: ${{ needs.detect.outputs.stage_work != '' && fromJson(needs.detect.outputs.stage_work)['preflight'].runner_allocation && toJson(fromJson(needs.detect.outputs.stage_work)['preflight'].runner_allocation) || '{"cpus":6.0,"memory_mb":11264,"runtime_reserve_mb":1024}' }}
         ENACT_SAME_REPO_PR: ${{ github.event.pull_request.head.repo.full_name == github.repository }}
         GITHUB_HEAD_REF: ${{ github.head_ref }}
         GITHUB_HEAD_SHA: ${{ github.event.pull_request.head.sha }}
@@ -1556,7 +1559,7 @@ jobs:
         ENACT_PIN_REACH_MAP_SHA256: ${{ inputs.pin_reach_map_sha256 }}
         ENACT_R2_BUCKET: ${{ secrets.R2_BUCKET || env.R2_BUCKET }}
         ENACT_REACH_PULLED: "1"
-        ENACT_RUNNER_ALLOCATION: "{\"cpus\":6.0,\"memory_mb\":11264,\"runtime_reserve_mb\":1024}"
+        ENACT_RUNNER_ALLOCATION: ${{ needs.detect.outputs.stage_work != '' && fromJson(needs.detect.outputs.stage_work)['preflight'].runner_allocation && toJson(fromJson(needs.detect.outputs.stage_work)['preflight'].runner_allocation) || '{"cpus":6.0,"memory_mb":11264,"runtime_reserve_mb":1024}' }}
         ENACT_SAME_REPO_PR: ${{ github.event.pull_request.head.repo.full_name == github.repository }}
         GITHUB_HEAD_REF: ${{ github.head_ref }}
         GITHUB_HEAD_SHA: ${{ github.event.pull_request.head.sha }}
@@ -1676,10 +1679,10 @@ jobs:
       run: |
         set -euo pipefail
         case "$(uname -m)" in
-          aarch64|arm64) P=linux-aarch64; S_enact="08cdfe33ccfee7d868249103d849b986cf1fdbb993e185c6ef22db47d3b0746b"; S_enve="d78635dbc6e4b4b53a1513803adc8820bd35a6502cc2b338b48619423d6b155c"; S_loader="44c8ad37bbf888e130d43bc135ab731ce3f283ab13aa90f53d46a93f3fff66e3" ;;
-          *) P=linux-x86_64; S_enact="eae82383dd2c3d290c03b5e65c53f3a78fe4e460e6f437411848552ac3d06739"; S_enve="7180ed5031992354190f1378012af6817391dbe3a61892c9d102c84dbfa05f5a"; S_loader="6a54e1dd5bfeeb7893ca5bc5189e72a8401e72ad1130002a6f2719b2eee30ca2" ;;
+          aarch64|arm64) P=linux-aarch64; S_enact="cb8e4bd2914c39a0c5c65342c0ae37ea6a8c1afda8a694dc5609107385eb6ba8"; S_enve="d78635dbc6e4b4b53a1513803adc8820bd35a6502cc2b338b48619423d6b155c"; S_loader="44c8ad37bbf888e130d43bc135ab731ce3f283ab13aa90f53d46a93f3fff66e3" ;;
+          *) P=linux-x86_64; S_enact="3abc7ee02536ca13ef0dc18e782dba49f7044e5113f2f8e16dc7d239fb0d6451"; S_enve="7180ed5031992354190f1378012af6817391dbe3a61892c9d102c84dbfa05f5a"; S_loader="c9a451a0e759000863e1ba5368b69156aaf54831e4f4a663e7948ec0b0cddb5d" ;;
         esac
-        tag="enact-bin-f58e3f0fba0206b4"
+        tag="enact-bin-c9eba4cf9f0297b1"
         base="https://github.com/tonky/grafana/releases/download/$tag"
         dest="${ENACT_BINARIES_DIR:?}/$P"
         mkdir -p "$dest"
@@ -1934,10 +1937,10 @@ jobs:
       run: |
         set -euo pipefail
         case "$(uname -m)" in
-          aarch64|arm64) P=linux-aarch64; S_enact="08cdfe33ccfee7d868249103d849b986cf1fdbb993e185c6ef22db47d3b0746b"; S_enve="d78635dbc6e4b4b53a1513803adc8820bd35a6502cc2b338b48619423d6b155c"; S_loader="44c8ad37bbf888e130d43bc135ab731ce3f283ab13aa90f53d46a93f3fff66e3" ;;
-          *) P=linux-x86_64; S_enact="eae82383dd2c3d290c03b5e65c53f3a78fe4e460e6f437411848552ac3d06739"; S_enve="7180ed5031992354190f1378012af6817391dbe3a61892c9d102c84dbfa05f5a"; S_loader="6a54e1dd5bfeeb7893ca5bc5189e72a8401e72ad1130002a6f2719b2eee30ca2" ;;
+          aarch64|arm64) P=linux-aarch64; S_enact="cb8e4bd2914c39a0c5c65342c0ae37ea6a8c1afda8a694dc5609107385eb6ba8"; S_enve="d78635dbc6e4b4b53a1513803adc8820bd35a6502cc2b338b48619423d6b155c"; S_loader="44c8ad37bbf888e130d43bc135ab731ce3f283ab13aa90f53d46a93f3fff66e3" ;;
+          *) P=linux-x86_64; S_enact="3abc7ee02536ca13ef0dc18e782dba49f7044e5113f2f8e16dc7d239fb0d6451"; S_enve="7180ed5031992354190f1378012af6817391dbe3a61892c9d102c84dbfa05f5a"; S_loader="c9a451a0e759000863e1ba5368b69156aaf54831e4f4a663e7948ec0b0cddb5d" ;;
         esac
-        tag="enact-bin-f58e3f0fba0206b4"
+        tag="enact-bin-c9eba4cf9f0297b1"
         base="https://github.com/tonky/grafana/releases/download/$tag"
         dest="${ENACT_BINARIES_DIR:?}/$P"
         mkdir -p "$dest"
