@@ -6,6 +6,7 @@ const createRule = ESLintUtils.RuleCreator(
   (name) => `https://github.com/grafana/grafana/blob/main/packages/grafana-eslint-rules/README.md#${name}`
 );
 
+// CSS motion properties that require a prefers-reduced-motion guard.
 const restrictedProperties = ['animation', 'transition'];
 const excludedProperties = ['transitionProperty'];
 
