@@ -1,3 +1,4 @@
+// canary: sweep2 re-proof
 import { queryMetricTree } from './metricTree';
 
 describe('MetricTree', () => {
