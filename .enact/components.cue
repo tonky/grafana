@@ -105,6 +105,7 @@ let jestTest = {
 	}
 }
 let jestResources = {cpus: 2, memory_mb: 3072}
+let smallJestResources = {cpus: 2, memory_mb: 2048}
 
 let jestScope = {
 	_root:    string
@@ -170,12 +171,13 @@ let jestIgnore = {
 }
 
 let frontendLint = {
-	_up:   string
-	_more: *[] | [...{}]
+	_up:     string
+	_mem_mb: *6144 | int
+	_more:   *[] | [...{}]
 	out: {
 		direct:        true
 		pr_pass_reuse: true
-		resources:     {cpus: 2, memory_mb: 6144}
+		resources:     {cpus: 2, memory_mb: _mem_mb}
 		tasks:         list.Concat([[{command: "\(_up)helpers/frontend-lint.sh {relative_changed_files}", filter: {include: ["**/*.{ts,tsx,js,jsx,mjs,cjs,json,scss,md,mdx}"], on_empty: "skip"}}], _more])
 	}
 }
@@ -237,19 +239,20 @@ let circularDepsVerify = {
 
 let tscJob = {
 	_command:      string
+	_mem_mb:       *6144 | int
 	direct:        true
 	pr_pass_reuse: true
-	resources:     {cpus: 2, memory_mb: 6144}
+	resources:     {cpus: 2, memory_mb: _mem_mb}
 	tasks:         [{command: _command, timeout: "20m"}]
 }
 
 let packages = {
-	[string]: {dir: string, deps: [...string], shards: *1 | int, tests: *true | bool, typecheck: *true | bool, packed: *true | bool, max_circular: *0 | int, lint_more: *[] | [...{}]}
+	[string]: {dir: string, deps: [...string], shards: *1 | int, heavy: *false | bool, tests: *true | bool, typecheck: *true | bool, packed: *true | bool, max_circular: *0 | int, lint_more: *[] | [...{}]}
 	"@grafana/i18n":          {dir: "grafana-i18n", deps: []}
 	"@grafana/schema":        {dir: "grafana-schema", deps: [], tests: false}
 	"@grafana/e2e-selectors": {dir: "grafana-e2e-selectors", deps: []}
 	"@grafana/data": {
-		dir: "grafana-data", deps: ["@grafana/i18n", "@grafana/schema"], shards: 2
+		dir: "grafana-data", deps: ["@grafana/i18n", "@grafana/schema"], shards: 2, heavy: true
 		lint_more: [
 			(themesVerify & {_cwd: " -C ../..", _up: "../../", _include: ["packages/grafana-data/src/themes/**", "packages/grafana-data/scripts/generateSchema.ts"]}).out,
 			(rootI18nVerify & {_cwd: " -C ../..", _include: ["packages/grafana-data/**/*.{ts,tsx}"]}).out,
@@ -258,10 +261,10 @@ let packages = {
 	// Its tests import @grafana/test-utils (a dev dependency), which imports
 	// @grafana/runtime, which depends on @grafana/ui: adding that edge would close a cycle.
 	"@grafana/ui": {
-		dir: "grafana-ui", deps: ["@grafana/data", "@grafana/e2e-selectors", "@grafana/i18n", "@grafana/schema"], shards: 4, max_circular: 5
+		dir: "grafana-ui", deps: ["@grafana/data", "@grafana/e2e-selectors", "@grafana/i18n", "@grafana/schema"], shards: 4, heavy: true, max_circular: 5
 		lint_more: [(rootI18nVerify & {_cwd: " -C ../..", _include: ["packages/grafana-ui/**/*.{ts,tsx}"]}).out]
 	}
-	"@grafana/runtime": {dir: "grafana-runtime", deps: ["@grafana/data", "@grafana/schema", "@grafana/ui"]}
+	"@grafana/runtime": {dir: "grafana-runtime", deps: ["@grafana/data", "@grafana/schema", "@grafana/ui"], heavy: true}
 	"@grafana/api-clients": {
 		dir: "grafana-api-clients", deps: ["@grafana/runtime"]
 		lint_more: [{
@@ -564,13 +567,16 @@ pipeline: {
 		}
 
 		for name, p in packages {
+			let _pkgMem = [if p.heavy {6144}, 2048][0]
+			let _pkgJestRes = [if p.heavy {jestResources}, smallJestResources][0]
 			(name): {
 				title: "\(name) package", kind: "library", domain: "packages", technology: "typescript", root: "packages/\(p.dir)"
 				environment_file: ".enact/env/js/enve.cue"
 				depends_on: list.Concat([["js-root"], p.deps])
-				if p.typecheck {jobs: typecheck: tscJob & {_command: "pnpm run typecheck"}}
+				if p.typecheck {jobs: typecheck: tscJob & {_command: "pnpm run typecheck", _mem_mb: _pkgMem}}
 				jobs: lint: (frontendLint & {
-					_up: "../../"
+					_up:     "../../"
+					_mem_mb: _pkgMem
 					_more: list.Concat([
 						p.lint_more,
 						[
@@ -579,7 +585,7 @@ pipeline: {
 						[if p.packed {(packedPackageVerify & {_dir: p.dir}).out}],
 					])
 				}).out
-				resources: jestResources
+				resources: _pkgJestRes
 				if p.tests {
 					// Root jest.config.js loads public/test/setupTests.ts -> @grafana/test-utils
 					// (which cannot be in depends_on for lower packages like @grafana/data without
@@ -587,7 +593,7 @@ pipeline: {
 					workspace_scope: include: ["packages/grafana-test-utils"]
 					recorder:         "own_linux"
 					recorded_by:      ["enact-node"]
-					record_resources: jestResources
+					record_resources: _pkgJestRes
 					jobs: test:       (jestTest & {_up: "../../"}).out
 					shards:           p.shards
 					target_scope:     (jestScope & {_root: "packages/\(p.dir)"}).out
@@ -599,11 +605,12 @@ pipeline: {
 			title: "@grafana/test-utils package", technology: "typescript", root: "packages/grafana-test-utils"
 			environment_file: ".enact/env/js/enve.cue"
 			depends_on:       ["js-root", "@grafana/api-clients", "@grafana/runtime"]
-			resources:        jestResources
-			record_resources: jestResources
-			jobs: typecheck: tscJob & {_command: "pnpm run typecheck"}
+			resources:        smallJestResources
+			record_resources: smallJestResources
+			jobs: typecheck: tscJob & {_command: "pnpm run typecheck", _mem_mb: 2048}
 			jobs: lint: (frontendLint & {
-				_up: "../../"
+				_up:     "../../"
+				_mem_mb: 2048
 				_more: [
 					(circularDepsVerify & {_include: ["packages/grafana-test-utils/**/*.{ts,tsx}"]}).out,
 				]
@@ -619,7 +626,8 @@ pipeline: {
 			environment_file: ".enact/env/js/enve.cue"
 			depends_on: ["js-root"]
 			jobs: lint: (frontendLint & {
-				_up: "../../"
+				_up:     "../../"
+				_mem_mb: 2048
 				_more: [
 					(circularDepsVerify & {_include: ["packages/grafana-plugin-configs/**/*.{ts,tsx}"]}).out,
 				]

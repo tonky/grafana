@@ -118,6 +118,14 @@ if [[ ${#excluded[@]} -gt 0 ]]; then
 fi
 export JEST_PATHS="^${pattern}"
 args=(--ci "--filter=${GRAFANA_ROOT}/helpers/jest-filter.cjs")
+# Narrow jest-haste-map to the single package directory when running a packages/* component
+# under the root jest.config.js, avoiding crawling all 1,030 dirs / 25,728 files in public/app.
+if [[ "${project}" == "." && "${#included[@]}" -eq 1 && "${#excluded[@]}" -eq 0 ]]; then
+    included_rel="$(from_project "${included[0]}")"
+    if [[ "${included_rel}" == packages/* && -d "${included_rel}" ]]; then
+        args+=(--roots "<rootDir>/${included_rel}")
+    fi
+fi
 [[ "${JEST_LIST:-}" == 1 ]] && args+=(--listTests)
 # jest refuses --maxWorkers beside the traced runs' --runInBand.
 # Leave 1 vCPU headroom for Jest's coordinator/GC when >=4 workers are admitted so 1000ms
