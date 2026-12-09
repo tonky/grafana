@@ -64,7 +64,7 @@ let goLint = {
 	out: {
 		direct:        true
 		pr_pass_reuse: true
-		resources:     {cpus: 3, memory_mb: 10240}
+		resources:     {cpus: 3, memory_mb: 5120}
 		tasks:         list.Concat([[{command: "helpers/go-lint.sh {changed_files}", filter: {include: ["**/*.go"], on_empty: "skip"}, timeout: "20m"}], _more])
 	}
 }
@@ -169,6 +169,11 @@ let jestIgnore = {
 	]
 	action: "ignore"
 }
+
+// Root eslint.config.js loads @grafana/eslint-plugin (packages/grafana-eslint-rules, which
+// depends on html-tags) and @grafana/i18n/eslint-plugin (packages/grafana-i18n); including
+// both in workspace_scope ensures pnpm --filter installs their dependencies during Preflight.
+let eslintLintIncludes = ["packages/grafana-eslint-rules", "packages/grafana-i18n"]
 
 let frontendLint = {
 	_up:     string
@@ -586,11 +591,15 @@ pipeline: {
 					])
 				}).out
 				resources: _pkgJestRes
+				// Root eslint.config.js loads @grafana/eslint-plugin & @grafana/i18n/eslint-plugin.
+				// Root jest.config.js loads public/test/setupTests.ts -> @grafana/test-utils
+				// (which cannot be in depends_on for lower packages like @grafana/data without
+				// closing a cycle through @grafana/runtime).
+				workspace_scope: include: list.Concat([
+					eslintLintIncludes,
+					[if p.tests {"packages/grafana-test-utils"}],
+				])
 				if p.tests {
-					// Root jest.config.js loads public/test/setupTests.ts -> @grafana/test-utils
-					// (which cannot be in depends_on for lower packages like @grafana/data without
-					// closing a cycle through @grafana/runtime).
-					workspace_scope: include: ["packages/grafana-test-utils"]
 					recorder:         "own_linux"
 					recorded_by:      ["enact-node"]
 					record_resources: _pkgJestRes
@@ -605,6 +614,7 @@ pipeline: {
 			title: "@grafana/test-utils package", technology: "typescript", root: "packages/grafana-test-utils"
 			environment_file: ".enact/env/js/enve.cue"
 			depends_on:       ["js-root", "@grafana/api-clients", "@grafana/runtime"]
+			workspace_scope:  include: eslintLintIncludes
 			resources:        smallJestResources
 			record_resources: smallJestResources
 			jobs: typecheck: tscJob & {_command: "pnpm run typecheck", _mem_mb: 2048}
@@ -624,7 +634,8 @@ pipeline: {
 		"@grafana/plugin-configs": {
 			title: "@grafana/plugin-configs package", technology: "typescript", root: "packages/grafana-plugin-configs"
 			environment_file: ".enact/env/js/enve.cue"
-			depends_on: ["js-root"]
+			depends_on:       ["js-root"]
+			workspace_scope:  include: eslintLintIncludes
 			jobs: lint: (frontendLint & {
 				_up:     "../../"
 				_mem_mb: 2048
@@ -653,7 +664,7 @@ pipeline: {
 				shards:           p.shards
 				resources:        smallJestResources
 				record_resources: smallJestResources
-				workspace_scope: include: ["packages/grafana-test-utils"]
+				workspace_scope: include: list.Concat([eslintLintIncludes, ["packages/grafana-test-utils"]])
 				jobs: test: {pr_pass_reuse: true, tasks: [{command: "../../../../../helpers/jest.sh . {shard_index} {shard_total} . -- {relative_targets}", timeout: "20m"}]}
 				recorder:     "own_linux"
 				recorded_by:  ["enact-node"]
@@ -677,9 +688,9 @@ pipeline: {
 				"apps/shorturl/plugin/src/**",
 			]
 			depends_on: ["js-root", "@grafana/alerting", "@grafana/api-clients", "@grafana/data", "@grafana/e2e-selectors", "@grafana/flamegraph", "@grafana/i18n", "@grafana/o11y-ds-frontend", "@grafana/runtime", "@grafana/schema", "@grafana/sql", "@grafana/ui", "@grafana/test-utils"]
-			workspace_scope: include: [
+			workspace_scope: include: list.Concat([eslintLintIncludes, [
 				"docs/sources/visualizations/panels-visualizations/query-transform-data/transform-data/index.md",
-			]
+			]])
 			resources:  {cpus: 4, memory_mb: 5120}
 			shards:     8
 			jobs: lint: (frontendLint & {

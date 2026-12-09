@@ -38,7 +38,27 @@ fi
 # shellcheck disable=SC2207
 dirs=($(for f in "${files[@]}"; do echo "./$(dirname "${f}")"; done | sort -u))
 tool=github.com/golangci/golangci-lint/v2/cmd/golangci-lint
-# The Makefile asks twice: the first `go tool -n` may name a temporary build directory.
-lint="$(cd .citools/src/golangci-lint && GOWORK=off go tool -n "${tool}" >/dev/null && GOWORK=off go tool -n "${tool}")"
+if [[ -n "${ENACT_HOST_CACHE:-}" && -d "${ENACT_HOST_CACHE}" ]]; then
+    cache_dir="${ENACT_HOST_CACHE}/repo/go/bin"
+    mkdir -p "${cache_dir}"
+    key="$((printf '%s\n%s-%s\n' "$(go version)" "$(uname -s)" "$(uname -m)"; cat .citools/src/golangci-lint/go.mod .citools/src/golangci-lint/go.sum) | sha256sum | awk '{print substr($1, 1, 16)}')"
+    cached_bin="${cache_dir}/golangci-lint-${key}"
+    if [[ ! -x "${cached_bin}" ]]; then
+        (
+            flock -x 9
+            if [[ ! -x "${cached_bin}" ]]; then
+                echo "🔨 building golangci-lint (${key}) into host cache" >&2
+                (cd .citools/src/golangci-lint && GOWORK=off go build -o "${cached_bin}.tmp.$$" "${tool}")
+                mv -f "${cached_bin}.tmp.$$" "${cached_bin}"
+            fi
+        ) 9>"${cache_dir}/.golangci-lint-${key}.lock"
+    else
+        echo "⚡ golangci-lint cache hit (${key})" >&2
+    fi
+    lint="${cached_bin}"
+else
+    # The Makefile asks twice: the first `go tool -n` may name a temporary build directory.
+    lint="$(cd .citools/src/golangci-lint && GOWORK=off go tool -n "${tool}" >/dev/null && GOWORK=off go tool -n "${tool}")"
+fi
 echo "🔎 golangci-lint: ${#dirs[@]} package(s)"
 exec "${lint}" run --config .golangci.yml "${dirs[@]}"

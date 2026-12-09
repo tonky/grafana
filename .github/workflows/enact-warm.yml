@@ -314,6 +314,8 @@ jobs:
           enve.lock
           helpers
           public/app/plugins/datasource/azuremonitor
+          packages/grafana-eslint-rules
+          packages/grafana-i18n
           packages/grafana-test-utils
           apps/dashboard/pkg/migration/conversion/testdata/input
           apps/shorturl/plugin/src
@@ -323,7 +325,6 @@ jobs:
           packages/grafana-api-clients
           packages/grafana-data
           packages/grafana-e2e-selectors
-          packages/grafana-i18n
           packages/grafana-plugin-configs
           packages/grafana-runtime
           packages/grafana-schema
@@ -335,7 +336,6 @@ jobs:
           public/app/plugins/datasource/grafana-testdata-datasource
           public/app/plugins/datasource/graphite
           packages/grafana-alerting
-          packages/grafana-eslint-rules
           packages/grafana-flamegraph
           packages/grafana-o11y-ds-frontend
           packages/grafana-plugin-compat
@@ -636,6 +636,8 @@ jobs:
           enve.lock
           helpers
           public/app/plugins/datasource/azuremonitor
+          packages/grafana-eslint-rules
+          packages/grafana-i18n
           packages/grafana-test-utils
           apps/dashboard/pkg/migration/conversion/testdata/input
           apps/shorturl/plugin/src
@@ -645,7 +647,6 @@ jobs:
           packages/grafana-api-clients
           packages/grafana-data
           packages/grafana-e2e-selectors
-          packages/grafana-i18n
           packages/grafana-plugin-configs
           packages/grafana-runtime
           packages/grafana-schema
@@ -657,7 +658,6 @@ jobs:
           public/app/plugins/datasource/grafana-testdata-datasource
           public/app/plugins/datasource/graphite
           packages/grafana-alerting
-          packages/grafana-eslint-rules
           packages/grafana-flamegraph
           packages/grafana-o11y-ds-frontend
           packages/grafana-plugin-compat
@@ -1474,6 +1474,8 @@ jobs:
           enve.lock
           helpers
           public/app/plugins/datasource/azuremonitor
+          packages/grafana-eslint-rules
+          packages/grafana-i18n
           packages/grafana-test-utils
           apps/dashboard/pkg/migration/conversion/testdata/input
           apps/shorturl/plugin/src
@@ -1483,7 +1485,6 @@ jobs:
           packages/grafana-api-clients
           packages/grafana-data
           packages/grafana-e2e-selectors
-          packages/grafana-i18n
           packages/grafana-plugin-configs
           packages/grafana-runtime
           packages/grafana-schema
@@ -1495,7 +1496,6 @@ jobs:
           public/app/plugins/datasource/grafana-testdata-datasource
           public/app/plugins/datasource/graphite
           packages/grafana-alerting
-          packages/grafana-eslint-rules
           packages/grafana-flamegraph
           packages/grafana-o11y-ds-frontend
           packages/grafana-plugin-compat
@@ -1778,6 +1778,8 @@ jobs:
           enve.lock
           helpers
           public/app/plugins/datasource/azuremonitor
+          packages/grafana-eslint-rules
+          packages/grafana-i18n
           packages/grafana-test-utils
           apps/dashboard/pkg/migration/conversion/testdata/input
           apps/shorturl/plugin/src
@@ -1787,7 +1789,6 @@ jobs:
           packages/grafana-api-clients
           packages/grafana-data
           packages/grafana-e2e-selectors
-          packages/grafana-i18n
           packages/grafana-plugin-configs
           packages/grafana-runtime
           packages/grafana-schema
@@ -1799,7 +1800,6 @@ jobs:
           public/app/plugins/datasource/grafana-testdata-datasource
           public/app/plugins/datasource/graphite
           packages/grafana-alerting
-          packages/grafana-eslint-rules
           packages/grafana-flamegraph
           packages/grafana-o11y-ds-frontend
           packages/grafana-plugin-compat
