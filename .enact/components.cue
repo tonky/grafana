@@ -532,7 +532,7 @@ pipeline: {
 					record_resources: {cpus: 1.5, memory_mb: 6144}
 				}
 				services: dbServices
-				test:     {command: "helpers/go-test.sh integration {shard_index} {shard_total} @{targets_file}", timeout: "60m", if db != "sqlite" {env: GRAFANA_TEST_DB: db}}
+				test:     {command: "helpers/go-test.sh integration {shard_index} {shard_total} @{targets_file}", timeout: "60m", if db == "postgres" {env: {GRAFANA_TEST_DB: db, GOMEMLIMIT: "2000MiB"}}, if db == "mysql" {env: GRAFANA_TEST_DB: db}}
 				target_scope: {
 					fallback:   "none"
 					tests:      _integrationTests
