@@ -13,6 +13,7 @@ permissions:
 env:
   ACTIONS_ALLOW_USE_UNSECURE_NODE_VERSION: "true"
   COREPACK_ENABLE_DOWNLOAD_PROMPT: "0"
+  ENACT_PR_PASS_REUSE: "on"
   ENACT_REMOTE_SAVE_EVENT: ${{ github.event_name == 'push' || github.event_name == 'workflow_dispatch' }}
   ENACT_SAVE_EVENT: ${{ github.event_name == 'push' || github.event_name == 'pull_request' || github.event_name == 'workflow_dispatch' }}
   ENVE_CACHE_PUBLIC_KEY: enve-r2-1:ckHPTeWVef6mba+1AwWHjKYCsUWKPfP9IXPm5YXNoHg=
@@ -491,7 +492,6 @@ jobs:
           public/app/features/dashboard-scene/v2schema/dashboardV2Schema.corpus.test.ts
           devenv/docker/blocks/mysql_tests
           devenv/docker/blocks/postgres_tests
-          .enact/ci.cue
     - name: Checkout Repository (sparse)
       id: sparse_checkout
       if: ${{ (steps.runner_caches.outputs.host == '' || steps.host_checkout.outcome == 'failure') && steps.warm_select.outputs.any == 'true' }}
@@ -810,122 +810,40 @@ jobs:
           public/app/features/dashboard-scene/v2schema/dashboardV2Schema.corpus.test.ts
           devenv/docker/blocks/mysql_tests
           devenv/docker/blocks/postgres_tests
-          .enact/ci.cue
     - name: Fetch enact & enve
       if: ${{ steps.warm_select.outputs.any == 'true' }}
       timeout-minutes: 5
       run: |
         set -euo pipefail
-        arch="$(uname -m)"
-        case "$arch" in
-          x86_64|amd64)
-            arch="x86_64"
-            S_enact="54e8970e168af309e92b3fde131322386a8e9cce30a05875172092f8a7ad93da"
-            S_enve="7180ed5031992354190f1378012af6817391dbe3a61892c9d102c84dbfa05f5a"
-            S_loader="bec890691f7e91321445f8bc35bd4df022a8979213ed8a6862254a8a01582686"
-            ;;
-          aarch64|arm64)
-            arch="aarch64"
-            S_enact="e660c0d7d684ced27fecd7975716d8f648091fb0ae21f6bc15c52f925c159caf"
-            S_enve="d78635dbc6e4b4b53a1513803adc8820bd35a6502cc2b338b48619423d6b155c"
-            S_loader="44c8ad37bbf888e130d43bc135ab731ce3f283ab13aa90f53d46a93f3fff66e3"
-            ;;
-          *) echo "unsupported arch: $arch" >&2; exit 1 ;;
+        case "$(uname -m)" in
+          aarch64|arm64) P=linux-aarch64; S_enact="d225b273bab85f2ea24dbbdb2e8095effc9a0eb5f9bb808f6f2c421000b97e70"; S_enve="d78635dbc6e4b4b53a1513803adc8820bd35a6502cc2b338b48619423d6b155c"; S_loader="44c8ad37bbf888e130d43bc135ab731ce3f283ab13aa90f53d46a93f3fff66e3" ;;
+          *) P=linux-x86_64; S_enact="be7bed621761267b52f44a15b621159860be32b06f391eec143d16ff919eca8d"; S_enve="7180ed5031992354190f1378012af6817391dbe3a61892c9d102c84dbfa05f5a"; S_loader="443a11e7ed9c3ada928acdc2a6adf1f0f13cffbce8a14809f3690e01bd293d15" ;;
         esac
-        mkdir -p "bin/linux-${arch}"
-        tag="enact-bin-2bc89c6fa79400c0"
+        tag="enact-bin-e9fa9d4b856b23c2"
         base="https://github.com/tonky/grafana/releases/download/$tag"
-        _enact_bin_t0=$(date +%s)
-        _enact_bin_manifest=$(printf '%s  %s
-        %s  %s
-        %s  %s
-        ' "$S_enact" "bin/linux-${arch}/enact" "$S_enve" "bin/linux-${arch}/enve" "$S_loader" "bin/linux-${arch}/enact-ebpf-loader")
-        _enact_bin_cache_root=""
-        if [ -n "${ENACT_HOST_CACHE:-}" ]; then
-          _enact_bin_cache_root="$ENACT_HOST_CACHE"
-        elif [ -z "${ENACT_HOST_CACHE+x}" ] && [ -d /cache/shared ]; then
-          _enact_bin_cache_root="/cache"
-        fi
-        _enact_bin_cache_dir=""
-        if [ -n "$_enact_bin_cache_root" ] && [ -d "$_enact_bin_cache_root" ]; then
-          _enact_bin_plat="$(uname -s | tr '[:upper:]' '[:lower:]')-$(uname -m | sed 's/^arm64$/aarch64/;s/^amd64$/x86_64/')"
-          _enact_bin_cache_dir="$_enact_bin_cache_root/shared/enact-bin/$_enact_bin_plat"
-        fi
-        _enact_bin_hit=0
-        _enact_bin_miss_reason="disabled"
-        if [ -n "$_enact_bin_cache_dir" ]; then
-          _enact_bin_miss_reason="missing"
-          _enact_bin_all=1
-          _enact_bin_count=0
-          while IFS= read -r _enact_bin_line; do
-            [ -n "$_enact_bin_line" ] || continue
-            _enact_bin_sha="${_enact_bin_line%% *}"
-            _enact_bin_dst="${_enact_bin_line#* }"
-            _enact_bin_dst="${_enact_bin_dst# }"
-            _enact_bin_dst="${_enact_bin_dst#\*}"
-            _enact_bin_name="${_enact_bin_dst##*/}"
-            _enact_bin_cached="$_enact_bin_cache_dir/${_enact_bin_name}-${_enact_bin_sha}"
-            case "$_enact_bin_sha" in
-              *[!0-9a-fA-F]*|"") _enact_bin_all=0; break ;;
-            esac
-            if [ -f "$_enact_bin_cached" ] && cp -f "$_enact_bin_cached" "$_enact_bin_dst" 2>/dev/null; then
-              _enact_bin_count=$(( _enact_bin_count + 1 ))
-            else
-              _enact_bin_all=0
-              break
+        dest="${ENACT_BINARIES_DIR:?}/$P"
+        mkdir -p "$dest"
+        bins=(enact enve enact-ebpf-loader)
+        verify_bins() { printf '%s  %s\n%s  %s\n%s  %s\n' "$S_enact" "$1/enact" "$S_enve" "$1/enve" "$S_loader" "$1/enact-ebpf-loader" | sha256sum -c --quiet -; }
+        dl() { for b in "${bins[@]}"; do curl -fsSL --retry 4 --retry-all-errors --retry-delay 2 --connect-timeout 20 --max-time 120 "$base/$b-$P" -o "$1/$b$2"; done; }
+        if [ -n "${ENACT_HOST_CACHE:-}" ] && [ -d "$ENACT_HOST_CACHE" ]; then
+          cdir="$ENACT_HOST_CACHE/shared/enact-bin/$tag/$P"
+          mkdir -p "$cdir"
+          ( flock -x 9
+            if [ ! -f "$cdir/.complete" ] || ! verify_bins "$cdir"; then
+              rm -f "$cdir/.complete"
+              dl "$cdir" .tmp
+              for b in "${bins[@]}"; do chmod +x "$cdir/$b.tmp" && mv -f "$cdir/$b.tmp" "$cdir/$b"; done
+              verify_bins "$cdir" && touch "$cdir/.complete"
             fi
-          done <<< "$_enact_bin_manifest"
-          if [ "$_enact_bin_all" -eq 1 ] && [ "$_enact_bin_count" -gt 0 ]; then
-            if printf '%s\n' "$_enact_bin_manifest" | sha256sum -c --quiet - >/dev/null 2>&1; then
-              _enact_bin_hit=1
-            else
-              _enact_bin_miss_reason="digest-mismatch"
-              echo "enact-bin fetch: host cache digest verification failed; falling back to network download" >&2
-            fi
-          fi
-        fi
-        if [ "$_enact_bin_hit" -ne 1 ]; then
-          curl -fsSL --retry 4 --retry-all-errors --retry-delay 2 --connect-timeout 20 --max-time 120 "$base/enact-linux-${arch}" -o "bin/linux-${arch}/enact" & _enact_fetch_p1=$!
-          curl -fsSL --retry 4 --retry-all-errors --retry-delay 2 --connect-timeout 20 --max-time 120 "$base/enve-linux-${arch}" -o "bin/linux-${arch}/enve" & _enact_fetch_p2=$!
-          curl -fsSL --retry 4 --retry-all-errors --retry-delay 2 --connect-timeout 20 --max-time 120 "$base/enact-ebpf-loader-linux-${arch}" -o "bin/linux-${arch}/enact-ebpf-loader" & _enact_fetch_p3=$!
-          _enact_fetch_rc=0
-          wait "$_enact_fetch_p1" || _enact_fetch_rc=$?
-          wait "$_enact_fetch_p2" || _enact_fetch_rc=$?
-          wait "$_enact_fetch_p3" || _enact_fetch_rc=$?
-          [ "$_enact_fetch_rc" -eq 0 ] || exit "$_enact_fetch_rc"
-          printf '%s\n' "$_enact_bin_manifest" | sha256sum -c --quiet -
-          if [ -n "$_enact_bin_cache_dir" ]; then
-            (
-              mkdir -p "$_enact_bin_cache_dir" 2>/dev/null || exit 0
-              [ -w "$_enact_bin_cache_dir" ] || exit 0
-              while IFS= read -r _enact_bin_line; do
-                [ -n "$_enact_bin_line" ] || continue
-                _enact_bin_sha="${_enact_bin_line%% *}"
-                _enact_bin_dst="${_enact_bin_line#* }"
-                _enact_bin_dst="${_enact_bin_dst# }"
-                _enact_bin_dst="${_enact_bin_dst#\*}"
-                _enact_bin_name="${_enact_bin_dst##*/}"
-                _enact_bin_target="$_enact_bin_cache_dir/${_enact_bin_name}-${_enact_bin_sha}"
-                _enact_bin_tmp="$_enact_bin_target.tmp.$$"
-                if cp -f "$_enact_bin_dst" "$_enact_bin_tmp" 2>/dev/null; then
-                  chmod 0755 "$_enact_bin_tmp" 2>/dev/null || true
-                  mv -f "$_enact_bin_tmp" "$_enact_bin_target" 2>/dev/null || rm -f "$_enact_bin_tmp" 2>/dev/null || true
-                else
-                  rm -f "$_enact_bin_tmp" 2>/dev/null || true
-                fi
-              done <<< "$_enact_bin_manifest"
-            ) || true
-          fi
-        fi
-        _enact_bin_dt=$(( $(date +%s) - _enact_bin_t0 ))
-        if [ "$_enact_bin_hit" -eq 1 ]; then
-          echo "enact-bin fetch: cache=hit dir=$_enact_bin_cache_dir elapsed=${_enact_bin_dt}s"
-        elif [ -n "$_enact_bin_cache_dir" ]; then
-          echo "enact-bin fetch: cache=miss reason=$_enact_bin_miss_reason dir=$_enact_bin_cache_dir elapsed=${_enact_bin_dt}s"
+          ) 9>"$cdir/.lock"
+          cp -p "$cdir/enact" "$cdir/enve" "$cdir/enact-ebpf-loader" "$dest/"
         else
-          echo "enact-bin fetch: cache=disabled elapsed=${_enact_bin_dt}s"
+          dl "$dest" "" && chmod +x "$dest/enact" "$dest/enve" "$dest/enact-ebpf-loader"
         fi
-        chmod +x "bin/linux-${arch}/enact" "bin/linux-${arch}/enve" "bin/linux-${arch}/enact-ebpf-loader"
+        verify_bins "$dest"
+      env:
+        ENACT_BINARIES_DIR: ${{ runner.temp }}/enact-bin
     - name: Install committed enact & enve builds
       if: ${{ steps.warm_select.outputs.any == 'true' }}
       run: |
@@ -945,6 +863,8 @@ jobs:
           "$E" --version >/dev/null 2>&1 || { echo "::error title=No enact for $P::$E does not run on this $P runner; commit its build as bin/$P/enact"; exit 1; }
           "$E" ci install-binaries
         fi
+      env:
+        ENACT_BINARIES_DIR: ${{ runner.temp }}/enact-bin
     - name: Ensure enve & enact CLI on PATH
       id: setup-runner
       if: ${{ steps.warm_select.outputs.any == 'true' }}
@@ -1707,7 +1627,6 @@ jobs:
           lefthook.yml
           lefthook.rc
           mise.toml
-          .enact/ci.cue
     - name: Checkout Repository (sparse)
       id: sparse_checkout
       if: ${{ (steps.runner_caches.outputs.host == '' || steps.host_checkout.outcome == 'failure') && steps.warm_select.outputs.any == 'true' }}
@@ -2009,122 +1928,40 @@ jobs:
           lefthook.yml
           lefthook.rc
           mise.toml
-          .enact/ci.cue
     - name: Fetch enact & enve
       if: ${{ steps.warm_select.outputs.any == 'true' }}
       timeout-minutes: 5
       run: |
         set -euo pipefail
-        arch="$(uname -m)"
-        case "$arch" in
-          x86_64|amd64)
-            arch="x86_64"
-            S_enact="54e8970e168af309e92b3fde131322386a8e9cce30a05875172092f8a7ad93da"
-            S_enve="7180ed5031992354190f1378012af6817391dbe3a61892c9d102c84dbfa05f5a"
-            S_loader="bec890691f7e91321445f8bc35bd4df022a8979213ed8a6862254a8a01582686"
-            ;;
-          aarch64|arm64)
-            arch="aarch64"
-            S_enact="e660c0d7d684ced27fecd7975716d8f648091fb0ae21f6bc15c52f925c159caf"
-            S_enve="d78635dbc6e4b4b53a1513803adc8820bd35a6502cc2b338b48619423d6b155c"
-            S_loader="44c8ad37bbf888e130d43bc135ab731ce3f283ab13aa90f53d46a93f3fff66e3"
-            ;;
-          *) echo "unsupported arch: $arch" >&2; exit 1 ;;
+        case "$(uname -m)" in
+          aarch64|arm64) P=linux-aarch64; S_enact="d225b273bab85f2ea24dbbdb2e8095effc9a0eb5f9bb808f6f2c421000b97e70"; S_enve="d78635dbc6e4b4b53a1513803adc8820bd35a6502cc2b338b48619423d6b155c"; S_loader="44c8ad37bbf888e130d43bc135ab731ce3f283ab13aa90f53d46a93f3fff66e3" ;;
+          *) P=linux-x86_64; S_enact="be7bed621761267b52f44a15b621159860be32b06f391eec143d16ff919eca8d"; S_enve="7180ed5031992354190f1378012af6817391dbe3a61892c9d102c84dbfa05f5a"; S_loader="443a11e7ed9c3ada928acdc2a6adf1f0f13cffbce8a14809f3690e01bd293d15" ;;
         esac
-        mkdir -p "bin/linux-${arch}"
-        tag="enact-bin-2bc89c6fa79400c0"
+        tag="enact-bin-e9fa9d4b856b23c2"
         base="https://github.com/tonky/grafana/releases/download/$tag"
-        _enact_bin_t0=$(date +%s)
-        _enact_bin_manifest=$(printf '%s  %s
-        %s  %s
-        %s  %s
-        ' "$S_enact" "bin/linux-${arch}/enact" "$S_enve" "bin/linux-${arch}/enve" "$S_loader" "bin/linux-${arch}/enact-ebpf-loader")
-        _enact_bin_cache_root=""
-        if [ -n "${ENACT_HOST_CACHE:-}" ]; then
-          _enact_bin_cache_root="$ENACT_HOST_CACHE"
-        elif [ -z "${ENACT_HOST_CACHE+x}" ] && [ -d /cache/shared ]; then
-          _enact_bin_cache_root="/cache"
-        fi
-        _enact_bin_cache_dir=""
-        if [ -n "$_enact_bin_cache_root" ] && [ -d "$_enact_bin_cache_root" ]; then
-          _enact_bin_plat="$(uname -s | tr '[:upper:]' '[:lower:]')-$(uname -m | sed 's/^arm64$/aarch64/;s/^amd64$/x86_64/')"
-          _enact_bin_cache_dir="$_enact_bin_cache_root/shared/enact-bin/$_enact_bin_plat"
-        fi
-        _enact_bin_hit=0
-        _enact_bin_miss_reason="disabled"
-        if [ -n "$_enact_bin_cache_dir" ]; then
-          _enact_bin_miss_reason="missing"
-          _enact_bin_all=1
-          _enact_bin_count=0
-          while IFS= read -r _enact_bin_line; do
-            [ -n "$_enact_bin_line" ] || continue
-            _enact_bin_sha="${_enact_bin_line%% *}"
-            _enact_bin_dst="${_enact_bin_line#* }"
-            _enact_bin_dst="${_enact_bin_dst# }"
-            _enact_bin_dst="${_enact_bin_dst#\*}"
-            _enact_bin_name="${_enact_bin_dst##*/}"
-            _enact_bin_cached="$_enact_bin_cache_dir/${_enact_bin_name}-${_enact_bin_sha}"
-            case "$_enact_bin_sha" in
-              *[!0-9a-fA-F]*|"") _enact_bin_all=0; break ;;
-            esac
-            if [ -f "$_enact_bin_cached" ] && cp -f "$_enact_bin_cached" "$_enact_bin_dst" 2>/dev/null; then
-              _enact_bin_count=$(( _enact_bin_count + 1 ))
-            else
-              _enact_bin_all=0
-              break
+        dest="${ENACT_BINARIES_DIR:?}/$P"
+        mkdir -p "$dest"
+        bins=(enact enve enact-ebpf-loader)
+        verify_bins() { printf '%s  %s\n%s  %s\n%s  %s\n' "$S_enact" "$1/enact" "$S_enve" "$1/enve" "$S_loader" "$1/enact-ebpf-loader" | sha256sum -c --quiet -; }
+        dl() { for b in "${bins[@]}"; do curl -fsSL --retry 4 --retry-all-errors --retry-delay 2 --connect-timeout 20 --max-time 120 "$base/$b-$P" -o "$1/$b$2"; done; }
+        if [ -n "${ENACT_HOST_CACHE:-}" ] && [ -d "$ENACT_HOST_CACHE" ]; then
+          cdir="$ENACT_HOST_CACHE/shared/enact-bin/$tag/$P"
+          mkdir -p "$cdir"
+          ( flock -x 9
+            if [ ! -f "$cdir/.complete" ] || ! verify_bins "$cdir"; then
+              rm -f "$cdir/.complete"
+              dl "$cdir" .tmp
+              for b in "${bins[@]}"; do chmod +x "$cdir/$b.tmp" && mv -f "$cdir/$b.tmp" "$cdir/$b"; done
+              verify_bins "$cdir" && touch "$cdir/.complete"
             fi
-          done <<< "$_enact_bin_manifest"
-          if [ "$_enact_bin_all" -eq 1 ] && [ "$_enact_bin_count" -gt 0 ]; then
-            if printf '%s\n' "$_enact_bin_manifest" | sha256sum -c --quiet - >/dev/null 2>&1; then
-              _enact_bin_hit=1
-            else
-              _enact_bin_miss_reason="digest-mismatch"
-              echo "enact-bin fetch: host cache digest verification failed; falling back to network download" >&2
-            fi
-          fi
-        fi
-        if [ "$_enact_bin_hit" -ne 1 ]; then
-          curl -fsSL --retry 4 --retry-all-errors --retry-delay 2 --connect-timeout 20 --max-time 120 "$base/enact-linux-${arch}" -o "bin/linux-${arch}/enact" & _enact_fetch_p1=$!
-          curl -fsSL --retry 4 --retry-all-errors --retry-delay 2 --connect-timeout 20 --max-time 120 "$base/enve-linux-${arch}" -o "bin/linux-${arch}/enve" & _enact_fetch_p2=$!
-          curl -fsSL --retry 4 --retry-all-errors --retry-delay 2 --connect-timeout 20 --max-time 120 "$base/enact-ebpf-loader-linux-${arch}" -o "bin/linux-${arch}/enact-ebpf-loader" & _enact_fetch_p3=$!
-          _enact_fetch_rc=0
-          wait "$_enact_fetch_p1" || _enact_fetch_rc=$?
-          wait "$_enact_fetch_p2" || _enact_fetch_rc=$?
-          wait "$_enact_fetch_p3" || _enact_fetch_rc=$?
-          [ "$_enact_fetch_rc" -eq 0 ] || exit "$_enact_fetch_rc"
-          printf '%s\n' "$_enact_bin_manifest" | sha256sum -c --quiet -
-          if [ -n "$_enact_bin_cache_dir" ]; then
-            (
-              mkdir -p "$_enact_bin_cache_dir" 2>/dev/null || exit 0
-              [ -w "$_enact_bin_cache_dir" ] || exit 0
-              while IFS= read -r _enact_bin_line; do
-                [ -n "$_enact_bin_line" ] || continue
-                _enact_bin_sha="${_enact_bin_line%% *}"
-                _enact_bin_dst="${_enact_bin_line#* }"
-                _enact_bin_dst="${_enact_bin_dst# }"
-                _enact_bin_dst="${_enact_bin_dst#\*}"
-                _enact_bin_name="${_enact_bin_dst##*/}"
-                _enact_bin_target="$_enact_bin_cache_dir/${_enact_bin_name}-${_enact_bin_sha}"
-                _enact_bin_tmp="$_enact_bin_target.tmp.$$"
-                if cp -f "$_enact_bin_dst" "$_enact_bin_tmp" 2>/dev/null; then
-                  chmod 0755 "$_enact_bin_tmp" 2>/dev/null || true
-                  mv -f "$_enact_bin_tmp" "$_enact_bin_target" 2>/dev/null || rm -f "$_enact_bin_tmp" 2>/dev/null || true
-                else
-                  rm -f "$_enact_bin_tmp" 2>/dev/null || true
-                fi
-              done <<< "$_enact_bin_manifest"
-            ) || true
-          fi
-        fi
-        _enact_bin_dt=$(( $(date +%s) - _enact_bin_t0 ))
-        if [ "$_enact_bin_hit" -eq 1 ]; then
-          echo "enact-bin fetch: cache=hit dir=$_enact_bin_cache_dir elapsed=${_enact_bin_dt}s"
-        elif [ -n "$_enact_bin_cache_dir" ]; then
-          echo "enact-bin fetch: cache=miss reason=$_enact_bin_miss_reason dir=$_enact_bin_cache_dir elapsed=${_enact_bin_dt}s"
+          ) 9>"$cdir/.lock"
+          cp -p "$cdir/enact" "$cdir/enve" "$cdir/enact-ebpf-loader" "$dest/"
         else
-          echo "enact-bin fetch: cache=disabled elapsed=${_enact_bin_dt}s"
+          dl "$dest" "" && chmod +x "$dest/enact" "$dest/enve" "$dest/enact-ebpf-loader"
         fi
-        chmod +x "bin/linux-${arch}/enact" "bin/linux-${arch}/enve" "bin/linux-${arch}/enact-ebpf-loader"
+        verify_bins "$dest"
+      env:
+        ENACT_BINARIES_DIR: ${{ runner.temp }}/enact-bin
     - name: Install committed enact & enve builds
       if: ${{ steps.warm_select.outputs.any == 'true' }}
       run: |
@@ -2144,6 +1981,8 @@ jobs:
           "$E" --version >/dev/null 2>&1 || { echo "::error title=No enact for $P::$E does not run on this $P runner; commit its build as bin/$P/enact"; exit 1; }
           "$E" ci install-binaries
         fi
+      env:
+        ENACT_BINARIES_DIR: ${{ runner.temp }}/enact-bin
     - name: Ensure enve & enact CLI on PATH
       id: setup-runner
       if: ${{ steps.warm_select.outputs.any == 'true' }}

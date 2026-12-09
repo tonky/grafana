@@ -47,6 +47,7 @@ permissions:
 env:
   ACTIONS_ALLOW_USE_UNSECURE_NODE_VERSION: "true"
   COREPACK_ENABLE_DOWNLOAD_PROMPT: "0"
+  ENACT_PR_PASS_REUSE: "on"
   ENACT_REMOTE_SAVE_EVENT: ${{ github.event_name == 'push' || github.event_name == 'workflow_dispatch' }}
   ENACT_SAVE_EVENT: ${{ github.event_name == 'push' || github.event_name == 'pull_request' || github.event_name == 'workflow_dispatch' }}
   ENVE_CACHE_PUBLIC_KEY: enve-r2-1:ckHPTeWVef6mba+1AwWHjKYCsUWKPfP9IXPm5YXNoHg=
@@ -112,437 +113,39 @@ jobs:
         fi
       env:
         ENACT_MATRIX_FILTER_ARGS: ${{ matrix.filter_args }}
-    - name: Checkout Repository (sparse) from the Host Mirror
-      id: host_checkout
-      if: ${{ steps.runner_caches.outputs.host != '' }}
-      continue-on-error: true
-      run: |
-        set -euo pipefail
-        url="$GITHUB_SERVER_URL/$GITHUB_REPOSITORY"
-        mirror="$ENACT_GIT_MIRROR"
-        target_sha="$GITHUB_SHA"
-        scored_control=0
-        if [ "${GITHUB_EVENT_NAME:-}" = "workflow_dispatch" ] && [ "${ENACT_CONTROL_PIN_REQUIRED:-}" = "true" ]; then
-            scored_control=1
-        fi
-        if [ -n "${ENACT_CONTROL_CHECKOUT_SHA:-}" ]; then
-            if [ "$scored_control" -ne 1 ]; then
-                echo "::error::control_checkout_sha override is refused outside scored-control workflow_dispatch (control_pin_required=true)" >&2
-                exit 1
-            fi
-            case "$ENACT_CONTROL_CHECKOUT_SHA" in
-                *[!0-9a-fA-F]*)
-                    echo "::error::ENACT_CONTROL_CHECKOUT_SHA must be 40-char hex, got '$ENACT_CONTROL_CHECKOUT_SHA'" >&2
-                    exit 1
-                    ;;
-            esac
-            if [ "${#ENACT_CONTROL_CHECKOUT_SHA}" -ne 40 ]; then
-                echo "::error::ENACT_CONTROL_CHECKOUT_SHA must be 40-char hex, got '$ENACT_CONTROL_CHECKOUT_SHA'" >&2
-                exit 1
-            fi
-            target_sha="$ENACT_CONTROL_CHECKOUT_SHA"
-        elif [ "$scored_control" -eq 1 ]; then
-            echo "::error::scored-control dispatch requires non-empty control_checkout_sha" >&2
-            exit 1
-        fi
-        export GIT_CONFIG_COUNT=2
-        export GIT_CONFIG_KEY_0=safe.directory
-        export GIT_CONFIG_VALUE_0="$GITHUB_WORKSPACE"
-        export GIT_CONFIG_KEY_1=safe.directory
-        export GIT_CONFIG_VALUE_1="$mirror"
-        header="AUTHORIZATION: basic $(printf 'x-access-token:%s' "$ENACT_GIT_TOKEN" | base64 | tr -d '\n')"
-        base_ref="${GITHUB_BASE_REF:-${ENACT_BASE_REF:-}}"
-        depth="${ENACT_HOST_FETCH_DEPTH:-50}"
-        fetch_args=(--no-tags)
-        if [ "$depth" != "0" ]; then
-            fetch_args+=("--depth=$depth")
-        fi
-        refs=()
-        case "${GITHUB_REF:-}" in
-            refs/heads/*|refs/pull/*|refs/tags/*) refs+=("+$GITHUB_REF:$GITHUB_REF") ;;
-        esac
-        if [ -n "$base_ref" ] && [ "refs/heads/$base_ref" != "${GITHUB_REF:-}" ]; then
-            refs+=("+refs/heads/$base_ref:refs/heads/$base_ref")
-        fi
-        (
-            flock 9
-            if [ ! -f "$mirror/HEAD" ]; then
-                git init -q --bare "$mirror"
-                git -C "$mirror" config uploadpack.allowAnySHA1InWant true
-                git -C "$mirror" config gc.auto 0
-            fi
-            ref_current=""
-            case "${GITHUB_REF:-}" in
-                refs/heads/*|refs/pull/*|refs/tags/*) ref_current=$(git -C "$mirror" rev-parse --verify -q "$GITHUB_REF^{commit}" 2>/dev/null || true) ;;
-                *) ref_current="$target_sha" ;;
-            esac
-            base_missing=0
-            if [ -n "$base_ref" ] && ! git -C "$mirror" rev-parse --verify -q "refs/heads/$base_ref^{commit}" >/dev/null 2>&1; then
-                base_missing=1
-            fi
-            if [ -z "$(find "$mirror/HEAD" -mmin -1 2>/dev/null || true)" ] || [ "$ref_current" != "$target_sha" ] || [ "$base_missing" = 1 ] || ! git -C "$mirror" cat-file -e "$target_sha^{commit}" 2>/dev/null; then
-                if [ "${#refs[@]}" -gt 0 ]; then
-                    git -C "$mirror" -c "http.extraheader=$header" fetch -q "${fetch_args[@]}" "$url" "${refs[@]}" \
-                        || git -C "$mirror" -c "http.extraheader=$header" fetch -q "${fetch_args[@]}" "$url" "$target_sha"
-                else
-                    git -C "$mirror" -c "http.extraheader=$header" fetch -q "${fetch_args[@]}" "$url" "$target_sha"
-                fi
-                if ! git -C "$mirror" cat-file -e "$target_sha^{commit}" 2>/dev/null; then
-                    git -C "$mirror" -c "http.extraheader=$header" fetch -q "${fetch_args[@]}" "$url" "$target_sha"
-                fi
-            fi
-            touch "$mirror" "$mirror/HEAD" 2>/dev/null || true
-        ) 9>"$mirror.lock"
-        cd "$GITHUB_WORKSPACE"
-        trap 'rm -rf "$GITHUB_WORKSPACE/.git"' ERR
-        find . -mindepth 1 -maxdepth 1 -exec rm -rf {} +
-        git init -q .
-        echo "$mirror/objects" > .git/objects/info/alternates
-        [ ! -f "$mirror/shallow" ] || cp "$mirror/shallow" .git/shallow
-        git remote add origin "$url"
-        git config --local "http.$GITHUB_SERVER_URL/.extraheader" "$header"
-        git config --local gc.auto 0
-        mirror_branches=()
-        case "${GITHUB_REF:-}" in
-            refs/heads/*) mirror_branches+=("${GITHUB_REF#refs/heads/}") ;;
-        esac
-        if [ -n "$base_ref" ] && [ "refs/heads/$base_ref" != "${GITHUB_REF:-}" ]; then
-            mirror_branches+=("$base_ref")
-        fi
-        if [ "${#mirror_branches[@]}" -gt 0 ]; then
-            for ref_branch in "${mirror_branches[@]}"; do
-                ref_sha=$(git -C "$mirror" rev-parse --verify -q "refs/heads/$ref_branch^{commit}" 2>/dev/null || true)
-                if [ -n "$ref_sha" ]; then
-                    git update-ref "refs/remotes/origin/$ref_branch" "$ref_sha"
-                fi
-            done
-        fi
-        if [ -n "${ENACT_SPARSE_CONE:-}" ]; then
-            raw_cone=()
-            for _cone_src in "$ENACT_SPARSE_CONE" "${ENACT_SPARSE_CONE_EXTRA:-}"; do
-                [ -n "$_cone_src" ] || continue
-                while IFS= read -r entry; do
-                    entry="${entry#"${entry%%[![:space:]]*}"}"
-                    entry="${entry%"${entry##*[![:space:]]}"}"
-                    [ -n "$entry" ] && raw_cone+=("$entry")
-                done <<<"$_cone_src"
-            done
-            cone=()
-            to_check=()
-            if [ "${#raw_cone[@]}" -gt 0 ]; then
-                for entry in "${raw_cone[@]}"; do
-                    case "$entry" in
-                        */.enact-direct-files)
-                            cone+=("$entry")
-                            ;;
-                        *)
-                            to_check+=("$entry")
-                            ;;
-                    esac
-                done
-            fi
-            if [ "${#to_check[@]}" -gt 0 ]; then
-                idx=0
-                while IFS= read -r kind; do
-                    entry="${to_check[$idx]}"
-                    idx=$((idx + 1))
-                    if [ "$kind" = "blob" ]; then
-                        case "$entry" in
-                            */*) cone+=("${entry%/*}/.enact-direct-files") ;;
-                        esac
-                    else
-                        cone+=("$entry")
-                    fi
-                done < <(
-                    for entry in "${to_check[@]}"; do
-                        printf '%s:%s\n' "${target_sha:-$GITHUB_SHA}" "$entry"
-                    done | git cat-file --batch-check='%(objecttype)'
-                )
-            fi
-            if [ "${#cone[@]}" -gt 0 ]; then
-                git sparse-checkout set --cone "${cone[@]}"
-            fi
-        fi
-        if [ -n "${ENACT_CONTROL_CHECKOUT_SHA:-}" ]; then
-            git checkout -q --force --detach "$target_sha"
-        else
-            case "${GITHUB_REF:-}" in
-                refs/heads/*) git checkout -q --force -B "${GITHUB_REF#refs/heads/}" "$target_sha" ;;
-                *) git checkout -q --force --detach "$target_sha" ;;
-            esac
-        fi
-        checked_commit=$(git rev-parse HEAD)
-        checked_tree=$(git rev-parse "HEAD^{tree}")
-        if [ "$checked_commit" != "$target_sha" ]; then
-            echo "::error::host checkout commit mismatch: expected $target_sha, got $checked_commit" >&2
-            exit 1
-        fi
-        echo "Checked out $checked_commit (tree $checked_tree) through the host mirror"
-      env:
-        ENACT_CONTROL_CHECKOUT_SHA: ${{ inputs.control_checkout_sha }}
-        ENACT_CONTROL_PIN_REQUIRED: ${{ inputs.control_pin_required }}
-        ENACT_GIT_TOKEN: ${{ github.token }}
-        ENACT_SPARSE_CONE: ${{ matrix.sparse_checkout }}
-        ENACT_SPARSE_CONE_EXTRA: .enact/ci.cue
-    - name: Checkout Repository (sparse)
-      id: sparse_checkout
-      if: ${{ matrix.sparse_checkout != '' && (steps.runner_caches.outputs.host == '' || steps.host_checkout.outcome == 'failure') }}
-      run: |
-        set -euo pipefail
-        url="$GITHUB_SERVER_URL/$GITHUB_REPOSITORY"
-        target_sha="$GITHUB_SHA"
-        scored_control=0
-        if [ "${GITHUB_EVENT_NAME:-}" = "workflow_dispatch" ] && [ "${ENACT_CONTROL_PIN_REQUIRED:-}" = "true" ]; then
-            scored_control=1
-        fi
-        if [ -n "${ENACT_CONTROL_CHECKOUT_SHA:-}" ]; then
-            if [ "$scored_control" -ne 1 ]; then
-                echo "::error::control_checkout_sha override is refused outside scored-control workflow_dispatch (control_pin_required=true)" >&2
-                exit 1
-            fi
-            case "$ENACT_CONTROL_CHECKOUT_SHA" in
-                *[!0-9a-fA-F]*)
-                    echo "::error::ENACT_CONTROL_CHECKOUT_SHA must be 40-char hex, got '$ENACT_CONTROL_CHECKOUT_SHA'" >&2
-                    exit 1
-                    ;;
-            esac
-            if [ "${#ENACT_CONTROL_CHECKOUT_SHA}" -ne 40 ]; then
-                echo "::error::ENACT_CONTROL_CHECKOUT_SHA must be 40-char hex, got '$ENACT_CONTROL_CHECKOUT_SHA'" >&2
-                exit 1
-            fi
-            target_sha="$ENACT_CONTROL_CHECKOUT_SHA"
-        elif [ "$scored_control" -eq 1 ]; then
-            echo "::error::scored-control dispatch requires non-empty control_checkout_sha" >&2
-            exit 1
-        fi
-        export GIT_CONFIG_COUNT=1
-        export GIT_CONFIG_KEY_0=safe.directory
-        export GIT_CONFIG_VALUE_0="$GITHUB_WORKSPACE"
-        header="AUTHORIZATION: basic $(printf 'x-access-token:%s' "$ENACT_GIT_TOKEN" | base64 | tr -d '\n')"
-        cd "$GITHUB_WORKSPACE"
-        # shellcheck disable=SC2015
-        find . -mindepth 1 -maxdepth 1 -exec rm -rf {} +
-        git init -q .
-        git remote add origin "$url"
-        git config --local "http.$GITHUB_SERVER_URL/.extraheader" "$header"
-        git config --local protocol.version 2
-        git config --local fetch.parallel 0
-        git config --local checkout.workers 0
-        git config --local index.threads 0
-        git config --local advice.detachedHead false
-        git config --local gc.auto 0
-        cone=()
-        if [ -n "${ENACT_SPARSE_CONE:-}" ]; then
-            for _cone_src in "$ENACT_SPARSE_CONE" "${ENACT_SPARSE_CONE_EXTRA:-}"; do
-                [ -n "$_cone_src" ] || continue
-                while IFS= read -r entry; do
-                    entry="${entry#"${entry%%[![:space:]]*}"}"
-                    entry="${entry%"${entry##*[![:space:]]}"}"
-                    [ -n "$entry" ] && cone+=("$entry")
-                done <<<"$_cone_src"
-            done
-        fi
-        depth="${ENACT_FETCH_DEPTH:-1}"
-        fetch_args=(--no-tags --no-recurse-submodules)
-        if [ "$depth" != "0" ]; then
-            fetch_args+=("--depth=$depth")
-        fi
-        narrow_cone=0
-        if [ "${#cone[@]}" -gt 0 ] && [ "${#cone[@]}" -le 8 ]; then
-            narrow_cone=1
-            for entry in "${cone[@]}"; do
-                case "$entry" in
-                    . | ./ | .. | ../*)
-                        narrow_cone=0
-                        break
-                        ;;
-                    .* | cue.mod | cue.mod/* | bin | bin/* | */*)
-                        ;;
-                    *)
-                        narrow_cone=0
-                        break
-                        ;;
-                esac
-            done
-        fi
-        if [ "$narrow_cone" = 1 ]; then
-            fetch_args+=(--filter=blob:none)
-        fi
-        if [ -n "${ENACT_CONTROL_CHECKOUT_SHA:-}" ]; then
-            git fetch -q "${fetch_args[@]}" origin "$target_sha"
-        else
-            git fetch -q "${fetch_args[@]}" origin "$target_sha" 2>/dev/null \
-                || git fetch -q "${fetch_args[@]}" origin "$GITHUB_REF"
-        fi
-        if [ "${#cone[@]}" -gt 0 ]; then
-            normalized=()
-            for entry in "${cone[@]}"; do
-                case "$entry" in
-                    */.enact-direct-files)
-                        normalized+=("$entry")
-                        ;;
-                    *)
-                        kind=$(git cat-file -t "$target_sha:$entry" 2>/dev/null || true)
-                        if [ "$kind" = "blob" ]; then
-                            case "$entry" in
-                                */*) normalized+=("${entry%/*}/.enact-direct-files") ;;
-                            esac
-                        else
-                            normalized+=("$entry")
-                        fi
-                        ;;
-                esac
-            done
-            if [ "${#normalized[@]}" -gt 0 ]; then
-                git sparse-checkout set --cone "${normalized[@]}"
-            fi
-        fi
-        if [ -n "${ENACT_CONTROL_CHECKOUT_SHA:-}" ]; then
-            git checkout -q --force --detach "$target_sha"
-        else
-            case "$GITHUB_REF" in
-                refs/heads/*) git checkout -q --force -B "${GITHUB_REF#refs/heads/}" "$target_sha" ;;
-                *) git checkout -q --force --detach "$target_sha" ;;
-            esac
-        fi
-        checked_commit=$(git rev-parse HEAD)
-        checked_tree=$(git rev-parse "HEAD^{tree}")
-        if [ "$checked_commit" != "$target_sha" ]; then
-            echo "::error::shallow sparse checkout commit mismatch: expected $target_sha, got $checked_commit" >&2
-            exit 1
-        fi
-        echo "Checked out $checked_commit (tree $checked_tree) (shallow sparse)"
-      env:
-        ENACT_CONTROL_CHECKOUT_SHA: ${{ inputs.control_checkout_sha }}
-        ENACT_CONTROL_PIN_REQUIRED: ${{ inputs.control_pin_required }}
-        ENACT_FETCH_DEPTH: "1"
-        ENACT_GIT_TOKEN: ${{ github.token }}
-        ENACT_SPARSE_CONE: ${{ matrix.sparse_checkout }}
-        ENACT_SPARSE_CONE_EXTRA: .enact/ci.cue
-    - name: Checkout Repository (full)
-      if: ${{ matrix.sparse_checkout == '' && (steps.runner_caches.outputs.host == '' || steps.host_checkout.outcome == 'failure') }}
-      uses: actions/checkout@v7
-      with:
-        fetch-depth: "1"
-        fetch-tags: "false"
-        lfs: "false"
-        ref: ${{ (github.event_name == 'workflow_dispatch' && inputs.control_pin_required == 'true') && inputs.control_checkout_sha || '' }}
-        show-progress: "false"
-        submodules: "false"
     - name: Fetch enact & enve
       timeout-minutes: 5
       run: |
         set -euo pipefail
-        arch="$(uname -m)"
-        case "$arch" in
-          x86_64|amd64)
-            arch="x86_64"
-            S_enact="54e8970e168af309e92b3fde131322386a8e9cce30a05875172092f8a7ad93da"
-            S_enve="7180ed5031992354190f1378012af6817391dbe3a61892c9d102c84dbfa05f5a"
-            S_loader="bec890691f7e91321445f8bc35bd4df022a8979213ed8a6862254a8a01582686"
-            ;;
-          aarch64|arm64)
-            arch="aarch64"
-            S_enact="e660c0d7d684ced27fecd7975716d8f648091fb0ae21f6bc15c52f925c159caf"
-            S_enve="d78635dbc6e4b4b53a1513803adc8820bd35a6502cc2b338b48619423d6b155c"
-            S_loader="44c8ad37bbf888e130d43bc135ab731ce3f283ab13aa90f53d46a93f3fff66e3"
-            ;;
-          *) echo "unsupported arch: $arch" >&2; exit 1 ;;
+        case "$(uname -m)" in
+          aarch64|arm64) P=linux-aarch64; S_enact="d225b273bab85f2ea24dbbdb2e8095effc9a0eb5f9bb808f6f2c421000b97e70"; S_enve="d78635dbc6e4b4b53a1513803adc8820bd35a6502cc2b338b48619423d6b155c"; S_loader="44c8ad37bbf888e130d43bc135ab731ce3f283ab13aa90f53d46a93f3fff66e3" ;;
+          *) P=linux-x86_64; S_enact="be7bed621761267b52f44a15b621159860be32b06f391eec143d16ff919eca8d"; S_enve="7180ed5031992354190f1378012af6817391dbe3a61892c9d102c84dbfa05f5a"; S_loader="443a11e7ed9c3ada928acdc2a6adf1f0f13cffbce8a14809f3690e01bd293d15" ;;
         esac
-        mkdir -p "bin/linux-${arch}"
-        tag="enact-bin-2bc89c6fa79400c0"
+        tag="enact-bin-e9fa9d4b856b23c2"
         base="https://github.com/tonky/grafana/releases/download/$tag"
-        _enact_bin_t0=$(date +%s)
-        _enact_bin_manifest=$(printf '%s  %s
-        %s  %s
-        %s  %s
-        ' "$S_enact" "bin/linux-${arch}/enact" "$S_enve" "bin/linux-${arch}/enve" "$S_loader" "bin/linux-${arch}/enact-ebpf-loader")
-        _enact_bin_cache_root=""
-        if [ -n "${ENACT_HOST_CACHE:-}" ]; then
-          _enact_bin_cache_root="$ENACT_HOST_CACHE"
-        elif [ -z "${ENACT_HOST_CACHE+x}" ] && [ -d /cache/shared ]; then
-          _enact_bin_cache_root="/cache"
-        fi
-        _enact_bin_cache_dir=""
-        if [ -n "$_enact_bin_cache_root" ] && [ -d "$_enact_bin_cache_root" ]; then
-          _enact_bin_plat="$(uname -s | tr '[:upper:]' '[:lower:]')-$(uname -m | sed 's/^arm64$/aarch64/;s/^amd64$/x86_64/')"
-          _enact_bin_cache_dir="$_enact_bin_cache_root/shared/enact-bin/$_enact_bin_plat"
-        fi
-        _enact_bin_hit=0
-        _enact_bin_miss_reason="disabled"
-        if [ -n "$_enact_bin_cache_dir" ]; then
-          _enact_bin_miss_reason="missing"
-          _enact_bin_all=1
-          _enact_bin_count=0
-          while IFS= read -r _enact_bin_line; do
-            [ -n "$_enact_bin_line" ] || continue
-            _enact_bin_sha="${_enact_bin_line%% *}"
-            _enact_bin_dst="${_enact_bin_line#* }"
-            _enact_bin_dst="${_enact_bin_dst# }"
-            _enact_bin_dst="${_enact_bin_dst#\*}"
-            _enact_bin_name="${_enact_bin_dst##*/}"
-            _enact_bin_cached="$_enact_bin_cache_dir/${_enact_bin_name}-${_enact_bin_sha}"
-            case "$_enact_bin_sha" in
-              *[!0-9a-fA-F]*|"") _enact_bin_all=0; break ;;
-            esac
-            if [ -f "$_enact_bin_cached" ] && cp -f "$_enact_bin_cached" "$_enact_bin_dst" 2>/dev/null; then
-              _enact_bin_count=$(( _enact_bin_count + 1 ))
-            else
-              _enact_bin_all=0
-              break
+        dest="${ENACT_BINARIES_DIR:?}/$P"
+        mkdir -p "$dest"
+        bins=(enact enve enact-ebpf-loader)
+        verify_bins() { printf '%s  %s\n%s  %s\n%s  %s\n' "$S_enact" "$1/enact" "$S_enve" "$1/enve" "$S_loader" "$1/enact-ebpf-loader" | sha256sum -c --quiet -; }
+        dl() { for b in "${bins[@]}"; do curl -fsSL --retry 4 --retry-all-errors --retry-delay 2 --connect-timeout 20 --max-time 120 "$base/$b-$P" -o "$1/$b$2"; done; }
+        if [ -n "${ENACT_HOST_CACHE:-}" ] && [ -d "$ENACT_HOST_CACHE" ]; then
+          cdir="$ENACT_HOST_CACHE/shared/enact-bin/$tag/$P"
+          mkdir -p "$cdir"
+          ( flock -x 9
+            if [ ! -f "$cdir/.complete" ] || ! verify_bins "$cdir"; then
+              rm -f "$cdir/.complete"
+              dl "$cdir" .tmp
+              for b in "${bins[@]}"; do chmod +x "$cdir/$b.tmp" && mv -f "$cdir/$b.tmp" "$cdir/$b"; done
+              verify_bins "$cdir" && touch "$cdir/.complete"
             fi
-          done <<< "$_enact_bin_manifest"
-          if [ "$_enact_bin_all" -eq 1 ] && [ "$_enact_bin_count" -gt 0 ]; then
-            if printf '%s\n' "$_enact_bin_manifest" | sha256sum -c --quiet - >/dev/null 2>&1; then
-              _enact_bin_hit=1
-            else
-              _enact_bin_miss_reason="digest-mismatch"
-              echo "enact-bin fetch: host cache digest verification failed; falling back to network download" >&2
-            fi
-          fi
-        fi
-        if [ "$_enact_bin_hit" -ne 1 ]; then
-          curl -fsSL --retry 4 --retry-all-errors --retry-delay 2 --connect-timeout 20 --max-time 120 "$base/enact-linux-${arch}" -o "bin/linux-${arch}/enact" & _enact_fetch_p1=$!
-          curl -fsSL --retry 4 --retry-all-errors --retry-delay 2 --connect-timeout 20 --max-time 120 "$base/enve-linux-${arch}" -o "bin/linux-${arch}/enve" & _enact_fetch_p2=$!
-          curl -fsSL --retry 4 --retry-all-errors --retry-delay 2 --connect-timeout 20 --max-time 120 "$base/enact-ebpf-loader-linux-${arch}" -o "bin/linux-${arch}/enact-ebpf-loader" & _enact_fetch_p3=$!
-          _enact_fetch_rc=0
-          wait "$_enact_fetch_p1" || _enact_fetch_rc=$?
-          wait "$_enact_fetch_p2" || _enact_fetch_rc=$?
-          wait "$_enact_fetch_p3" || _enact_fetch_rc=$?
-          [ "$_enact_fetch_rc" -eq 0 ] || exit "$_enact_fetch_rc"
-          printf '%s\n' "$_enact_bin_manifest" | sha256sum -c --quiet -
-          if [ -n "$_enact_bin_cache_dir" ]; then
-            (
-              mkdir -p "$_enact_bin_cache_dir" 2>/dev/null || exit 0
-              [ -w "$_enact_bin_cache_dir" ] || exit 0
-              while IFS= read -r _enact_bin_line; do
-                [ -n "$_enact_bin_line" ] || continue
-                _enact_bin_sha="${_enact_bin_line%% *}"
-                _enact_bin_dst="${_enact_bin_line#* }"
-                _enact_bin_dst="${_enact_bin_dst# }"
-                _enact_bin_dst="${_enact_bin_dst#\*}"
-                _enact_bin_name="${_enact_bin_dst##*/}"
-                _enact_bin_target="$_enact_bin_cache_dir/${_enact_bin_name}-${_enact_bin_sha}"
-                _enact_bin_tmp="$_enact_bin_target.tmp.$$"
-                if cp -f "$_enact_bin_dst" "$_enact_bin_tmp" 2>/dev/null; then
-                  chmod 0755 "$_enact_bin_tmp" 2>/dev/null || true
-                  mv -f "$_enact_bin_tmp" "$_enact_bin_target" 2>/dev/null || rm -f "$_enact_bin_tmp" 2>/dev/null || true
-                else
-                  rm -f "$_enact_bin_tmp" 2>/dev/null || true
-                fi
-              done <<< "$_enact_bin_manifest"
-            ) || true
-          fi
-        fi
-        _enact_bin_dt=$(( $(date +%s) - _enact_bin_t0 ))
-        if [ "$_enact_bin_hit" -eq 1 ]; then
-          echo "enact-bin fetch: cache=hit dir=$_enact_bin_cache_dir elapsed=${_enact_bin_dt}s"
-        elif [ -n "$_enact_bin_cache_dir" ]; then
-          echo "enact-bin fetch: cache=miss reason=$_enact_bin_miss_reason dir=$_enact_bin_cache_dir elapsed=${_enact_bin_dt}s"
+          ) 9>"$cdir/.lock"
+          cp -p "$cdir/enact" "$cdir/enve" "$cdir/enact-ebpf-loader" "$dest/"
         else
-          echo "enact-bin fetch: cache=disabled elapsed=${_enact_bin_dt}s"
+          dl "$dest" "" && chmod +x "$dest/enact" "$dest/enve" "$dest/enact-ebpf-loader"
         fi
-        chmod +x "bin/linux-${arch}/enact" "bin/linux-${arch}/enve" "bin/linux-${arch}/enact-ebpf-loader"
+        verify_bins "$dest"
+      env:
+        ENACT_BINARIES_DIR: ${{ runner.temp }}/enact-bin
     - name: Install committed enact & enve builds
       run: |
         P="$(uname -s | tr '[:upper:]' '[:lower:]' | sed 's/^darwin$/macos/')-$(uname -m | sed 's/^arm64$/aarch64/')"
@@ -561,6 +164,40 @@ jobs:
           "$E" --version >/dev/null 2>&1 || { echo "::error title=No enact for $P::$E does not run on this $P runner; commit its build as bin/$P/enact"; exit 1; }
           "$E" ci install-binaries
         fi
+      env:
+        ENACT_BINARIES_DIR: ${{ runner.temp }}/enact-bin
+    - name: Checkout Repository (sparse) from the Host Mirror
+      id: host_checkout
+      if: ${{ steps.runner_caches.outputs.host != '' }}
+      continue-on-error: true
+      run: |
+        enact ci checkout --mode host
+      env:
+        ENACT_CONTROL_CHECKOUT_SHA: ${{ inputs.control_checkout_sha }}
+        ENACT_CONTROL_PIN_REQUIRED: ${{ inputs.control_pin_required }}
+        ENACT_GIT_TOKEN: ${{ github.token }}
+        ENACT_SPARSE_CONE: ${{ matrix.sparse_checkout }}
+    - name: Checkout Repository (sparse)
+      id: sparse_checkout
+      if: ${{ matrix.sparse_checkout != '' && (steps.runner_caches.outputs.host == '' || steps.host_checkout.outcome == 'failure') }}
+      run: |
+        enact ci checkout --mode cold
+      env:
+        ENACT_CONTROL_CHECKOUT_SHA: ${{ inputs.control_checkout_sha }}
+        ENACT_CONTROL_PIN_REQUIRED: ${{ inputs.control_pin_required }}
+        ENACT_FETCH_DEPTH: "1"
+        ENACT_GIT_TOKEN: ${{ github.token }}
+        ENACT_SPARSE_CONE: ${{ matrix.sparse_checkout }}
+    - name: Checkout Repository (full)
+      if: ${{ matrix.sparse_checkout == '' && (steps.runner_caches.outputs.host == '' || steps.host_checkout.outcome == 'failure') }}
+      uses: actions/checkout@v7
+      with:
+        fetch-depth: "1"
+        fetch-tags: "false"
+        lfs: "false"
+        ref: ${{ (github.event_name == 'workflow_dispatch' && inputs.control_pin_required == 'true') && inputs.control_checkout_sha || '' }}
+        show-progress: "false"
+        submodules: "false"
     - name: Look Up Built Outputs in the Host Cache
       id: outputs-host-lookup
       if: ${{ steps.runner_caches.outputs.host != '' && matrix.output_key != '' }}

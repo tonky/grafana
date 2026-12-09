@@ -205,6 +205,13 @@ package schema
 }
 #EmptyPolicyMode: #EmptyPolicy.Skip | #EmptyPolicy.Pass | #EmptyPolicy.Fail | #EmptyPolicy.RunAll
 
+// Which changed files a #FileFilter evaluates against
+#FilterScope: {
+	Own:  "own"
+	Repo: "repo"
+}
+#FilterScopeMode: #FilterScope.Own | #FilterScope.Repo
+
 // Cache storage hierarchy
 #CacheTier: {
 	L1Only: "l1_only"

@@ -3,15 +3,18 @@ package schema
 // Target file matching and empty set evaluation filter. `include` and `exclude` are
 // path patterns (see #WorkspaceScope for the rule), anchored at the repository root:
 // "*.json" is the root's JSON files, "**/*.json" every one. `on_empty`: when it matches
-// none of the component's changed files the task is skipped (a job whose every task
+// none of the scoped changed files the task is skipped (a job whose every task
 // skipped ran nothing and ends skipped), passes (`pass`: the job passes), fails, or runs
-// on all of them (`run_all`). The filter judges only the component's own changes: when
-// anything else reaches the job (`--all`, `--updated`, a dependency's change, an unmapped
-// file, a file its tests read, outputs it builds) the task runs.
+// on all of them (`run_all`). `scope`: `"own"` (default) judges only the component's own
+// changes (any external trigger runs the task); `"repo"` declares a complete
+// repository-wide input inventory and evaluates against all non-ignored changed and
+// deleted files, judging dependency changes as well while failing closed on incomplete or
+// non-file triggers (`--all`, `--updated`, unmapped files, `#Job.outputs`).
 #FileFilter: {
 	include: [...string]
 	exclude?: [...string]
 	on_empty: *#EmptyPolicy.Skip | #EmptyPolicyMode
+	scope?:   *#FilterScope.Own | #FilterScopeMode
 }
 
 // Task-level build-once stamp configuration: skips command execution when input
