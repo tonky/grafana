@@ -8,7 +8,10 @@
 #
 # The program is the root tsconfig.json's with the plugin's files in place of public/app's,
 # plus the ambient declarations the root program includes (public/app's .d.ts files, the test
-# setup, the packages' typings). Its compiler is the root's (TypeScript 7, native).
+# matcher & jQuery shims, the packages' typings). Only setupTests.ts and global-jquery-shim.ts
+# are included from public/test/ — including public/test/**/*.ts* pulls in public/test/helpers
+# and public/test/mocks, which import the entire public/app monolith (~5x RAM, ~9x slower).
+# Its compiler is the root's (TypeScript 7, native).
 set -euo pipefail
 source "$(dirname "${BASH_SOURCE[0]}")/lib.sh"
 
@@ -24,8 +27,8 @@ cat >"${config_dir}/tsconfig.json" <<EOF
   "include": [
     "${root}/${plugin}/**/*.ts*",
     "${root}/public/app/**/*.d.ts",
-    "${root}/public/test/**/*.ts*",
-    "${root}/public/vendor/**/*.ts",
+    "${root}/public/test/setupTests.ts",
+    "${root}/public/test/global-jquery-shim.ts",
     "${root}/packages/grafana-data/typings",
     "${root}/packages/grafana-ui/src/types"
   ],

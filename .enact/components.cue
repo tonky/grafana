@@ -283,8 +283,8 @@ let packages = {
 	"@grafana/openapi": {
 		dir: "grafana-openapi", deps: [], typecheck: false
 		lint_more: [
-			{name: "openapi", command: "pnpm run process-specs && git diff --exit-code -- src/api src/apis", filter: {include: ["packages/grafana-openapi/src/**"], on_empty: "skip"}, timeout: "5m"},
-			{name: "api-clients", command: "pnpm -C ../.. run generate-apis && git diff --exit-code -- ../grafana-api-clients/src/clients/rtkq src", filter: {include: ["packages/grafana-openapi/src/apis/**"], on_empty: "skip"}, timeout: "5m"},
+			{name: "openapi", command: "pnpm run process-specs && git diff --exit-code -- src/api src/apis", filter: {include: ["packages/grafana-openapi/src/**"], exclude: ["**/*.{test,spec}.{ts,tsx}"], on_empty: "skip"}, timeout: "5m"},
+			{name: "api-clients", command: "pnpm -C ../.. run generate-apis && git diff --exit-code -- ../grafana-api-clients/src/clients/rtkq src", filter: {include: ["packages/grafana-openapi/src/apis/**"], exclude: ["**/*.{test,spec}.{ts,tsx}"], on_empty: "skip"}, timeout: "5m"},
 		]
 	}
 	"@grafana/plugin-compat": {dir: "grafana-plugin-compat", deps: ["@grafana/data", "@grafana/runtime", "@grafana/schema"], packed: false}
@@ -639,9 +639,10 @@ pipeline: {
 				title: "\(name) (decoupled plugin)", kind: "addon", domain: "plugins", technology: "typescript", root: "public/app/plugins/datasource/\(p.dir)"
 				environment_file: ".enact/env/js/enve.cue"
 				depends_on: list.Concat([["js-root"], p.deps])
-				jobs: typecheck: tscJob & {_command: "../../../../../helpers/plugin-typecheck.sh ."}
+				jobs: typecheck: tscJob & {_command: "../../../../../helpers/plugin-typecheck.sh .", _mem_mb: 2048}
 				jobs: lint: (frontendLint & {
-					_up: "../../../../../"
+					_up:     "../../../../../"
+					_mem_mb: 2048
 					_more: list.Concat([
 						p.lint_more,
 						[
@@ -650,8 +651,8 @@ pipeline: {
 					])
 				}).out
 				shards:           p.shards
-				resources:        jestResources
-				record_resources: jestResources
+				resources:        smallJestResources
+				record_resources: smallJestResources
 				workspace_scope: include: ["packages/grafana-test-utils"]
 				jobs: test: {pr_pass_reuse: true, tasks: [{command: "../../../../../helpers/jest.sh . {shard_index} {shard_total} . -- {relative_targets}", timeout: "20m"}]}
 				recorder:     "own_linux"
