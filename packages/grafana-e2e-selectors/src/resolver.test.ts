@@ -67,4 +67,8 @@ describe('Resolver', () => {
       })
     ).toThrow(new Error("Invalid semver version: 'abc'"));
   });
+
+  it('should resolve empty selectors cleanly', () => {
+    expect(resolveSelectors({})).toEqual({});
+  });
 });
