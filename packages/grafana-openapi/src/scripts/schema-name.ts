@@ -5,6 +5,7 @@
  * $ref target, so this must be undone before the name can be parsed.
  */
 export function unescapeJsonPointer(name: string) {
+  // Replace '~1' before '~0' to preserve escaped '~1' sequences.
   return name.replace(/~1/g, '/').replace(/~0/g, '~');
 }
 
