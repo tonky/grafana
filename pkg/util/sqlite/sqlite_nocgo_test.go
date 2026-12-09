@@ -149,3 +149,5 @@ func TestConvertSQLite3URL_TimeFormat(t *testing.T) {
 		})
 	}
 }
+
+// sweep4 reproof canary
