@@ -13,3 +13,5 @@ func TestReverse(t *testing.T) {
 		t.Errorf("Result mismatch (-want +got):\n%s", diff)
 	}
 }
+
+// canary sweep3-fix: verify goLint c3m6g + golangci-lint binary cache
