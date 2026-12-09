@@ -52,3 +52,5 @@ describe('LANGUAGES', () => {
     }
   });
 });
+
+// canary sweep4 @grafana/i18n
