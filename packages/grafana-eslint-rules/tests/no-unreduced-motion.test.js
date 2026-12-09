@@ -63,3 +63,5 @@ css({
     },
   ],
 });
+
+// canary: Gates 112-115 @grafana/eslint-plugin proof
