@@ -730,9 +730,9 @@ pipeline: {
 			environment_file: ".enact/env/go-js/enve.cue"
 			watch_paths: list.Concat([[".enact/env/go-js/**", "apps/dashboard/Makefile", "apps/dashboard/go.mod", "apps/dashboard/go.sum", "apps/dashboard/pkg/apis/**", "apps/dashboard/pkg/migration/**", "public/app/features/dashboard/**", "public/app/features/dashboard-scene/**", "helpers/dashboard-golden.sh"], goldenTests])
 			depends_on:       ["js-root", "go-root", "base", "@grafana/data", "@grafana/schema"]
-			resources:        {cpus: 4, memory_mb: 8192}
+			resources:        {cpus: 2, memory_mb: 3072}
 			recorder:         "own_linux"
-			record_resources: {cpus: 2, memory_mb: 6144}
+			record_resources: {cpus: 2, memory_mb: 3072}
 			jobs: test:       {pr_pass_reuse: true, tasks: [{command: "helpers/dashboard-golden.sh {targets}", timeout: "20m"}]}
 			target_scope: {
 				fallback: "none", tests: goldenTests
@@ -750,7 +750,7 @@ pipeline: {
 			environment_file: ".enact/env/e2e/enve.cue"
 			watch_paths: [".enact/env/e2e/**", "e2e-playwright/**", "playwright.config.ts", "playwright.storybook.config.ts", "helpers/playwright.sh", "helpers/e2e-build.sh"]
 			depends_on:  ["backend", "frontend", "@grafana-plugins/grafana-azure-monitor-datasource", "@grafana-plugins/grafana-testdata-datasource", "@grafana-plugins/graphite"]
-			resources:   {cpus: 4, memory_mb: 7168}
+			resources:   {cpus: 4, memory_mb: 5120}
 			shards:      20
 			jobs: {
 				lint: (frontendLint & {_up: "../"}).out
