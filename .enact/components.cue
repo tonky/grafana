@@ -90,6 +90,11 @@ let databaseSetup = {
 	postgres: ["devenv/docker/blocks/postgres_tests/**"]
 	mysql:    ["devenv/docker/blocks/mysql_tests/**"]
 }
+let databaseDeps = {
+	sqlite:   []
+	postgres: ["pg-env"]
+	mysql:    ["mysql-env"]
+}
 
 let jestTest = {
 	_up: string
@@ -351,9 +356,9 @@ pipeline: {
 			title: "Environment, pipeline and CI"
 			root:  "."
 			watch_paths: [
-				"enve.cue", "enve.lock", ".enact/**", "cue.mod/**", ".github/workflows/ci.yml",
+				"enve.cue", "enve.lock", ".enact/*.cue", "cue.mod/**", ".github/workflows/ci.yml",
 				"bin/linux-x86_64/**", "bin/linux-aarch64/**", "bin/macos-aarch64/**", "bin/enact", "bin/enve",
-				"helpers/lib.sh", "helpers/postgres-setup.sh", "helpers/mysql-setup.sh",
+				"helpers/lib.sh",
 				".gitattributes", ".gitignore", ".ignore", ".editorconfig", "data/**",
 			]
 		}
@@ -362,6 +367,7 @@ pipeline: {
 			title: "Go workspace and tooling", technology: "go", root: "."
 			environment_file: ".enact/env/go/enve.cue"
 			watch_paths: [
+				".enact/env/go/**",
 				"go.mod", "go.sum", "go.work", "go.work.sum", "Makefile", ".golangci.yml", ".air.toml",
 				".citools/**", "pkg/ruleguard.rules.go", "hack/**", "tools/**",
 				"scripts/ci/backend-tests/**", "scripts/go-workspace/**", "scripts/modowners/**", "scripts/openapi3/**",
@@ -391,6 +397,7 @@ pipeline: {
 			title: "pnpm workspace and frontend tooling", technology: "typescript", root: "."
 			environment_file: ".enact/env/js/enve.cue"
 			watch_paths: [
+				".enact/env/js/**",
 				"package.json", "pnpm-lock.yaml", "pnpm-workspace.yaml", "patches/**",
 				"nx.json", "project.json", ".nvmrc", ".browserslistrc",
 				"tsconfig.json", "tsconfig.smoke.json", "jest.config.js", "jest.config.codeowner.js",
@@ -498,16 +505,29 @@ pipeline: {
 			}
 		}
 
+		"pg-env": {
+			title: "PostgreSQL test environment", root: "."
+			watch_paths: [".enact/env/pg/**", "helpers/postgres-setup.sh"]
+			depends_on:  ["root"]
+		}
+
+		"mysql-env": {
+			title: "MySQL test environment", root: "."
+			watch_paths: [".enact/env/mysql/**", "helpers/mysql-setup.sh"]
+			depends_on:  ["root"]
+		}
+
 		for db, dbServices in databases {
 			"integration-\(db)": {
 				title: "Integration tests (\(db))", kind: "verification", domain: "verification", technology: "go", root: "."
 				environment_file: [if db == "postgres" {".enact/env/pg/enve.cue"}, if db == "mysql" {".enact/env/mysql/enve.cue"}, ".enact/env/go/enve.cue"][0]
 				watch_paths:     list.Concat([backendSources, databaseSetup[db]])
-				depends_on:      ["go-root", "base"]
+				depends_on:      list.Concat([["go-root", "base"], databaseDeps[db]])
 				workspace_scope: include: backendTrees
 				resources:       {cpus: [if db == "sqlite" {2}, 1][0], memory_mb: [if db == "postgres" {4096}, 6144][0]}
-				shards:          [if db == "sqlite" {8}, 16][0]
+				shards:          [if db == "sqlite" {12}, 16][0]
 				if db == "sqlite" {
+					max_shards:       12
 					recorder:         "trace"
 					record_resources: {cpus: 1.5, memory_mb: 6144}
 				}
@@ -699,7 +719,7 @@ pipeline: {
 		"dashboard-golden": {
 			title: "Dashboard migration golden files", technology: ["go", "typescript"], root: "."
 			environment_file: ".enact/env/go-js/enve.cue"
-			watch_paths: list.Concat([["apps/dashboard/Makefile", "apps/dashboard/go.mod", "apps/dashboard/go.sum", "apps/dashboard/pkg/apis/**", "apps/dashboard/pkg/migration/**", "public/app/features/dashboard/**", "public/app/features/dashboard-scene/**", "helpers/dashboard-golden.sh"], goldenTests])
+			watch_paths: list.Concat([[".enact/env/go-js/**", "apps/dashboard/Makefile", "apps/dashboard/go.mod", "apps/dashboard/go.sum", "apps/dashboard/pkg/apis/**", "apps/dashboard/pkg/migration/**", "public/app/features/dashboard/**", "public/app/features/dashboard-scene/**", "helpers/dashboard-golden.sh"], goldenTests])
 			depends_on:       ["js-root", "go-root", "base", "@grafana/data", "@grafana/schema"]
 			resources:        {cpus: 4, memory_mb: 8192}
 			recorder:         "own_linux"
@@ -710,7 +730,7 @@ pipeline: {
 				rules: [
 					{match: ["apps/dashboard/**", "public/app/features/dashboard/**", "public/app/features/dashboard-scene/**"], action: "full_component"},
 					{match: goldenTests, command: "echo {changed_files}"},
-					{match: ["helpers/dashboard-golden.sh"], action: "full_component"},
+					{match: ["helpers/dashboard-golden.sh", ".enact/env/go-js/**"], action: "full_component"},
 					jestIgnore,
 				]
 			}
@@ -719,7 +739,7 @@ pipeline: {
 		e2e: {
 			title: "End-to-end tests (Playwright)", kind: "verification", domain: "verification", root: "e2e-playwright"
 			environment_file: ".enact/env/e2e/enve.cue"
-			watch_paths: ["e2e-playwright/**", "playwright.config.ts", "playwright.storybook.config.ts", "helpers/playwright.sh", "helpers/e2e-build.sh"]
+			watch_paths: [".enact/env/e2e/**", "e2e-playwright/**", "playwright.config.ts", "playwright.storybook.config.ts", "helpers/playwright.sh", "helpers/e2e-build.sh"]
 			depends_on:  ["backend", "frontend", "@grafana-plugins/grafana-azure-monitor-datasource", "@grafana-plugins/grafana-testdata-datasource", "@grafana-plugins/graphite"]
 			resources:   {cpus: 4, memory_mb: 7168}
 			shards:      20
@@ -764,6 +784,7 @@ pipeline: {
 			title: "Docs, packaging, upstream CI and dev setups", root: "."
 			environment_file: ".enact/env/go/enve.cue"
 			watch_paths: [
+				".enact/env/go/**",
 				"*.md", "LICENSE", "docs/**", "contribute/**", ".changelog-archive/**",
 				".github/**", ".claude/**", ".vscode/**", ".zed/**", ".vim/**",
 				"local/**", "devenv/**", "packaging/**", "grafana-mixin/**",

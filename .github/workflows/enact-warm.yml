@@ -388,6 +388,7 @@ jobs:
           go.sum
           go.work
           go.work.sum
+          .enact/env/e2e
           helpers/playwright.sh
           helpers/e2e-build.sh
           docs/sources/visualizations/panels-visualizations/query-transform-data/transform-data/index.md
@@ -396,6 +397,7 @@ jobs:
           public/app/plugins/datasource
           public/test
           scripts/tests
+          .enact/env/go
           .golangci.yml
           .air.toml
           pkg/ruleguard.rules.go
@@ -407,6 +409,7 @@ jobs:
           helpers/go-test.sh
           helpers/go-lint.sh
           helpers/k8s-codegen.sh
+          .enact/env/js
           package.json
           pnpm-lock.yaml
           pnpm-workspace.yaml
@@ -475,6 +478,7 @@ jobs:
           lefthook.yml
           lefthook.rc
           mise.toml
+          .enact/env/go-js
           apps/dashboard/Makefile
           apps/dashboard/go.mod
           apps/dashboard/go.sum
@@ -706,6 +710,7 @@ jobs:
           go.sum
           go.work
           go.work.sum
+          .enact/env/e2e
           helpers/playwright.sh
           helpers/e2e-build.sh
           docs/sources/visualizations/panels-visualizations/query-transform-data/transform-data/index.md
@@ -714,6 +719,7 @@ jobs:
           public/app/plugins/datasource
           public/test
           scripts/tests
+          .enact/env/go
           .golangci.yml
           .air.toml
           pkg/ruleguard.rules.go
@@ -725,6 +731,7 @@ jobs:
           helpers/go-test.sh
           helpers/go-lint.sh
           helpers/k8s-codegen.sh
+          .enact/env/js
           package.json
           pnpm-lock.yaml
           pnpm-workspace.yaml
@@ -793,6 +800,7 @@ jobs:
           lefthook.yml
           lefthook.rc
           mise.toml
+          .enact/env/go-js
           apps/dashboard/Makefile
           apps/dashboard/go.mod
           apps/dashboard/go.sum
@@ -816,10 +824,10 @@ jobs:
       run: |
         set -euo pipefail
         case "$(uname -m)" in
-          aarch64|arm64) P=linux-aarch64; S_enact="d225b273bab85f2ea24dbbdb2e8095effc9a0eb5f9bb808f6f2c421000b97e70"; S_enve="d78635dbc6e4b4b53a1513803adc8820bd35a6502cc2b338b48619423d6b155c"; S_loader="44c8ad37bbf888e130d43bc135ab731ce3f283ab13aa90f53d46a93f3fff66e3" ;;
-          *) P=linux-x86_64; S_enact="be7bed621761267b52f44a15b621159860be32b06f391eec143d16ff919eca8d"; S_enve="7180ed5031992354190f1378012af6817391dbe3a61892c9d102c84dbfa05f5a"; S_loader="443a11e7ed9c3ada928acdc2a6adf1f0f13cffbce8a14809f3690e01bd293d15" ;;
+          aarch64|arm64) P=linux-aarch64; S_enact="d6aca6c732c4088d77c2e170c5d2ee9c9ef9b4a2ce96718ba149e5522767baa8"; S_enve="d78635dbc6e4b4b53a1513803adc8820bd35a6502cc2b338b48619423d6b155c"; S_loader="44c8ad37bbf888e130d43bc135ab731ce3f283ab13aa90f53d46a93f3fff66e3" ;;
+          *) P=linux-x86_64; S_enact="a21b9a960e0189ee2d9fc0f7d82738cf25aaf3db5279faa644f243d3c5251923"; S_enve="7180ed5031992354190f1378012af6817391dbe3a61892c9d102c84dbfa05f5a"; S_loader="a98b04e486b8e01e4a9b0d550111990a10ab648c75e2f2f85816d3043de2f411" ;;
         esac
-        tag="enact-bin-e9fa9d4b856b23c2"
+        tag="enact-bin-d5d53b8513a23bac"
         base="https://github.com/tonky/grafana/releases/download/$tag"
         dest="${ENACT_BINARIES_DIR:?}/$P"
         mkdir -p "$dest"
@@ -1540,6 +1548,7 @@ jobs:
           go.sum
           go.work
           go.work.sum
+          .enact/env/e2e
           helpers/playwright.sh
           helpers/e2e-build.sh
           docs/sources/visualizations/panels-visualizations/query-transform-data/transform-data/index.md
@@ -1548,6 +1557,7 @@ jobs:
           public/app/plugins/datasource
           public/test
           scripts/tests
+          .enact/env/go
           .golangci.yml
           .air.toml
           pkg/ruleguard.rules.go
@@ -1559,6 +1569,7 @@ jobs:
           helpers/go-test.sh
           helpers/go-lint.sh
           helpers/k8s-codegen.sh
+          .enact/env/js
           package.json
           pnpm-lock.yaml
           pnpm-workspace.yaml
@@ -1841,6 +1852,7 @@ jobs:
           go.sum
           go.work
           go.work.sum
+          .enact/env/e2e
           helpers/playwright.sh
           helpers/e2e-build.sh
           docs/sources/visualizations/panels-visualizations/query-transform-data/transform-data/index.md
@@ -1849,6 +1861,7 @@ jobs:
           public/app/plugins/datasource
           public/test
           scripts/tests
+          .enact/env/go
           .golangci.yml
           .air.toml
           pkg/ruleguard.rules.go
@@ -1860,6 +1873,7 @@ jobs:
           helpers/go-test.sh
           helpers/go-lint.sh
           helpers/k8s-codegen.sh
+          .enact/env/js
           package.json
           pnpm-lock.yaml
           pnpm-workspace.yaml
@@ -1934,10 +1948,10 @@ jobs:
       run: |
         set -euo pipefail
         case "$(uname -m)" in
-          aarch64|arm64) P=linux-aarch64; S_enact="d225b273bab85f2ea24dbbdb2e8095effc9a0eb5f9bb808f6f2c421000b97e70"; S_enve="d78635dbc6e4b4b53a1513803adc8820bd35a6502cc2b338b48619423d6b155c"; S_loader="44c8ad37bbf888e130d43bc135ab731ce3f283ab13aa90f53d46a93f3fff66e3" ;;
-          *) P=linux-x86_64; S_enact="be7bed621761267b52f44a15b621159860be32b06f391eec143d16ff919eca8d"; S_enve="7180ed5031992354190f1378012af6817391dbe3a61892c9d102c84dbfa05f5a"; S_loader="443a11e7ed9c3ada928acdc2a6adf1f0f13cffbce8a14809f3690e01bd293d15" ;;
+          aarch64|arm64) P=linux-aarch64; S_enact="d6aca6c732c4088d77c2e170c5d2ee9c9ef9b4a2ce96718ba149e5522767baa8"; S_enve="d78635dbc6e4b4b53a1513803adc8820bd35a6502cc2b338b48619423d6b155c"; S_loader="44c8ad37bbf888e130d43bc135ab731ce3f283ab13aa90f53d46a93f3fff66e3" ;;
+          *) P=linux-x86_64; S_enact="a21b9a960e0189ee2d9fc0f7d82738cf25aaf3db5279faa644f243d3c5251923"; S_enve="7180ed5031992354190f1378012af6817391dbe3a61892c9d102c84dbfa05f5a"; S_loader="a98b04e486b8e01e4a9b0d550111990a10ab648c75e2f2f85816d3043de2f411" ;;
         esac
-        tag="enact-bin-e9fa9d4b856b23c2"
+        tag="enact-bin-d5d53b8513a23bac"
         base="https://github.com/tonky/grafana/releases/download/$tag"
         dest="${ENACT_BINARIES_DIR:?}/$P"
         mkdir -p "$dest"
