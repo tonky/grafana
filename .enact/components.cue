@@ -524,7 +524,7 @@ pipeline: {
 				watch_paths:     list.Concat([backendSources, databaseSetup[db]])
 				depends_on:      list.Concat([["go-root", "base"], databaseDeps[db]])
 				workspace_scope: include: backendTrees
-				resources:       {cpus: 2, memory_mb: [if db == "postgres" {3072}, 6144][0]}
+				resources:       {cpus: 2, memory_mb: [if db == "postgres" {4096}, 6144][0]}
 				shards:          [if db == "sqlite" {12}, 16][0]
 				if db == "sqlite" {
 					max_shards:       12
@@ -532,7 +532,7 @@ pipeline: {
 					record_resources: {cpus: 1.5, memory_mb: 6144}
 				}
 				services: dbServices
-				test:     {command: "helpers/go-test.sh integration {shard_index} {shard_total} @{targets_file}", timeout: "60m", if db == "postgres" {env: {GRAFANA_TEST_DB: db, GOMEMLIMIT: "2000MiB"}}, if db == "mysql" {env: GRAFANA_TEST_DB: db}}
+				test:     {command: "helpers/go-test.sh integration {shard_index} {shard_total} @{targets_file}", timeout: "60m", if db != "sqlite" {env: GRAFANA_TEST_DB: db}}
 				target_scope: {
 					fallback:   "none"
 					tests:      _integrationTests
