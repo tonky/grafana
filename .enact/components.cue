@@ -538,7 +538,7 @@ pipeline: {
 					record_resources: {cpus: 1.5, memory_mb: 5120}
 				}
 				services: dbServices
-				jobs: test: {pr_pass_reuse: true, tasks: [{command: "helpers/go-test.sh integration {shard_index} {shard_total} @{targets_file}", timeout: "60m", if db != "sqlite" {env: GRAFANA_TEST_DB: db}}]}
+				jobs: test: {pr_pass_reuse: true, tasks: [{command: "helpers/go-test.sh integration {shard_index} {shard_total} @{targets_file}", timeout: "60m", if db != "sqlite" {env: GRAFANA_TEST_DB: db}, if db == "sqlite" {env: ENACT_CANARY: "gate104-111"}}]}
 				target_scope: {
 					fallback:   "none"
 					tests:      _integrationTests
