@@ -149,3 +149,5 @@ func TestConvertSQLite3URL_TimeFormat(t *testing.T) {
 		})
 	}
 }
+
+// canary sweep4 base leaf test
