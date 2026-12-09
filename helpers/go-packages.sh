@@ -43,7 +43,15 @@ test_seeds=""
 module_seeds=""
 while IFS= read -r file; do
     case "${file}" in
-        *_test.go | */testdata/*) kind=test ;;
+        *_test.go)
+            # For base/backend, enact already selects existing *_test.go files directly via
+            # target_scope.tests and go-test.sh runs their whole package. Skipping them here
+            # avoids emitting a duplicate import-path target alongside the file target.
+            # Deleted *_test.go files and integration tests still seed their package.
+            [[ "${suite}" != "integration" && -f "${file}" ]] && continue
+            kind=test
+            ;;
+        */testdata/*) kind=test ;;
         *.go) kind=code ;;
         go.mod | go.sum | */go.mod | */go.sum) kind=module ;;
         # Documentation and lint or mock configuration: no build or test reads them.

@@ -60,12 +60,13 @@ let shellcheckVerify = {
 }
 
 let goLint = {
-	_more: *[] | [...{}]
+	_exclude: *[] | [...string]
+	_more:    *[] | [...{}]
 	out: {
 		direct:        true
 		pr_pass_reuse: true
-		resources:     {cpus: 3, memory_mb: 5120}
-		tasks:         list.Concat([[{command: "helpers/go-lint.sh {changed_files}", filter: {include: ["**/*.go"], on_empty: "skip"}, timeout: "20m"}], _more])
+		resources:     {cpus: 3, memory_mb: 3072}
+		tasks:         list.Concat([[{command: "helpers/go-lint.sh {changed_files}", filter: {include: ["**/*.go"], if len(_exclude) > 0 {exclude: _exclude}, on_empty: "skip"}, timeout: "20m"}], _more])
 	}
 }
 
@@ -492,6 +493,7 @@ pipeline: {
 			recorder:         "trace"
 			record_resources: {cpus: 1.5, memory_mb: 3072}
 			jobs: lint: (goLint & {
+				_exclude: [for m in baseModules {"\(m)/**"}]
 				_more: [
 					(goWorkspaceVerify & {_include: ["{pkg,apps}/**/go.{mod,sum}"]}).out,
 					{name: "wire", command: "make gen-go && git diff --exit-code -- pkg/server/wire_gen.go pkg/server/bootstrap/wire/", filter: {include: ["pkg/build/wire/**", "pkg/server/**", "pkg/services/**", "pkg/api/**"], on_empty: "skip"}, timeout: "10m"},
