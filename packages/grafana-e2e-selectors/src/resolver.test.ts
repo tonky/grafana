@@ -68,3 +68,5 @@ describe('Resolver', () => {
     ).toThrow(new Error("Invalid semver version: 'abc'"));
   });
 });
+
+// canary sweep3-fix: verify eslint-rules + i18n workspace_scope filter
