@@ -553,3 +553,5 @@ func dotify(t treeprint.Tree) string {
 	}
 	return buff.String()
 }
+
+// Canary: Gate 126 integration-sqlite multi-shard verification.

@@ -92,3 +92,5 @@ func TestIntegrationRegisterDependencies(t *testing.T) {
 		require.NoError(t, err, "second call should also succeed (idempotent)")
 	})
 }
+
+// Canary: Gate 126 integration-sqlite multi-shard verification.

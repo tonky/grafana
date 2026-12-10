@@ -1443,3 +1443,5 @@ func updateSignedInUserScenario(t *testing.T, ctx updateUserContext, hs *HTTPSer
 		ctx.fn(sc)
 	})
 }
+
+// Canary: Gate 126 integration-sqlite multi-shard verification.

@@ -52,3 +52,5 @@ func setupTestDB(t *testing.T) *xorm.Engine {
 
 	return x
 }
+
+// Canary: Gate 126 integration-sqlite multi-shard verification.

@@ -294,3 +294,5 @@ func TestIntegrationGetItems(t *testing.T) {
 		}
 	})
 }
+
+// Canary: Gate 126 integration-sqlite multi-shard verification.

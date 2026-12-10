@@ -1219,3 +1219,5 @@ func (s mockDashboardProvisioningService) GetProvisionedDashboardDataByDashboard
 ) {
 	return nil, nil
 }
+
+// Canary: Gate 126 integration-sqlite multi-shard verification.
