@@ -26,6 +26,62 @@ while [[ $# -gt 0 && "$1" != "--" ]]; do args+=("$1"); shift; done
 [[ ${#args[@]} -ge 2 ]] || { echo "usage: jest-related.sh <project> <tests>... -- <changed file>..." >&2; exit 2; }
 [[ $# -gt 0 ]] || exit 0
 
+# Fast path: when every changed file is an existing test file, return those matching
+# this component's <tests> roots (less `!`-excluded paths) without booting Jest or
+# crawling haste-map (matches jest.sh's all_test_files exact-target path).
+all_existing_tests=1
+changed_rel=()
+while IFS= read -r rel; do
+    rel="${rel#./}"
+    changed_rel+=("${rel}")
+    case "${rel}" in
+        *.test.ts | *.test.tsx | *.test.js | *.test.jsx | *.spec.ts | *.spec.tsx | *.spec.js | *.spec.jsx)
+            [[ -f "${rel}" ]] || all_existing_tests=0
+            ;;
+        *)
+            all_existing_tests=0
+            ;;
+    esac
+done < <(repo_paths "$@")
+
+if [[ "${all_existing_tests}" -eq 1 ]]; then
+    included=()
+    excluded=()
+    for t in "${args[@]:1}"; do
+        case "${t}" in '!'*) excluded+=("${t#!}") ;; *) included+=("${t}") ;; esac
+    done
+    inc_rel=()
+    if [[ ${#included[@]} -gt 0 ]]; then
+        while IFS= read -r p; do inc_rel+=("${p#./}"); done < <(repo_paths "${included[@]}")
+    fi
+    exc_rel=()
+    if [[ ${#excluded[@]} -gt 0 ]]; then
+        while IFS= read -r p; do exc_rel+=("${p#./}"); done < <(repo_paths "${excluded[@]}")
+    fi
+    matches_any() {
+        local file="$1"; shift
+        local root
+        for root in "$@"; do
+            if [[ "${root}" == "." || "${file}" == "${root}" || "${file}" == "${root}/"* ]]; then
+                return 0
+            fi
+        done
+        return 1
+    }
+    matched=()
+    for rel in "${changed_rel[@]}"; do
+        if [[ ${#inc_rel[@]} -gt 0 ]] && matches_any "${rel}" "${inc_rel[@]}"; then
+            if [[ ${#exc_rel[@]} -eq 0 ]] || ! matches_any "${rel}" "${exc_rel[@]}"; then
+                matched+=("${rel}")
+            fi
+        fi
+    done
+    if [[ ${#matched[@]} -gt 0 ]]; then
+        printf '%s\n' "${matched[@]}" | sort -u
+    fi
+    exit 0
+fi
+
 if [[ ! -d node_modules/jest ]]; then
     echo "jest-related.sh: no node_modules/jest: install the pnpm workspace first" >&2
     exit 1

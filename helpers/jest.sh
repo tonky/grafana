@@ -52,6 +52,20 @@ for t in "${tests[@]}"; do
 done
 [[ ${#included[@]} -gt 0 ]] || { echo "jest.sh: no test directory" >&2; exit 2; }
 
+included_rel=()
+while IFS= read -r path; do
+    [[ "${path}" == "<outside>"* ]] && { echo "jest.sh: ${path#<outside>} is outside ${project}" >&2; exit 2; }
+    included_rel+=("${path}")
+done < <(from_project "${included[@]}")
+
+excluded_rel=()
+if [[ ${#excluded[@]} -gt 0 ]]; then
+    while IFS= read -r path; do
+        [[ "${path}" == "<outside>"* ]] && { echo "jest.sh: ${path#<outside>} is outside ${project}" >&2; exit 2; }
+        excluded_rel+=("${path}")
+    done < <(from_project "${excluded[@]}")
+fi
+
 if [[ $# -eq 1 && "$1" == @* ]]; then
     targets_file="${1#@}"
     shift
@@ -100,30 +114,29 @@ cd "${project}"
 escape() { sed -e 's|[.[\*^$()+?{}|]|\\&|g'; }
 alternatives() {
     local path alts=()
-    while IFS= read -r path; do
+    for path in "$@"; do
         path="${path#./}"
         case "${path}" in
             .) return 0 ;;
             *.ts | *.tsx | *.js | *.jsx) alts+=("$(escape <<<"${path}")\$") ;;
             *) alts+=("$(escape <<<"${path}")/") ;;
         esac
-    done < <(from_project "$@")
+    done
     local IFS='|'
     echo "(${alts[*]})"
 }
 base="$(pwd -P | escape)/"
-pattern="${base}$(alternatives "${included[@]}")"
-if [[ ${#excluded[@]} -gt 0 ]]; then
-    pattern="(?!${base}$(alternatives "${excluded[@]}"))${pattern}"
+pattern="${base}$(alternatives "${included_rel[@]}")"
+if [[ ${#excluded_rel[@]} -gt 0 ]]; then
+    pattern="(?!${base}$(alternatives "${excluded_rel[@]}"))${pattern}"
 fi
 export JEST_PATHS="^${pattern}"
 args=(--ci "--filter=${GRAFANA_ROOT}/helpers/jest-filter.cjs")
 # Narrow jest-haste-map to the single package directory when running a packages/* component
 # under the root jest.config.js, avoiding crawling all 1,030 dirs / 25,728 files in public/app.
-if [[ "${project}" == "." && "${#included[@]}" -eq 1 && "${#excluded[@]}" -eq 0 ]]; then
-    included_rel="$(from_project "${included[0]}")"
-    if [[ "${included_rel}" == packages/* && -d "${included_rel}" ]]; then
-        args+=(--roots "<rootDir>/${included_rel}")
+if [[ "${project}" == "." && "${#included_rel[@]}" -eq 1 && "${#excluded_rel[@]}" -eq 0 ]]; then
+    if [[ "${included_rel[0]}" == packages/* && -d "${included_rel[0]}" ]]; then
+        args+=(--roots "<rootDir>/${included_rel[0]}")
     fi
 fi
 [[ "${JEST_LIST:-}" == 1 ]] && args+=(--listTests)

@@ -270,7 +270,7 @@ let packages = {
 		dir: "grafana-ui", deps: ["@grafana/data", "@grafana/e2e-selectors", "@grafana/i18n", "@grafana/schema"], shards: 4, heavy: true, max_circular: 5
 		lint_more: [(rootI18nVerify & {_cwd: " -C ../..", _include: ["packages/grafana-ui/**/*.{ts,tsx}"]}).out]
 	}
-	"@grafana/runtime": {dir: "grafana-runtime", deps: ["@grafana/data", "@grafana/schema", "@grafana/ui"], heavy: true}
+	"@grafana/runtime": {dir: "grafana-runtime", deps: ["@grafana/data", "@grafana/schema", "@grafana/ui"]}
 	"@grafana/api-clients": {
 		dir: "grafana-api-clients", deps: ["@grafana/runtime"]
 		lint_more: [{
@@ -574,7 +574,7 @@ pipeline: {
 		}
 
 		for name, p in packages {
-			let _pkgLintMem = 2048
+			let _pkgLintMem = 1024
 			let _pkgTscMem = [if p.heavy {3072}, 2048][0]
 			let _pkgJestRes = [if p.heavy {jestResources}, smallJestResources][0]
 			(name): {
