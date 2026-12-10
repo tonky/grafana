@@ -90,3 +90,5 @@ describe('Alert', () => {
     });
   });
 });
+
+// canary: gate120 @grafana/ui re-proof
