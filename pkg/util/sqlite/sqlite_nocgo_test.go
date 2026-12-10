@@ -10,6 +10,7 @@ import (
 	"time"
 )
 
+// Gate 122 live proof canary: verify dynamic stage env + PR-base hydration.
 func TestAppliesConvertedPragmas(t *testing.T) {
 	dsn := "file:" + filepath.Join(t.TempDir(), "test.db") + "?_journal_mode=WAL&_synchronous=OFF&_cache_size=2000&_temp_store=MEMORY"
 	db, err := sql.Open("sqlite3", dsn)
