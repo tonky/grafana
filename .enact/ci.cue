@@ -8,7 +8,7 @@ import (
 let J = pipeline.#jobs
 
 _stages: [
-	{name: "preflight", select: [J.lint, J.typecheck], fail_fast: true, services: "disabled"},
+	{name: "preflight", select: [J.lint, J.codegen, J.typecheck], fail_fast: true, services: "disabled"},
 	{name: "tests", matrix: true, select: [J.test], fail_fast: false, services: "on_demand"},
 ]
 
@@ -81,10 +81,10 @@ pipeline: schema.#Pipeline & {
 			fetch: """
 				set -euo pipefail
 				case "$(uname -m)" in
-				  aarch64|arm64) P=linux-aarch64; S_enact="df3b7fd4a27416c8f633d92dd9e38facc916741b42200846cbd9570a28ca3339"; S_enve="9dbb6bac081c80b786738bc586142969dfbca34e7d073487386f75ff862dcf1e"; S_loader="ec50aeae40a7cae1bb859fcc79dc099fdf19a0070594a77bab2c42a307604c78" ;;
-				  *) P=linux-x86_64; S_enact="ce3e9c2d512f41aaa9512b221b71ee82476e63391629faaa51060dd4e86ecac0"; S_enve="485f6451b6ebdeed4fc5fb977aba43df036553cb8581bdac00072f9493a2bfb4"; S_loader="dc6fb42588795e1f7098beea5e0756888110bf2ffa4abc7bbd14d67e8e16d1fe" ;;
+				  aarch64|arm64) P=linux-aarch64; S_enact="b5e027817ab6442062f1dee6462c02fccfcf2dde1ae1b3306a44e05151533335"; S_enve="9dbb6bac081c80b786738bc586142969dfbca34e7d073487386f75ff862dcf1e"; S_loader="2fb33f306c10cf226ae5f9fadd0a27e3fdd358735acebde05303ca21abc3943f" ;;
+				  *) P=linux-x86_64; S_enact="61f3e51d8e4d2b8225c56a94e40fe84e1866a3c934d08af9de860e5044a446a6"; S_enve="485f6451b6ebdeed4fc5fb977aba43df036553cb8581bdac00072f9493a2bfb4"; S_loader="c4da49d5a627ed3d4d821fc2d92d76799511f63d44e3f402b4c89d8cf0a5dd3c" ;;
 				esac
-				tag="enact-bin-d6c35fcaf352ea22-cb-c9b91a2ab726"
+				tag="enact-bin-c699a6790452c516-cb-c9b91a2ab726"
 				base="https://github.com/tonky/grafana/releases/download/$tag"
 				dest="${ENACT_BINARIES_DIR:?}/$P"
 				mkdir -p "$dest"

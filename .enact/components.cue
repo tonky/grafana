@@ -497,9 +497,13 @@ pipeline: {
 			recorder:         "trace"
 			record_resources: {cpus: 1.5, memory_mb: 3072}
 			jobs: lint: (goLint & {
-				_mem_mb:  7168
 				_exclude: [for m in baseModules {"\(m)/**"}]
-				_more: [
+			}).out
+			jobs: codegen: {
+				direct:        true
+				pr_pass_reuse: true
+				resources:     {cpus: 3, memory_mb: 7168}
+				tasks: [
 					(goWorkspaceVerify & {_include: ["{pkg,apps}/**/go.{mod,sum}"]}).out,
 					{name: "wire", command: "make gen-go && git diff --exit-code -- pkg/server/wire_gen.go pkg/server/bootstrap/wire/", filter: {include: ["pkg/build/wire/**", "pkg/server/**", "pkg/services/**", "pkg/api/**"], exclude: ["**/*_test.go"], on_empty: "skip"}, timeout: "10m"},
 					{
@@ -515,7 +519,7 @@ pipeline: {
 					{name: "feature-toggles", command: "go test -run '^TestFeatureToggleFiles$' ./pkg/services/featuremgmt/ && git diff --exit-code -- pkg/services/featuremgmt/ ':!pkg/services/featuremgmt/toggles_gen_test.go' packages/grafana-data/src/types/featureToggles.gen.ts packages/grafana-runtime/src/internal/openFeature/ docs/sources/setup-grafana/configure-grafana/feature-toggles/index.md", filter: {include: ["pkg/services/featuremgmt/**"], on_empty: "skip"}, timeout: "5m"},
 					{name: "k8s-codegen", command: "helpers/k8s-codegen.sh {changed_files}", filter: {include: ["pkg/apis/**", "pkg/apimachinery/apis/**", "pkg/generated/**", "apps/*/pkg/{apis,generated}/**", "apps/alerting/*/pkg/{apis,generated}/**", "apps/*/kinds/**", "apps/alerting/*/kinds/**"], on_empty: "skip"}, timeout: "15m"},
 				]
-			}).out
+			}
 			jobs: test: {pr_pass_reuse: true, tasks: [{command: "helpers/go-test.sh backend {shard_index} {shard_total} @{targets_file}", timeout: "45m"}]}
 			target_scope: {
 				fallback:           "none"
@@ -763,6 +767,7 @@ pipeline: {
 			depends_on:       ["js-root", "go-root", "base", "@grafana/data", "@grafana/schema"]
 			resources:        {cpus: 2, memory_mb: 3072}
 			recorder:         "own_linux"
+			recorded_by:      ["enact-node"]
 			record_resources: {cpus: 2, memory_mb: 3072}
 			jobs: test:       {pr_pass_reuse: true, tasks: [{command: "helpers/dashboard-golden.sh {targets}", timeout: "20m"}]}
 			target_scope: {
