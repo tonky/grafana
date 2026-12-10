@@ -1,3 +1,4 @@
+// enact sweep #8 canary (azuremonitor leaf test)
 import TimeGrainConverter from './time_grain_converter';
 
 describe('TimeGrainConverter', () => {
