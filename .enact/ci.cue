@@ -81,10 +81,10 @@ pipeline: schema.#Pipeline & {
 			fetch: """
 				set -euo pipefail
 				case "$(uname -m)" in
-				  aarch64|arm64) P=linux-aarch64; S_enact="54d30cda65807e316ee989b6355e37b671dbe7dacc9b82671b13fb7eddf51a6e"; S_enve="d78635dbc6e4b4b53a1513803adc8820bd35a6502cc2b338b48619423d6b155c"; S_loader="126f056a3b67c8952cbfc07298f92e1feae2607998e1f21167cbc64e5cb1674e" ;;
-				  *) P=linux-x86_64; S_enact="b1d57b94c3317437242e41a40b04f1a67c4deaeb3819c67d8eaa08a086859929"; S_enve="7180ed5031992354190f1378012af6817391dbe3a61892c9d102c84dbfa05f5a"; S_loader="0bbc3b2632c1fad6afc37c46ba7a9bc7436aaec3703f6b13c705d8a8983f1282" ;;
+				  aarch64|arm64) P=linux-aarch64; S_enact="0e021a29771912be8fb298f466f8bf3ed094fabed5ae9ee69da162e0c2eceda1"; S_enve="d78635dbc6e4b4b53a1513803adc8820bd35a6502cc2b338b48619423d6b155c"; S_loader="b1f54d1d9d0f0281edcc97bb5828f78b3c02b7e71fe2de08542c885866f6fe31" ;;
+				  *) P=linux-x86_64; S_enact="74f0cac1fef91253cab7f278aa2af7f2d36500b37ca3789de77b4699f62754a8"; S_enve="7180ed5031992354190f1378012af6817391dbe3a61892c9d102c84dbfa05f5a"; S_loader="110aaf11579c3dc4f12753ebec3f70c6ace70035ba82da09a17fd8ceb2e02ce6" ;;
 				esac
-				tag="enact-bin-438bab0887e7c611-cb-9c566929b171"
+				tag="enact-bin-0cd4bc03034b4612-cb-9c566929b171"
 				base="https://github.com/tonky/grafana/releases/download/$tag"
 				dest="${ENACT_BINARIES_DIR:?}/$P"
 				mkdir -p "$dest"
@@ -169,7 +169,7 @@ pipeline: schema.#Pipeline & {
 			l7: {
 				// A second X64 host (16t, ~13 GiB free), up to 8c/8G allocations when idle.
 				// A gate lane holding l7 drains its dispatcher to zero.
-				labels: ["self-hosted", "Linux", "X64", "tonky-ci"], host_id: "l7", tier: "dedicated", available: 1, cost_per_min: 0.006, throughput: 0.95, timeout_minutes: 90
+				labels: ["self-hosted", "Linux", "X64", "tonky-ci"], host_id: "l7", tier: "dedicated", available: 1, cost_per_min: 0.006, throughput: 1.35, timeout_minutes: 90
 				pool: {
 					cpus: 16, memory_mb: 13312
 					quantization: {
