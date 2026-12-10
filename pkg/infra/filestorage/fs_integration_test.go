@@ -1502,3 +1502,5 @@ func TestIntegrationFsStorage(t *testing.T) {
 	runTests(createFolderCrudCases, t)
 	runTests(createPathFiltersCases, t)
 }
+
+// canary: GOLANGCI_LINT_CACHE cold populate pass 1
