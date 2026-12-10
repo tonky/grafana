@@ -126,5 +126,9 @@ describe('Directed acyclic graph', () => {
     it('should return undefined for unknown node id', () => {
       expect(dag.getNode('404')).toBeUndefined();
     });
+
+    it('should return existing node for known node id', () => {
+      expect(dag.getNode('A')).toBe(nodeA);
+    });
   });
 });
