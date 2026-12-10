@@ -13,6 +13,7 @@ import (
 
 func TestHandleResponse(t *testing.T) {
 	t.Run("Returns body if status == 200", func(t *testing.T) {
+		// Canary comment for Gate 154 backend leaf verification.
 		// The body gets closed within makeResponse
 		// nolint:bodyclose
 		resp := makeResponse(t, 200, "test")
