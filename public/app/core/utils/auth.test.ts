@@ -39,3 +39,4 @@ describe('hasRotatableSession', () => {
 });
 
 // 326-sol proof A run 1 (cold incremental tsc)
+// 326-sol proof A run 2 (warm incremental tsc)
