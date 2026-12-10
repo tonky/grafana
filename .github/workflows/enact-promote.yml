@@ -20,7 +20,7 @@ jobs:
     runs-on: ubuntu-26.04
     timeout-minutes: 15
     env:
-      ENACT_BIN_TAG: enact-bin-7811142336551430-cb-0a1d2b16076d
+      ENACT_BIN_TAG: enact-bin-6d79c1d7cfd4785b-cb-9c566929b171
       ENACT_BIN_SHA256: c1994e3d5612bccade2b8ccb66fd7b77afad12db183dbd9b978f23073bf69efb
       ENACT_WORKFLOW_SHA256: sha256:d8bc16c553597e3b5958aac7627809a79faff561d1d55dfb52bb58f8e1658d4f
     steps:

@@ -206,7 +206,7 @@ let rootI18nVerify = {
 	out: {
 		name:    "i18n-verify"
 		command: "LANG=en_US.UTF-8 pnpm\(_cwd) exec i18next-cli extract --sync-primary --ci --dry-run"
-		filter:  {include: _include, if len(_exclude) > 0 {exclude: _exclude}, on_empty: "skip"}
+		filter:  {include: _include, exclude: list.Concat([["**/*.{test,spec}.{ts,tsx}"], _exclude]), on_empty: "skip"}
 	}
 }
 
@@ -216,7 +216,7 @@ let workspaceI18nVerify = {
 	out: {
 		name:    "i18n-verify"
 		command: "LANG=en_US.UTF-8 pnpm run i18n-extract --ci --dry-run"
-		filter:  {include: ["\(_root)/i18next.config.ts", "\(_root)/**/*.{ts,tsx}", "\(_root)/\(_catalog)"], on_empty: "skip"}
+		filter:  {include: ["\(_root)/i18next.config.ts", "\(_root)/**/*.{ts,tsx}", "\(_root)/\(_catalog)"], exclude: ["**/*.{test,spec}.{ts,tsx}"], on_empty: "skip"}
 	}
 }
 
@@ -574,16 +574,17 @@ pipeline: {
 		}
 
 		for name, p in packages {
-			let _pkgMem = [if p.heavy {6144}, 2048][0]
+			let _pkgLintMem = 2048
+			let _pkgTscMem = [if p.heavy {3072}, 2048][0]
 			let _pkgJestRes = [if p.heavy {jestResources}, smallJestResources][0]
 			(name): {
 				title: "\(name) package", kind: "library", domain: "packages", technology: "typescript", root: "packages/\(p.dir)"
 				environment_file: ".enact/env/js/enve.cue"
 				depends_on: list.Concat([["js-root"], p.deps])
-				if p.typecheck {jobs: typecheck: tscJob & {_command: "pnpm run typecheck", _mem_mb: _pkgMem}}
+				if p.typecheck {jobs: typecheck: tscJob & {_command: "pnpm run typecheck", _mem_mb: _pkgTscMem}}
 				jobs: lint: (frontendLint & {
 					_up:     "../../"
-					_mem_mb: _pkgMem
+					_mem_mb: _pkgLintMem
 					_more: list.Concat([
 						p.lint_more,
 						[
@@ -738,6 +739,7 @@ pipeline: {
 				]
 				exclude: goldenTests
 				rules: [
+					{match: goldenTests, action: "ignore"},
 					{
 						match:   ["public/{app,swagger,test,vendor,lib}/**/*.{ts,tsx,js,jsx,mjs,cjs,json}", "public/{api-enterprise-spec.json,api-merged.json,openapi3.json,mockServiceWorker.js}", "scripts/tests/**/*.{ts,tsx,js,jsx,mjs,cjs,json}", "apps/shorturl/plugin/src/**"]
 						command: "helpers/jest-related.sh . \(frontendTests) -- {changed_files}"
@@ -759,8 +761,8 @@ pipeline: {
 			target_scope: {
 				fallback: "none", tests: goldenTests
 				rules: [
-					{match: ["apps/dashboard/**", "public/app/features/dashboard/**", "public/app/features/dashboard-scene/**"], action: "full_component"},
 					{match: goldenTests, command: "echo {changed_files}"},
+					{match: ["apps/dashboard/**", "public/app/features/dashboard/**", "public/app/features/dashboard-scene/**"], action: "full_component"},
 					{match: ["helpers/dashboard-golden.sh", ".enact/env/go-js/**"], action: "full_component"},
 					jestIgnore,
 				]
@@ -780,8 +782,9 @@ pipeline: {
 					worker:   "github"
 					services: false, resources: {cpus: 4, memory_mb: 10240}
 					outputs: {
-						paths: ["bin/grafana", "public/build", "public/build-swagger", "public/app/plugins/datasource/*/dist", "e2e-playwright/test-plugins/*/dist"]
-						key:   ["*", "patches/**", "apps/**", "cue.mod/**", "kinds/**", "packages/**", "pkg/**", "public/**", "scripts/**", "e2e-playwright/test-plugins/**", "helpers/e2e-build.sh"]
+						paths:   ["bin/grafana", "public/build", "public/build-swagger", "public/app/plugins/datasource/*/dist", "e2e-playwright/test-plugins/*/dist"]
+						key:     ["*", "patches/**", "apps/**", "cue.mod/**", "kinds/**", "packages/**", "pkg/**", "public/**", "scripts/**", "e2e-playwright/test-plugins/**", "helpers/e2e-build.sh"]
+						exclude: ["**/*_test.go", "**/*.test.{ts,tsx}", "**/*.stories.{ts,tsx}"]
 					}
 					tasks: [{command: "../helpers/e2e-build.sh", timeout: "40m"}]
 				}
