@@ -288,6 +288,7 @@ jobs:
       control_pr_head_sha: ${{ needs.detect.outputs.control_pr_head_sha }}
       force_warm_suites: ${{ inputs.force_warm_suites }}
       history_input_artifact: ${{ needs.detect.outputs.history_input_artifact }}
+      history_manifest_sha256: ${{ needs.detect.outputs.history_manifest_sha256 }}
       matrix: ${{ needs.detect.outputs.builds }}
       pin_reach_age_sha256: ${{ inputs.pin_reach_age_sha256 }}
       pin_reach_map_sha256: ${{ inputs.pin_reach_map_sha256 }}
@@ -323,6 +324,7 @@ jobs:
       gate_expected: ${{ steps.diff.outputs.gate_expected }}
       gate_packed_members: ${{ steps.diff.outputs.gate_packed_members }}
       history_input_artifact: ${{ steps.history_restore.outputs.artifact }}
+      history_manifest_sha256: ${{ steps.diff.outputs.history_manifest_sha256 }}
       matrix: ${{ steps.diff.outputs.matrix }}
       reach_map_ready: ${{ steps.diff.outputs.reach_map_ready }}
       recording_reach_artifact: ${{ steps.upload-recording-reach.outcome == 'success' && steps.pr-reach-seed.outputs.artifact || '' }}
@@ -352,28 +354,30 @@ jobs:
       run: |
         set -euo pipefail
         case "$(uname -m)" in
-          aarch64|arm64) P=linux-aarch64; S_enact="a1c0781e140ae8e87450a77648fc8c5be1a28e9ab23794e94dc3bff3d5eef956"; S_enve="9dbb6bac081c80b786738bc586142969dfbca34e7d073487386f75ff862dcf1e"; S_loader="747f4717b2b66bd323b3e52869106a8a60cfa1a285f4e92d429ebb85a2228b03" ;;
-          *) P=linux-x86_64; S_enact="b91a6fba38dae1aa0d3fc9ee0b87d029e303c00467e3b47ef3d426856af44b34"; S_enve="485f6451b6ebdeed4fc5fb977aba43df036553cb8581bdac00072f9493a2bfb4"; S_loader="7f9a6bd9b0621e249783d900a63b91b109b72b8b46aa57058c8fa79f35a07691" ;;
+          aarch64|arm64) P=linux-aarch64; S_enact="cd807c9127dafc05cf2d893dc138df9a55159194768b215f32a93c835a9bf803"; S_enve="9dbb6bac081c80b786738bc586142969dfbca34e7d073487386f75ff862dcf1e"; S_loader="ca7a385b6309303d757a58a163bb771c1278592c1443bb3430f9ff471bc4aa2c" ;;
+          *) P=linux-x86_64; S_enact="fdcf921bb8478e20e24a82f9c0ff9f9e2e2c7760a9eab8bb5bcf77ab1a36c2c1"; S_enve="485f6451b6ebdeed4fc5fb977aba43df036553cb8581bdac00072f9493a2bfb4"; S_loader="d1a3b76dc678e84c1afa551997382ae6937da24072e2346f0cce49e8978d60c8" ;;
         esac
-        tag="enact-bin-592e70b24f841d57-cb-9c566929b171"
+        tag="enact-bin-2c27da2794f95b22-cb-9c566929b171"
         base="https://github.com/tonky/grafana/releases/download/$tag"
         dest="${ENACT_BINARIES_DIR:?}/$P"
         mkdir -p "$dest"
         bins=(enact enve enact-ebpf-loader)
-        verify_bins() { printf '%s  %s\n%s  %s\n%s  %s\n' "$S_enact" "$1/enact" "$S_enve" "$1/enve" "$S_loader" "$1/enact-ebpf-loader" | sha256sum -c --quiet -; }
+        verify_bins() { local s="${2:-}"; printf '%s  %s\n%s  %s\n%s  %s\n' "$S_enact" "$1/enact$s" "$S_enve" "$1/enve$s" "$S_loader" "$1/enact-ebpf-loader$s" | sha256sum -c --quiet -; }
         dl() { for b in "${bins[@]}"; do curl -fsSL --retry 4 --retry-all-errors --retry-delay 2 --connect-timeout 20 --max-time 120 "$base/$b-$P" -o "$1/$b$2"; done; }
         if [ -n "${ENACT_HOST_CACHE:-}" ] && [ -d "$ENACT_HOST_CACHE" ]; then
           cdir="$ENACT_HOST_CACHE/shared/enact-bin/$tag/$P"
           mkdir -p "$cdir"
           ( flock -x 9
+            trap 'rm -f "$cdir"/*.tmp.$$' EXIT
             if [ ! -f "$cdir/.complete" ] || ! verify_bins "$cdir"; then
               rm -f "$cdir/.complete"
-              dl "$cdir" .tmp
-              for b in "${bins[@]}"; do chmod +x "$cdir/$b.tmp" && mv -f "$cdir/$b.tmp" "$cdir/$b"; done
-              verify_bins "$cdir" && touch "$cdir/.complete"
+              dl "$cdir" ".tmp.$$"
+              verify_bins "$cdir" ".tmp.$$"
+              for b in "${bins[@]}"; do chmod +x "$cdir/$b.tmp.$$" && mv -f "$cdir/$b.tmp.$$" "$cdir/$b"; done
+              touch "$cdir/.complete"
             fi
+            cp -p "$cdir/enact" "$cdir/enve" "$cdir/enact-ebpf-loader" "$dest/"
           ) 9>"$cdir/.lock"
-          cp -p "$cdir/enact" "$cdir/enve" "$cdir/enact-ebpf-loader" "$dest/"
         else
           dl "$dest" "" && chmod +x "$dest/enact" "$dest/enve" "$dest/enact-ebpf-loader"
         fi
@@ -624,7 +628,9 @@ jobs:
       id: history_restore
       run: |-
         export ENACT_HISTORY_DIR="$RUNNER_TEMP/enact-history"
-        printf 'ENACT_HISTORY_DIR=%s\n' "$ENACT_HISTORY_DIR" >> "$GITHUB_ENV"
+        export ENACT_HISTORY_INPUT_DIR="$RUNNER_TEMP/enact-history-input"
+        export ENACT_HISTORY_HANDOFF_DIR="$RUNNER_TEMP/enact-history-handoff"
+        printf 'ENACT_HISTORY_DIR=%s\nENACT_HISTORY_INPUT_DIR=%s\nENACT_HISTORY_HANDOFF_DIR=%s\n' "$ENACT_HISTORY_DIR" "$ENACT_HISTORY_INPUT_DIR" "$ENACT_HISTORY_HANDOFF_DIR" >> "$GITHUB_ENV"
         if [ "${GITHUB_EVENT_NAME:-}" = "workflow_dispatch" ] && [ "${ENACT_CONTROL_PIN_REQUIRED:-}" = "true" ]; then
           if [ ! -f "$RUNNER_TEMP/enact-history-input/snapshot.json" ] || [ ! -f "$RUNNER_TEMP/enact-history-input/snapshot.manifest.json" ]; then
             echo "::error::control restore history snapshot missing before import" >&2
@@ -632,7 +638,7 @@ jobs:
           fi
           enact ci history import --input "$RUNNER_TEMP/enact-history-input/snapshot.json" --manifest "$RUNNER_TEMP/enact-history-input/snapshot.manifest.json" --output "$ENACT_HISTORY_DIR"
         else
-          enact ci history restore --pipeline "$ENACT_HISTORY_PIPELINE" --repo "$GITHUB_REPOSITORY" --workflow "$ENACT_HISTORY_WORKFLOW" --head "$ENACT_HISTORY_HEAD" --default-branch "$ENACT_HISTORY_DEFAULT_BRANCH" --output "$RUNNER_TEMP/enact-history-input/snapshot.json" --import-output "$ENACT_HISTORY_DIR" --max-runs 8 --max-age-days 14 --max-bytes 16777216
+          enact ci history restore --pipeline "$ENACT_HISTORY_PIPELINE" --repo "$GITHUB_REPOSITORY" --workflow "$ENACT_HISTORY_WORKFLOW" --head "$ENACT_HISTORY_HEAD" --default-branch "$ENACT_HISTORY_DEFAULT_BRANCH" --output "$RUNNER_TEMP/enact-history-input/snapshot.json" --import-output "$ENACT_HISTORY_DIR" --defer-cohorts --max-runs 8 --max-age-days 14 --max-bytes 16777216
         fi
         printf 'artifact=enact-history-input-v1-%s\n' "$GITHUB_RUN_ATTEMPT" >> "$GITHUB_OUTPUT"
       env:
@@ -642,21 +648,6 @@ jobs:
         ENACT_HISTORY_PIPELINE: .enact
         ENACT_HISTORY_WORKFLOW: .github/workflows/ci.yml
         GH_TOKEN: ${{ github.token }}
-    - name: Cache history Handoff on the Receiving Host
-      if: env.ENACT_HOST_CACHE != ''
-      continue-on-error: true
-      run: enact ci handoff history --publish --artifact "$ENACT_HANDOFF_ARTIFACT" --directory "$RUNNER_TEMP/enact-history-input"
-      env:
-        ENACT_HANDOFF_ARTIFACT: enact-history-input-v1-${{ github.run_attempt }}
-    - name: Hand CI History to the Jobs
-      uses: actions/upload-artifact@v7
-      with:
-        if-no-files-found: error
-        name: enact-history-input-v1-${{ github.run_attempt }}
-        path: |-
-          ${{ runner.temp }}/enact-history-input/snapshot.json
-          ${{ runner.temp }}/enact-history-input/snapshot.manifest.json
-        retention-days: "14"
     - name: Seed PR Recording Reach Map
       id: pr-reach-seed
       if: ${{ github.event_name == 'pull_request' && github.event.pull_request.head.repo.id == github.repository_id }}
@@ -838,6 +829,21 @@ jobs:
       env:
         ENACT_HANDOFF_ARTIFACT: enact-shard-manifest
         ENACT_HANDOFF_ARTIFACT_ID: ${{ steps.upload_shard_manifest.outputs.artifact-id }}
+    - name: Cache history Handoff on the Receiving Host
+      if: env.ENACT_HOST_CACHE != ''
+      continue-on-error: true
+      run: enact ci handoff history --publish --artifact "$ENACT_HANDOFF_ARTIFACT" --directory "$RUNNER_TEMP/enact-history-handoff"
+      env:
+        ENACT_HANDOFF_ARTIFACT: enact-history-input-v1-${{ github.run_attempt }}
+    - name: Hand CI History to the Jobs
+      uses: actions/upload-artifact@v7
+      with:
+        if-no-files-found: error
+        name: enact-history-input-v1-${{ github.run_attempt }}
+        path: |-
+          ${{ runner.temp }}/enact-history-handoff/snapshot.json
+          ${{ runner.temp }}/enact-history-handoff/snapshot.manifest.json
+        retention-days: "14"
     - name: Cache reach Handoff on the Receiving Host
       if: env.ENACT_HOST_CACHE != '' && steps.diff.outputs.reach_map_ready == 'true' && steps.diff.outputs.needs_reach != 'false' && (steps.diff.outputs.matrix != '' && steps.diff.outputs.matrix != '{"include":[]}' || steps.diff.outputs.builds != '' && steps.diff.outputs.builds != '{"include":[]}' || steps.diff.outputs.built != '' && steps.diff.outputs.built != '{"include":[]}')
       continue-on-error: true
@@ -884,28 +890,30 @@ jobs:
       run: |
         set -euo pipefail
         case "$(uname -m)" in
-          aarch64|arm64) P=linux-aarch64; S_enact="a1c0781e140ae8e87450a77648fc8c5be1a28e9ab23794e94dc3bff3d5eef956"; S_enve="9dbb6bac081c80b786738bc586142969dfbca34e7d073487386f75ff862dcf1e"; S_loader="747f4717b2b66bd323b3e52869106a8a60cfa1a285f4e92d429ebb85a2228b03" ;;
-          *) P=linux-x86_64; S_enact="b91a6fba38dae1aa0d3fc9ee0b87d029e303c00467e3b47ef3d426856af44b34"; S_enve="485f6451b6ebdeed4fc5fb977aba43df036553cb8581bdac00072f9493a2bfb4"; S_loader="7f9a6bd9b0621e249783d900a63b91b109b72b8b46aa57058c8fa79f35a07691" ;;
+          aarch64|arm64) P=linux-aarch64; S_enact="cd807c9127dafc05cf2d893dc138df9a55159194768b215f32a93c835a9bf803"; S_enve="9dbb6bac081c80b786738bc586142969dfbca34e7d073487386f75ff862dcf1e"; S_loader="ca7a385b6309303d757a58a163bb771c1278592c1443bb3430f9ff471bc4aa2c" ;;
+          *) P=linux-x86_64; S_enact="fdcf921bb8478e20e24a82f9c0ff9f9e2e2c7760a9eab8bb5bcf77ab1a36c2c1"; S_enve="485f6451b6ebdeed4fc5fb977aba43df036553cb8581bdac00072f9493a2bfb4"; S_loader="d1a3b76dc678e84c1afa551997382ae6937da24072e2346f0cce49e8978d60c8" ;;
         esac
-        tag="enact-bin-592e70b24f841d57-cb-9c566929b171"
+        tag="enact-bin-2c27da2794f95b22-cb-9c566929b171"
         base="https://github.com/tonky/grafana/releases/download/$tag"
         dest="${ENACT_BINARIES_DIR:?}/$P"
         mkdir -p "$dest"
         bins=(enact enve enact-ebpf-loader)
-        verify_bins() { printf '%s  %s\n%s  %s\n%s  %s\n' "$S_enact" "$1/enact" "$S_enve" "$1/enve" "$S_loader" "$1/enact-ebpf-loader" | sha256sum -c --quiet -; }
+        verify_bins() { local s="${2:-}"; printf '%s  %s\n%s  %s\n%s  %s\n' "$S_enact" "$1/enact$s" "$S_enve" "$1/enve$s" "$S_loader" "$1/enact-ebpf-loader$s" | sha256sum -c --quiet -; }
         dl() { for b in "${bins[@]}"; do curl -fsSL --retry 4 --retry-all-errors --retry-delay 2 --connect-timeout 20 --max-time 120 "$base/$b-$P" -o "$1/$b$2"; done; }
         if [ -n "${ENACT_HOST_CACHE:-}" ] && [ -d "$ENACT_HOST_CACHE" ]; then
           cdir="$ENACT_HOST_CACHE/shared/enact-bin/$tag/$P"
           mkdir -p "$cdir"
           ( flock -x 9
+            trap 'rm -f "$cdir"/*.tmp.$$' EXIT
             if [ ! -f "$cdir/.complete" ] || ! verify_bins "$cdir"; then
               rm -f "$cdir/.complete"
-              dl "$cdir" .tmp
-              for b in "${bins[@]}"; do chmod +x "$cdir/$b.tmp" && mv -f "$cdir/$b.tmp" "$cdir/$b"; done
-              verify_bins "$cdir" && touch "$cdir/.complete"
+              dl "$cdir" ".tmp.$$"
+              verify_bins "$cdir" ".tmp.$$"
+              for b in "${bins[@]}"; do chmod +x "$cdir/$b.tmp.$$" && mv -f "$cdir/$b.tmp.$$" "$cdir/$b"; done
+              touch "$cdir/.complete"
             fi
+            cp -p "$cdir/enact" "$cdir/enve" "$cdir/enact-ebpf-loader" "$dest/"
           ) 9>"$cdir/.lock"
-          cp -p "$cdir/enact" "$cdir/enve" "$cdir/enact-ebpf-loader" "$dest/"
         else
           dl "$dest" "" && chmod +x "$dest/enact" "$dest/enve" "$dest/enact-ebpf-loader"
         fi
@@ -1268,7 +1276,7 @@ jobs:
         fi
         echo "enact-gate: all required stages passed"
       env:
-        ENACT_GATE_BINARY_DIGESTS_JSON: "{\"aarch64-linux\":\"sha256:a1c0781e140ae8e87450a77648fc8c5be1a28e9ab23794e94dc3bff3d5eef956\",\"x86_64-linux\":\"sha256:b91a6fba38dae1aa0d3fc9ee0b87d029e303c00467e3b47ef3d426856af44b34\"}"
+        ENACT_GATE_BINARY_DIGESTS_JSON: "{\"aarch64-linux\":\"sha256:cd807c9127dafc05cf2d893dc138df9a55159194768b215f32a93c835a9bf803\",\"x86_64-linux\":\"sha256:fdcf921bb8478e20e24a82f9c0ff9f9e2e2c7760a9eab8bb5bcf77ab1a36c2c1\"}"
         ENACT_GATE_DETECT_RESULT: ${{ needs.detect.result }}
         ENACT_GATE_EMPTY_PLAN: ${{ needs.detect.outputs.empty_plan }}
         ENACT_GATE_EXPECTED: ${{ needs.detect.outputs.gate_expected }}
@@ -1343,28 +1351,30 @@ jobs:
       run: |
         set -euo pipefail
         case "$(uname -m)" in
-          aarch64|arm64) P=linux-aarch64; S_enact="a1c0781e140ae8e87450a77648fc8c5be1a28e9ab23794e94dc3bff3d5eef956"; S_enve="9dbb6bac081c80b786738bc586142969dfbca34e7d073487386f75ff862dcf1e"; S_loader="747f4717b2b66bd323b3e52869106a8a60cfa1a285f4e92d429ebb85a2228b03" ;;
-          *) P=linux-x86_64; S_enact="b91a6fba38dae1aa0d3fc9ee0b87d029e303c00467e3b47ef3d426856af44b34"; S_enve="485f6451b6ebdeed4fc5fb977aba43df036553cb8581bdac00072f9493a2bfb4"; S_loader="7f9a6bd9b0621e249783d900a63b91b109b72b8b46aa57058c8fa79f35a07691" ;;
+          aarch64|arm64) P=linux-aarch64; S_enact="cd807c9127dafc05cf2d893dc138df9a55159194768b215f32a93c835a9bf803"; S_enve="9dbb6bac081c80b786738bc586142969dfbca34e7d073487386f75ff862dcf1e"; S_loader="ca7a385b6309303d757a58a163bb771c1278592c1443bb3430f9ff471bc4aa2c" ;;
+          *) P=linux-x86_64; S_enact="fdcf921bb8478e20e24a82f9c0ff9f9e2e2c7760a9eab8bb5bcf77ab1a36c2c1"; S_enve="485f6451b6ebdeed4fc5fb977aba43df036553cb8581bdac00072f9493a2bfb4"; S_loader="d1a3b76dc678e84c1afa551997382ae6937da24072e2346f0cce49e8978d60c8" ;;
         esac
-        tag="enact-bin-592e70b24f841d57-cb-9c566929b171"
+        tag="enact-bin-2c27da2794f95b22-cb-9c566929b171"
         base="https://github.com/tonky/grafana/releases/download/$tag"
         dest="${ENACT_BINARIES_DIR:?}/$P"
         mkdir -p "$dest"
         bins=(enact enve enact-ebpf-loader)
-        verify_bins() { printf '%s  %s\n%s  %s\n%s  %s\n' "$S_enact" "$1/enact" "$S_enve" "$1/enve" "$S_loader" "$1/enact-ebpf-loader" | sha256sum -c --quiet -; }
+        verify_bins() { local s="${2:-}"; printf '%s  %s\n%s  %s\n%s  %s\n' "$S_enact" "$1/enact$s" "$S_enve" "$1/enve$s" "$S_loader" "$1/enact-ebpf-loader$s" | sha256sum -c --quiet -; }
         dl() { for b in "${bins[@]}"; do curl -fsSL --retry 4 --retry-all-errors --retry-delay 2 --connect-timeout 20 --max-time 120 "$base/$b-$P" -o "$1/$b$2"; done; }
         if [ -n "${ENACT_HOST_CACHE:-}" ] && [ -d "$ENACT_HOST_CACHE" ]; then
           cdir="$ENACT_HOST_CACHE/shared/enact-bin/$tag/$P"
           mkdir -p "$cdir"
           ( flock -x 9
+            trap 'rm -f "$cdir"/*.tmp.$$' EXIT
             if [ ! -f "$cdir/.complete" ] || ! verify_bins "$cdir"; then
               rm -f "$cdir/.complete"
-              dl "$cdir" .tmp
-              for b in "${bins[@]}"; do chmod +x "$cdir/$b.tmp" && mv -f "$cdir/$b.tmp" "$cdir/$b"; done
-              verify_bins "$cdir" && touch "$cdir/.complete"
+              dl "$cdir" ".tmp.$$"
+              verify_bins "$cdir" ".tmp.$$"
+              for b in "${bins[@]}"; do chmod +x "$cdir/$b.tmp.$$" && mv -f "$cdir/$b.tmp.$$" "$cdir/$b"; done
+              touch "$cdir/.complete"
             fi
+            cp -p "$cdir/enact" "$cdir/enve" "$cdir/enact-ebpf-loader" "$dest/"
           ) 9>"$cdir/.lock"
-          cp -p "$cdir/enact" "$cdir/enve" "$cdir/enact-ebpf-loader" "$dest/"
         else
           dl "$dest" "" && chmod +x "$dest/enact" "$dest/enve" "$dest/enact-ebpf-loader"
         fi
@@ -1434,7 +1444,9 @@ jobs:
       run: |-
         export ENACT_HISTORY_DIR="$RUNNER_TEMP/enact-history"
         printf 'ENACT_HISTORY_DIR=%s\n' "$ENACT_HISTORY_DIR" >> "$GITHUB_ENV"
-        enact ci history import --input "$RUNNER_TEMP/enact-history-input/snapshot.json" --manifest "$RUNNER_TEMP/enact-history-input/snapshot.manifest.json" --output "$ENACT_HISTORY_DIR" --stage preflight --no-timings
+        enact ci history import --input "$RUNNER_TEMP/enact-history-input/snapshot.json" --manifest "$RUNNER_TEMP/enact-history-input/snapshot.manifest.json" --expected-manifest-sha256 "$ENACT_HISTORY_MANIFEST_SHA256" --output "$ENACT_HISTORY_DIR" --stage preflight --no-timings
+      env:
+        ENACT_HISTORY_MANIFEST_SHA256: ${{ needs.detect.outputs.history_manifest_sha256 }}
     - name: Cache history Handoff on the Receiving Host
       if: env.ENACT_HOST_CACHE != '' && steps.history-host.outputs.ready != 'true'
       continue-on-error: true
@@ -1693,28 +1705,30 @@ jobs:
       run: |
         set -euo pipefail
         case "$(uname -m)" in
-          aarch64|arm64) P=linux-aarch64; S_enact="a1c0781e140ae8e87450a77648fc8c5be1a28e9ab23794e94dc3bff3d5eef956"; S_enve="9dbb6bac081c80b786738bc586142969dfbca34e7d073487386f75ff862dcf1e"; S_loader="747f4717b2b66bd323b3e52869106a8a60cfa1a285f4e92d429ebb85a2228b03" ;;
-          *) P=linux-x86_64; S_enact="b91a6fba38dae1aa0d3fc9ee0b87d029e303c00467e3b47ef3d426856af44b34"; S_enve="485f6451b6ebdeed4fc5fb977aba43df036553cb8581bdac00072f9493a2bfb4"; S_loader="7f9a6bd9b0621e249783d900a63b91b109b72b8b46aa57058c8fa79f35a07691" ;;
+          aarch64|arm64) P=linux-aarch64; S_enact="cd807c9127dafc05cf2d893dc138df9a55159194768b215f32a93c835a9bf803"; S_enve="9dbb6bac081c80b786738bc586142969dfbca34e7d073487386f75ff862dcf1e"; S_loader="ca7a385b6309303d757a58a163bb771c1278592c1443bb3430f9ff471bc4aa2c" ;;
+          *) P=linux-x86_64; S_enact="fdcf921bb8478e20e24a82f9c0ff9f9e2e2c7760a9eab8bb5bcf77ab1a36c2c1"; S_enve="485f6451b6ebdeed4fc5fb977aba43df036553cb8581bdac00072f9493a2bfb4"; S_loader="d1a3b76dc678e84c1afa551997382ae6937da24072e2346f0cce49e8978d60c8" ;;
         esac
-        tag="enact-bin-592e70b24f841d57-cb-9c566929b171"
+        tag="enact-bin-2c27da2794f95b22-cb-9c566929b171"
         base="https://github.com/tonky/grafana/releases/download/$tag"
         dest="${ENACT_BINARIES_DIR:?}/$P"
         mkdir -p "$dest"
         bins=(enact enve enact-ebpf-loader)
-        verify_bins() { printf '%s  %s\n%s  %s\n%s  %s\n' "$S_enact" "$1/enact" "$S_enve" "$1/enve" "$S_loader" "$1/enact-ebpf-loader" | sha256sum -c --quiet -; }
+        verify_bins() { local s="${2:-}"; printf '%s  %s\n%s  %s\n%s  %s\n' "$S_enact" "$1/enact$s" "$S_enve" "$1/enve$s" "$S_loader" "$1/enact-ebpf-loader$s" | sha256sum -c --quiet -; }
         dl() { for b in "${bins[@]}"; do curl -fsSL --retry 4 --retry-all-errors --retry-delay 2 --connect-timeout 20 --max-time 120 "$base/$b-$P" -o "$1/$b$2"; done; }
         if [ -n "${ENACT_HOST_CACHE:-}" ] && [ -d "$ENACT_HOST_CACHE" ]; then
           cdir="$ENACT_HOST_CACHE/shared/enact-bin/$tag/$P"
           mkdir -p "$cdir"
           ( flock -x 9
+            trap 'rm -f "$cdir"/*.tmp.$$' EXIT
             if [ ! -f "$cdir/.complete" ] || ! verify_bins "$cdir"; then
               rm -f "$cdir/.complete"
-              dl "$cdir" .tmp
-              for b in "${bins[@]}"; do chmod +x "$cdir/$b.tmp" && mv -f "$cdir/$b.tmp" "$cdir/$b"; done
-              verify_bins "$cdir" && touch "$cdir/.complete"
+              dl "$cdir" ".tmp.$$"
+              verify_bins "$cdir" ".tmp.$$"
+              for b in "${bins[@]}"; do chmod +x "$cdir/$b.tmp.$$" && mv -f "$cdir/$b.tmp.$$" "$cdir/$b"; done
+              touch "$cdir/.complete"
             fi
+            cp -p "$cdir/enact" "$cdir/enve" "$cdir/enact-ebpf-loader" "$dest/"
           ) 9>"$cdir/.lock"
-          cp -p "$cdir/enact" "$cdir/enve" "$cdir/enact-ebpf-loader" "$dest/"
         else
           dl "$dest" "" && chmod +x "$dest/enact" "$dest/enve" "$dest/enact-ebpf-loader"
         fi
@@ -1875,6 +1889,7 @@ jobs:
       control_pr_head_sha: ${{ needs.detect.outputs.control_pr_head_sha }}
       force_warm_suites: ${{ inputs.force_warm_suites }}
       history_input_artifact: ${{ needs.detect.outputs.history_input_artifact }}
+      history_manifest_sha256: ${{ needs.detect.outputs.history_manifest_sha256 }}
       matrix: ${{ needs.detect.outputs.matrix }}
       pin_reach_age_sha256: ${{ inputs.pin_reach_age_sha256 }}
       pin_reach_map_sha256: ${{ inputs.pin_reach_map_sha256 }}
@@ -1900,6 +1915,7 @@ jobs:
       control_pr_head_sha: ${{ needs.detect.outputs.control_pr_head_sha }}
       force_warm_suites: ${{ inputs.force_warm_suites }}
       history_input_artifact: ${{ needs.detect.outputs.history_input_artifact }}
+      history_manifest_sha256: ${{ needs.detect.outputs.history_manifest_sha256 }}
       matrix: ${{ needs.detect.outputs.built }}
       pin_reach_age_sha256: ${{ inputs.pin_reach_age_sha256 }}
       pin_reach_map_sha256: ${{ inputs.pin_reach_map_sha256 }}
@@ -1967,28 +1983,30 @@ jobs:
       run: |
         set -euo pipefail
         case "$(uname -m)" in
-          aarch64|arm64) P=linux-aarch64; S_enact="a1c0781e140ae8e87450a77648fc8c5be1a28e9ab23794e94dc3bff3d5eef956"; S_enve="9dbb6bac081c80b786738bc586142969dfbca34e7d073487386f75ff862dcf1e"; S_loader="747f4717b2b66bd323b3e52869106a8a60cfa1a285f4e92d429ebb85a2228b03" ;;
-          *) P=linux-x86_64; S_enact="b91a6fba38dae1aa0d3fc9ee0b87d029e303c00467e3b47ef3d426856af44b34"; S_enve="485f6451b6ebdeed4fc5fb977aba43df036553cb8581bdac00072f9493a2bfb4"; S_loader="7f9a6bd9b0621e249783d900a63b91b109b72b8b46aa57058c8fa79f35a07691" ;;
+          aarch64|arm64) P=linux-aarch64; S_enact="cd807c9127dafc05cf2d893dc138df9a55159194768b215f32a93c835a9bf803"; S_enve="9dbb6bac081c80b786738bc586142969dfbca34e7d073487386f75ff862dcf1e"; S_loader="ca7a385b6309303d757a58a163bb771c1278592c1443bb3430f9ff471bc4aa2c" ;;
+          *) P=linux-x86_64; S_enact="fdcf921bb8478e20e24a82f9c0ff9f9e2e2c7760a9eab8bb5bcf77ab1a36c2c1"; S_enve="485f6451b6ebdeed4fc5fb977aba43df036553cb8581bdac00072f9493a2bfb4"; S_loader="d1a3b76dc678e84c1afa551997382ae6937da24072e2346f0cce49e8978d60c8" ;;
         esac
-        tag="enact-bin-592e70b24f841d57-cb-9c566929b171"
+        tag="enact-bin-2c27da2794f95b22-cb-9c566929b171"
         base="https://github.com/tonky/grafana/releases/download/$tag"
         dest="${ENACT_BINARIES_DIR:?}/$P"
         mkdir -p "$dest"
         bins=(enact enve enact-ebpf-loader)
-        verify_bins() { printf '%s  %s\n%s  %s\n%s  %s\n' "$S_enact" "$1/enact" "$S_enve" "$1/enve" "$S_loader" "$1/enact-ebpf-loader" | sha256sum -c --quiet -; }
+        verify_bins() { local s="${2:-}"; printf '%s  %s\n%s  %s\n%s  %s\n' "$S_enact" "$1/enact$s" "$S_enve" "$1/enve$s" "$S_loader" "$1/enact-ebpf-loader$s" | sha256sum -c --quiet -; }
         dl() { for b in "${bins[@]}"; do curl -fsSL --retry 4 --retry-all-errors --retry-delay 2 --connect-timeout 20 --max-time 120 "$base/$b-$P" -o "$1/$b$2"; done; }
         if [ -n "${ENACT_HOST_CACHE:-}" ] && [ -d "$ENACT_HOST_CACHE" ]; then
           cdir="$ENACT_HOST_CACHE/shared/enact-bin/$tag/$P"
           mkdir -p "$cdir"
           ( flock -x 9
+            trap 'rm -f "$cdir"/*.tmp.$$' EXIT
             if [ ! -f "$cdir/.complete" ] || ! verify_bins "$cdir"; then
               rm -f "$cdir/.complete"
-              dl "$cdir" .tmp
-              for b in "${bins[@]}"; do chmod +x "$cdir/$b.tmp" && mv -f "$cdir/$b.tmp" "$cdir/$b"; done
-              verify_bins "$cdir" && touch "$cdir/.complete"
+              dl "$cdir" ".tmp.$$"
+              verify_bins "$cdir" ".tmp.$$"
+              for b in "${bins[@]}"; do chmod +x "$cdir/$b.tmp.$$" && mv -f "$cdir/$b.tmp.$$" "$cdir/$b"; done
+              touch "$cdir/.complete"
             fi
+            cp -p "$cdir/enact" "$cdir/enve" "$cdir/enact-ebpf-loader" "$dest/"
           ) 9>"$cdir/.lock"
-          cp -p "$cdir/enact" "$cdir/enve" "$cdir/enact-ebpf-loader" "$dest/"
         else
           dl "$dest" "" && chmod +x "$dest/enact" "$dest/enve" "$dest/enact-ebpf-loader"
         fi

@@ -34,6 +34,9 @@ import "time"
 	// enact never infers it from a name, package or port. Readiness is enve's: its
 	// supervisor runs the declared probes, in the service's own environment.
 	kind?:      #ServiceKindMode
+	// Optional explicit steady-state memory reservation (MB), overriding the
+	// kind/name-based default table for multi-service runner sizing.
+	memory_mb?: int & >=0
 	mode?:      #ServiceTransportMode
 	placement?: #ServicePlacementMode
 	// The Redis service owning the unprefixed REDIS_* variables when a component uses several.
