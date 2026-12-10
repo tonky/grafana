@@ -6,6 +6,7 @@ import { AlertRuleViewPage } from './pages/AlertRuleViewPage';
 // fixtures.ts) creates one folder per worker and reuses it, so folder writes stay at one
 // per worker instead of one per test — that's what keeps the 2-connection SQLite pool from
 // saturating and returning SQLITE_BUSY, which previously forced this file to run serially.
+// Sweep #10 apples-to-apples e2e re-proof marker.
 test.use({
   featureToggles: {
     'alerting.rulesAPIV2': true,
