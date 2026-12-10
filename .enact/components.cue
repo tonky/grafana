@@ -541,7 +541,7 @@ pipeline: {
 				depends_on:      list.Concat([["go-root", "base"], databaseDeps[db]])
 				workspace_scope: include: backendTrees
 				resources:       {cpus: 2, memory_mb: [if db == "postgres" {4096}, 5120][0]}
-				shards:          [if db == "sqlite" {12}, 16][0]
+				shards:          [if db == "sqlite" {12}, 14][0]
 				if db == "sqlite" {
 					max_shards:       12
 					recorder:         "trace"

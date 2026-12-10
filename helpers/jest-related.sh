@@ -31,8 +31,12 @@ while [[ $# -gt 0 && "$1" != "--" ]]; do args+=("$1"); shift; done
 # crawling haste-map (matches jest.sh's all_test_files exact-target path).
 all_existing_tests=1
 changed_rel=()
-while IFS= read -r rel; do
-    rel="${rel#./}"
+for arg in "$@"; do
+    rel="${arg#./}"
+    if [[ ! -f "${rel}" ]]; then
+        rel="$(repo_paths "${arg}")"
+        rel="${rel#./}"
+    fi
     changed_rel+=("${rel}")
     case "${rel}" in
         *.test.ts | *.test.tsx | *.test.js | *.test.jsx | *.spec.ts | *.spec.tsx | *.spec.js | *.spec.jsx)
@@ -42,7 +46,7 @@ while IFS= read -r rel; do
             all_existing_tests=0
             ;;
     esac
-done < <(repo_paths "$@")
+done
 
 if [[ "${all_existing_tests}" -eq 1 ]]; then
     included=()
