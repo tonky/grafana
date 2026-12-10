@@ -316,3 +316,5 @@ describe('FlameGraphCallTreeContainer', () => {
     expect(pinned.map((cell) => window.getComputedStyle(cell).backgroundColor)).toEqual(pinned.map(() => 'inherit'));
   });
 });
+
+// Gate 141 canary verification
