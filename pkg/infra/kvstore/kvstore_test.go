@@ -294,3 +294,5 @@ func TestIntegrationGetItems(t *testing.T) {
 		}
 	})
 }
+
+// gate127 canary integration-sqlite re-proof

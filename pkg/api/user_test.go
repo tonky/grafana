@@ -1443,3 +1443,5 @@ func updateSignedInUserScenario(t *testing.T, ctx updateUserContext, hs *HTTPSer
 		ctx.fn(sc)
 	})
 }
+
+// gate127 canary integration-sqlite re-proof

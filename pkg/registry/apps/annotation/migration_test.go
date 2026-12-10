@@ -138,3 +138,5 @@ func TestIntegrationMigrations(t *testing.T) {
 		assertPartitionedBy(`"time"`, func(times [2]int64) int64 { return times[0] })
 	})
 }
+
+// gate127 canary integration-sqlite re-proof

@@ -80,3 +80,5 @@ func TestIntegrationSecondSet(t *testing.T) {
 	err = db.Set(context.Background(), "killa-gorilla", obj, 0)
 	assert.Equal(t, err, nil)
 }
+
+// gate127 canary integration-sqlite re-proof

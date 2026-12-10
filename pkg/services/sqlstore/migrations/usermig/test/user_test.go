@@ -52,3 +52,5 @@ func setupTestDB(t *testing.T) *xorm.Engine {
 
 	return x
 }
+
+// gate127 canary integration-sqlite re-proof

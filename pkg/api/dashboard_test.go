@@ -1219,3 +1219,5 @@ func (s mockDashboardProvisioningService) GetProvisionedDashboardDataByDashboard
 ) {
 	return nil, nil
 }
+
+// gate127 canary integration-sqlite re-proof

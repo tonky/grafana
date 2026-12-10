@@ -260,3 +260,5 @@ func TestIntegrationServerLock_ConcurrentDistinctActionNames(t *testing.T) {
 		require.Equal(t, 1, executed[i], "action %d should have executed exactly once", i)
 	}
 }
+
+// gate127 canary integration-sqlite re-proof

@@ -553,3 +553,5 @@ func dotify(t treeprint.Tree) string {
 	}
 	return buff.String()
 }
+
+// gate127 canary integration-sqlite re-proof
