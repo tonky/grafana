@@ -127,6 +127,16 @@ package schema
 
 #EnvironmentFile: string & =~"^(\\./)?([A-Za-z0-9_.-]+/)*enve\\.cue$" & !~"(^|/)\\.\\.(/|$)" & !~"/\\./"
 
+// Consumer-scoped narrowing of a producer's build outputs (`#BuildOutputs.consumer_scope`).
+#ConsumerOutputScope: {
+	env:       string & =~"^[A-Z][A-Z0-9_]*$"
+	consumers: [string, ...string]
+	separator?: string | *","
+	max_targets?: int & >0
+	max_percent?: int & >=1 & <=99
+	fallback_if_target_contains?: [...string]
+}
+
 // A job's build outputs: `paths` (repo-relative files, directories or globs it builds,
 // untracked), `key` (repo-relative patterns of every file they are built from), and
 // optional `exclude` (repo-relative patterns excluded from `key`).
@@ -135,6 +145,7 @@ package schema
 	key: [string, ...string]
 	exclude?: [...string]
 	arch_independent?: bool
+	consumer_scope?:   #ConsumerOutputScope
 }
 
 // Trigger configuration for pipeline activation.
