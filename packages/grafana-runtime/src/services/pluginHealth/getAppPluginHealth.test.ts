@@ -17,6 +17,7 @@ jest.mock('../pluginMeta/plugins', () => ({
 
 const getPluginMetaFromCacheMock = jest.mocked(getPluginMetaFromCache);
 
+// Sweep #7 (@grafana/runtime) canary comment
 describe('health', () => {
   let backendSrv: BackendSrv;
   let logger: MonitoringLogger;
