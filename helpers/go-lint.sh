@@ -39,6 +39,9 @@ fi
 dirs=($(for f in "${files[@]}"; do echo "./$(dirname "${f}")"; done | sort -u))
 tool=github.com/golangci/golangci-lint/v2/cmd/golangci-lint
 if [[ -n "${ENACT_HOST_CACHE:-}" && -d "${ENACT_HOST_CACHE}" ]]; then
+    lint_cache="${ENACT_HOST_CACHE}/repo/golangci-lint"
+    mkdir -p "${lint_cache}"
+    export GOLANGCI_LINT_CACHE="${lint_cache}"
     cache_dir="${ENACT_HOST_CACHE}/repo/go/bin"
     mkdir -p "${cache_dir}"
     key="$((printf '%s\n%s-%s\n' "$(go version)" "$(uname -s)" "$(uname -m)"; cat .citools/src/golangci-lint/go.mod .citools/src/golangci-lint/go.sum) | sha256sum | awk '{print substr($1, 1, 16)}')"
