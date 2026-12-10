@@ -411,6 +411,7 @@ jobs:
           public/app/plugins/datasource
           public/test
           scripts/tests
+          helpers/frontend-typecheck.sh
           .enact/env/go
           .golangci.yml
           .air.toml
@@ -753,6 +754,7 @@ jobs:
           public/app/plugins/datasource
           public/test
           scripts/tests
+          helpers/frontend-typecheck.sh
           .enact/env/go
           .golangci.yml
           .air.toml
@@ -858,10 +860,10 @@ jobs:
       run: |
         set -euo pipefail
         case "$(uname -m)" in
-          aarch64|arm64) P=linux-aarch64; S_enact="bb4ca46aa3b952491017b6c58b04009c34b86f9cdfc60d287b6e1d213ccaabf1"; S_enve="9dbb6bac081c80b786738bc586142969dfbca34e7d073487386f75ff862dcf1e"; S_loader="c2606662f49c970a716b3bcbc24777db4f45471f4031989635c01472992948dd" ;;
-          *) P=linux-x86_64; S_enact="88cc08600954bdbc4cb400dd85d35540958d37b919f6d5e3c2cc44890da7ab9d"; S_enve="485f6451b6ebdeed4fc5fb977aba43df036553cb8581bdac00072f9493a2bfb4"; S_loader="ed2efb45a989f35e4ca48e01bd9cb2781504806e407924db0aa34a5a5c3a3250" ;;
+          aarch64|arm64) P=linux-aarch64; S_enact="ac5693a5bbcb16b3ca6796c88fc05ba51cf0d44e7b643c505530d5cc80473cb8"; S_enve="9dbb6bac081c80b786738bc586142969dfbca34e7d073487386f75ff862dcf1e"; S_loader="9f1fe1ab2285068a3ab8ff190d5c765ebb1fb561d966854329e94006faf70c12" ;;
+          *) P=linux-x86_64; S_enact="6b7907ca07b0573385e89a979abf266ffa6153e1adea48595c3ef0b906461675"; S_enve="485f6451b6ebdeed4fc5fb977aba43df036553cb8581bdac00072f9493a2bfb4"; S_loader="7092905f3ce00245ca8ed8e0a12de307167293b78a8fe7580075f4687f67d927" ;;
         esac
-        tag="enact-bin-1af3ff38983bfe4f-cb-e21ae1a1dc65"
+        tag="enact-bin-3a0ee04d54aaf23b-cb-e21ae1a1dc65"
         base="https://github.com/tonky/grafana/releases/download/$tag"
         dest="${ENACT_BINARIES_DIR:?}/$P"
         mkdir -p "$dest"
@@ -1607,6 +1609,7 @@ jobs:
           public/app/plugins/datasource
           public/test
           scripts/tests
+          helpers/frontend-typecheck.sh
           .enact/env/go
           .golangci.yml
           .air.toml
@@ -1931,6 +1934,7 @@ jobs:
           public/app/plugins/datasource
           public/test
           scripts/tests
+          helpers/frontend-typecheck.sh
           .enact/env/go
           .golangci.yml
           .air.toml
@@ -2018,10 +2022,10 @@ jobs:
       run: |
         set -euo pipefail
         case "$(uname -m)" in
-          aarch64|arm64) P=linux-aarch64; S_enact="bb4ca46aa3b952491017b6c58b04009c34b86f9cdfc60d287b6e1d213ccaabf1"; S_enve="9dbb6bac081c80b786738bc586142969dfbca34e7d073487386f75ff862dcf1e"; S_loader="c2606662f49c970a716b3bcbc24777db4f45471f4031989635c01472992948dd" ;;
-          *) P=linux-x86_64; S_enact="88cc08600954bdbc4cb400dd85d35540958d37b919f6d5e3c2cc44890da7ab9d"; S_enve="485f6451b6ebdeed4fc5fb977aba43df036553cb8581bdac00072f9493a2bfb4"; S_loader="ed2efb45a989f35e4ca48e01bd9cb2781504806e407924db0aa34a5a5c3a3250" ;;
+          aarch64|arm64) P=linux-aarch64; S_enact="ac5693a5bbcb16b3ca6796c88fc05ba51cf0d44e7b643c505530d5cc80473cb8"; S_enve="9dbb6bac081c80b786738bc586142969dfbca34e7d073487386f75ff862dcf1e"; S_loader="9f1fe1ab2285068a3ab8ff190d5c765ebb1fb561d966854329e94006faf70c12" ;;
+          *) P=linux-x86_64; S_enact="6b7907ca07b0573385e89a979abf266ffa6153e1adea48595c3ef0b906461675"; S_enve="485f6451b6ebdeed4fc5fb977aba43df036553cb8581bdac00072f9493a2bfb4"; S_loader="7092905f3ce00245ca8ed8e0a12de307167293b78a8fe7580075f4687f67d927" ;;
         esac
-        tag="enact-bin-1af3ff38983bfe4f-cb-e21ae1a1dc65"
+        tag="enact-bin-3a0ee04d54aaf23b-cb-e21ae1a1dc65"
         base="https://github.com/tonky/grafana/releases/download/$tag"
         dest="${ENACT_BINARIES_DIR:?}/$P"
         mkdir -p "$dest"

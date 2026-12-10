@@ -699,6 +699,7 @@ pipeline: {
 				"public/test/**/*.test.{ts,tsx,js,jsx}",
 				"scripts/tests/**",
 				"apps/shorturl/plugin/src/**",
+				"helpers/frontend-typecheck.sh",
 			]
 			depends_on: ["js-root", "@grafana/alerting", "@grafana/api-clients", "@grafana/data", "@grafana/e2e-selectors", "@grafana/flamegraph", "@grafana/i18n", "@grafana/o11y-ds-frontend", "@grafana/runtime", "@grafana/schema", "@grafana/sql", "@grafana/ui", "@grafana/test-utils"]
 			workspace_scope: include: list.Concat([eslintLintIncludes, [
@@ -727,7 +728,7 @@ pipeline: {
 			jobs: typecheck: {
 				direct: true, pr_pass_reuse: true, resources: {cpus: 4, memory_mb: 9216}
 				tasks: [
-					{command: "pnpm exec tsc --noEmit", timeout: "30m"},
+					{command: "helpers/frontend-typecheck.sh", timeout: "30m"},
 					{name: "typecheck:smoke", command: "pnpm run typecheck:smoke", filter: {include: ["public/app/core/journeys/__smoke__/**/*.ts", "public/app/core/journeys/*.smoke.ts"], on_empty: "skip"}, timeout: "5m"},
 				]
 			}
@@ -773,8 +774,10 @@ pipeline: {
 			target_scope: {
 				fallback: "none", tests: goldenTests
 				rules: [
-					{match: goldenTests, command: "echo {changed_files}"},
-					{match: ["apps/dashboard/**", "public/app/features/dashboard/**", "public/app/features/dashboard-scene/**"], action: "full_component"},
+					// A golden-test-only edit selects only those changed golden test(s); any
+					// non-golden-test edit under apps/dashboard or dashboard(-scene) selects
+					// all golden tests safely.
+					{match: ["apps/dashboard/**", "public/app/features/dashboard/**", "public/app/features/dashboard-scene/**"], command: "bash -c 'all=($1); shift; for f in \"$@\"; do case \" ${all[*]} \" in *\" $f \"*) printf \"%s\\n\" \"$f\";; *) printf \"%s\\n\" \"${all[@]}\"; exit 0;; esac; done' _ '\(strings.Join(goldenTests, " "))' {changed_files}"},
 					{match: ["helpers/dashboard-golden.sh", ".enact/env/go-js/**"], action: "full_component"},
 					jestIgnore,
 				]
@@ -798,7 +801,7 @@ pipeline: {
 					outputs: {
 						paths:   ["bin/grafana", "public/build", "public/build-swagger", "public/app/plugins/datasource/*/dist", "e2e-playwright/test-plugins/*/dist", "data/plugins-bundled"]
 						key:     ["package.json", "pnpm-lock.yaml", "pnpm-workspace.yaml", "go.mod", "go.sum", "go.work", "go.work.sum", "Makefile", "embed.go", "tsconfig.json", "nx.json", "project.json", ".browserslistrc", "LICENSE", "patches/**", "apps/**", "cue.mod/**", "kinds/**", "packages/**", "pkg/**", "public/**", "scripts/**", "e2e-playwright/test-plugins/**", "helpers/e2e-build.sh"]
-						exclude: ["**/*_test.go", "**/*.test.{ts,tsx}", "**/*.stories.{ts,tsx}"]
+						exclude: ["**/*_test.go", "**/*.test.{ts,tsx,js,jsx}", "**/*.stories.{ts,tsx}"]
 					}
 					tasks: [{command: "../helpers/e2e-build.sh", timeout: "40m"}]
 				}
@@ -821,7 +824,7 @@ pipeline: {
 					{match: ["e2e-playwright/**/*.ts"], engine: "typescript"},
 					jestIgnore,
 					// Go and jest tests and stories build into no server or bundle a spec runs against.
-					{match: ["**/*_test.go", "**/*.test.{ts,tsx}", "**/*.stories.{ts,tsx}"], action: "ignore"},
+					{match: ["**/*_test.go", "**/*.test.{ts,tsx,js,jsx}", "**/*.stories.{ts,tsx}"], action: "ignore"},
 					// The harness every spec runs under.
 					{match: ["playwright.config.ts", "helpers/playwright.sh", "helpers/e2e-build.sh"], action: "full_component"},
 				], [for area in e2eAreas {(e2eSuites & area).out}]])
