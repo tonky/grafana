@@ -60,12 +60,13 @@ let shellcheckVerify = {
 }
 
 let goLint = {
+	_mem_mb:  *3072 | int
 	_exclude: *[] | [...string]
 	_more:    *[] | [...{}]
 	out: {
 		direct:        true
 		pr_pass_reuse: true
-		resources:     {cpus: 3, memory_mb: 3072}
+		resources:     {cpus: 3, memory_mb: _mem_mb}
 		tasks:         list.Concat([[{command: "helpers/go-lint.sh {changed_files}", filter: {include: ["**/*.go"], if len(_exclude) > 0 {exclude: _exclude}, on_empty: "skip"}, timeout: "20m"}], _more])
 	}
 }
@@ -496,10 +497,11 @@ pipeline: {
 			recorder:         "trace"
 			record_resources: {cpus: 1.5, memory_mb: 3072}
 			jobs: lint: (goLint & {
+				_mem_mb:  7168
 				_exclude: [for m in baseModules {"\(m)/**"}]
 				_more: [
 					(goWorkspaceVerify & {_include: ["{pkg,apps}/**/go.{mod,sum}"]}).out,
-					{name: "wire", command: "make gen-go && git diff --exit-code -- pkg/server/wire_gen.go pkg/server/bootstrap/wire/", filter: {include: ["pkg/build/wire/**", "pkg/server/**", "pkg/services/**", "pkg/api/**"], on_empty: "skip"}, timeout: "10m"},
+					{name: "wire", command: "make gen-go && git diff --exit-code -- pkg/server/wire_gen.go pkg/server/bootstrap/wire/", filter: {include: ["pkg/build/wire/**", "pkg/server/**", "pkg/services/**", "pkg/api/**"], exclude: ["**/*_test.go"], on_empty: "skip"}, timeout: "10m"},
 					{
 						name:    "codegen"
 						command: "make fix-cue && git diff --exit-code -- '**/*.cue' && CODEGEN_VERIFY=1 make gen-cue && git diff --exit-code -- apps/dashboard/pkg/apis/dashboard/ && CODEGEN_VERIFY=1 make gen-jsonnet && git diff --exit-code -- devenv/ && CODEGEN_VERIFY=1 make gen-app-manifests-unistore"
@@ -509,7 +511,7 @@ pipeline: {
 						}
 						timeout: "15m"
 					},
-					{name: "swagger", command: "bash -c 'trap \"git checkout -- public/api-merged.json 2>/dev/null || true; rm -f public/api-spec.json\" EXIT; make swagger-gen'", filter: {include: ["pkg/api/**", "pkg/server/**", "pkg/services/ngalert/api/**"], on_empty: "skip"}, timeout: "15m"},
+					{name: "swagger", command: "bash -c 'trap \"git checkout -- public/api-merged.json 2>/dev/null || true; rm -f public/api-spec.json\" EXIT; make swagger-gen'", filter: {include: ["pkg/api/**", "pkg/server/**", "pkg/services/ngalert/api/**"], exclude: ["**/*_test.go"], on_empty: "skip"}, timeout: "15m"},
 					{name: "feature-toggles", command: "go test -run '^TestFeatureToggleFiles$' ./pkg/services/featuremgmt/ && git diff --exit-code -- pkg/services/featuremgmt/ ':!pkg/services/featuremgmt/toggles_gen_test.go' packages/grafana-data/src/types/featureToggles.gen.ts packages/grafana-runtime/src/internal/openFeature/ docs/sources/setup-grafana/configure-grafana/feature-toggles/index.md", filter: {include: ["pkg/services/featuremgmt/**"], on_empty: "skip"}, timeout: "5m"},
 					{name: "k8s-codegen", command: "helpers/k8s-codegen.sh {changed_files}", filter: {include: ["pkg/apis/**", "pkg/apimachinery/apis/**", "pkg/generated/**", "apps/*/pkg/{apis,generated}/**", "apps/alerting/*/pkg/{apis,generated}/**", "apps/*/kinds/**", "apps/alerting/*/kinds/**"], on_empty: "skip"}, timeout: "15m"},
 				]
@@ -548,7 +550,7 @@ pipeline: {
 				if db == "sqlite" {
 					max_shards:       12
 					recorder:         "trace"
-					record_resources: {cpus: 1.5, memory_mb: 5120}
+					record_resources: {cpus: 1.5, memory_mb: 6144}
 				}
 				services: dbServices
 				jobs: test: {pr_pass_reuse: true, tasks: [{command: "helpers/go-test.sh integration {shard_index} {shard_total} @{targets_file}", timeout: "60m", if db != "sqlite" {env: GRAFANA_TEST_DB: db}}]}

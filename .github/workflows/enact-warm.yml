@@ -858,10 +858,10 @@ jobs:
       run: |
         set -euo pipefail
         case "$(uname -m)" in
-          aarch64|arm64) P=linux-aarch64; S_enact="c88fe965bf9b782e45c3c6f20a9e0cd9e720628384256ed02468c1405fc4a0bd"; S_enve="d78635dbc6e4b4b53a1513803adc8820bd35a6502cc2b338b48619423d6b155c"; S_loader="6ab495758038232a297acf4189f9a304e8b1221c3a2312363c14cf146ffdeb50" ;;
-          *) P=linux-x86_64; S_enact="dfdf28f7f4b84762400169860a239b73cdc46300d1592d7be5c83125afabfd35"; S_enve="7180ed5031992354190f1378012af6817391dbe3a61892c9d102c84dbfa05f5a"; S_loader="6395cdfda9a043813803894cde8c6d2a3e0d8e38b894b231e4ac4ed35a6efd44" ;;
+          aarch64|arm64) P=linux-aarch64; S_enact="0c6ef5d15f56ca18d2fc808dc922c59bb99dd0d8e0282ccc0ab98baaff0e44de"; S_enve="d78635dbc6e4b4b53a1513803adc8820bd35a6502cc2b338b48619423d6b155c"; S_loader="4408295337f7b275b38494ceaea97c8b55700a8ffc729b6e6f84f98ab5a438e1" ;;
+          *) P=linux-x86_64; S_enact="c76f4ac339a48fadfcdf60c6478879d44cfc7996651ec777ee19c4dbd751bc98"; S_enve="7180ed5031992354190f1378012af6817391dbe3a61892c9d102c84dbfa05f5a"; S_loader="22c8f94b65d8b1d190ed3d8ea826236cc61b11134b84359d131f80bea6f504d6" ;;
         esac
-        tag="enact-bin-1e7530cc60ce3262-cb-9c566929b171"
+        tag="enact-bin-192b7009b0527aed-cb-9c566929b171"
         base="https://github.com/tonky/grafana/releases/download/$tag"
         dest="${ENACT_BINARIES_DIR:?}/$P"
         mkdir -p "$dest"
@@ -2015,10 +2015,10 @@ jobs:
       run: |
         set -euo pipefail
         case "$(uname -m)" in
-          aarch64|arm64) P=linux-aarch64; S_enact="c88fe965bf9b782e45c3c6f20a9e0cd9e720628384256ed02468c1405fc4a0bd"; S_enve="d78635dbc6e4b4b53a1513803adc8820bd35a6502cc2b338b48619423d6b155c"; S_loader="6ab495758038232a297acf4189f9a304e8b1221c3a2312363c14cf146ffdeb50" ;;
-          *) P=linux-x86_64; S_enact="dfdf28f7f4b84762400169860a239b73cdc46300d1592d7be5c83125afabfd35"; S_enve="7180ed5031992354190f1378012af6817391dbe3a61892c9d102c84dbfa05f5a"; S_loader="6395cdfda9a043813803894cde8c6d2a3e0d8e38b894b231e4ac4ed35a6efd44" ;;
+          aarch64|arm64) P=linux-aarch64; S_enact="0c6ef5d15f56ca18d2fc808dc922c59bb99dd0d8e0282ccc0ab98baaff0e44de"; S_enve="d78635dbc6e4b4b53a1513803adc8820bd35a6502cc2b338b48619423d6b155c"; S_loader="4408295337f7b275b38494ceaea97c8b55700a8ffc729b6e6f84f98ab5a438e1" ;;
+          *) P=linux-x86_64; S_enact="c76f4ac339a48fadfcdf60c6478879d44cfc7996651ec777ee19c4dbd751bc98"; S_enve="7180ed5031992354190f1378012af6817391dbe3a61892c9d102c84dbfa05f5a"; S_loader="22c8f94b65d8b1d190ed3d8ea826236cc61b11134b84359d131f80bea6f504d6" ;;
         esac
-        tag="enact-bin-1e7530cc60ce3262-cb-9c566929b171"
+        tag="enact-bin-192b7009b0527aed-cb-9c566929b171"
         base="https://github.com/tonky/grafana/releases/download/$tag"
         dest="${ENACT_BINARIES_DIR:?}/$P"
         mkdir -p "$dest"
