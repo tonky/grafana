@@ -46,7 +46,7 @@ pipeline: schema.#Pipeline & {
 		version: "1"
 		used_by: {
 			components: ["e2e"]
-			jobs:       [J.build, J.test]
+			jobs:       [J.build]
 		}
 	}
 	// CI's matrix jobs install the pnpm workspace (pnpm-lock.yaml) before the frontend's tasks.

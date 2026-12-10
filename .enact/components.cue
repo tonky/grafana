@@ -784,13 +784,15 @@ pipeline: {
 			resources:   {cpus: 4, memory_mb: 5120}
 			shards:      20
 			jobs: {
-				lint: (frontendLint & {_up: "../"}).out
+				lint: (frontendLint & {_up: "../", _mem_mb: 1024}).out
 				build: {
-					worker:   "github"
-					services: false, resources: {cpus: 4, memory_mb: 10240}
+					environment_file: ".enact/env/go-js/enve.cue"
+					arch:             "x86_64"
+					arch_reason:      "share x86_64 e2e:build outputs across ibp8/l7/github without cross-arch cache misses"
+					services:         false, resources: {cpus: 4, memory_mb: 6144}
 					outputs: {
-						paths:   ["bin/grafana", "public/build", "public/build-swagger", "public/app/plugins/datasource/*/dist", "e2e-playwright/test-plugins/*/dist"]
-						key:     ["*", "patches/**", "apps/**", "cue.mod/**", "kinds/**", "packages/**", "pkg/**", "public/**", "scripts/**", "e2e-playwright/test-plugins/**", "helpers/e2e-build.sh"]
+						paths:   ["bin/grafana", "public/build", "public/build-swagger", "public/app/plugins/datasource/*/dist", "e2e-playwright/test-plugins/*/dist", "data/plugins-bundled"]
+						key:     ["package.json", "pnpm-lock.yaml", "pnpm-workspace.yaml", "go.mod", "go.sum", "go.work", "go.work.sum", "Makefile", "embed.go", "tsconfig.json", "nx.json", "project.json", ".browserslistrc", "LICENSE", "patches/**", "apps/**", "cue.mod/**", "kinds/**", "packages/**", "pkg/**", "public/**", "scripts/**", "e2e-playwright/test-plugins/**", "helpers/e2e-build.sh"]
 						exclude: ["**/*_test.go", "**/*.test.{ts,tsx}", "**/*.stories.{ts,tsx}"]
 					}
 					tasks: [{command: "../helpers/e2e-build.sh", timeout: "40m"}]

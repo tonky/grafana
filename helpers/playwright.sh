@@ -117,8 +117,8 @@ allocate_port() {
 # What e2e:build builds (this component's `build` job, which `test` needs): enact builds it
 # once per run, or restores it in CI, before any shard starts.
 require_built() {
-    # data/plugins-bundled is cached separately via `catalog-plugins-data` (not inside the
-    # e2e:build outputs archive). Verify the exact host OS/arch stamp; if missed or evicted,
+    # data/plugins-bundled is packaged in e2e:build outputs (with catalog-plugins-data
+    # caching it for e2e:build). Verify the exact host OS/arch stamp; if missed or evicted,
     # rebuild cleanly here.
     local goos goarch platform_stamp
     goos="$(go env GOOS)"
