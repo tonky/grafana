@@ -2,6 +2,7 @@ import { test, expect, contactPoint, dataSource, ruleUidFromUrl } from './fixtur
 import { AlertRuleEditPage } from './pages/AlertRuleEditPage';
 import { AlertRuleViewPage } from './pages/AlertRuleViewPage';
 
+// Canary comment for Sweep #10 (e2e leaf).
 // These tests run in parallel across workers. The worker-scoped `folder` fixture (see
 // fixtures.ts) creates one folder per worker and reuses it, so folder writes stay at one
 // per worker instead of one per test — that's what keeps the 2-connection SQLite pool from
