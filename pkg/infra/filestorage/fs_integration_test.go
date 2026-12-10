@@ -1504,3 +1504,4 @@ func TestIntegrationFsStorage(t *testing.T) {
 }
 
 // canary: GOLANGCI_LINT_CACHE cold populate pass 1
+// canary: GOLANGCI_LINT_CACHE warm hit pass 2
