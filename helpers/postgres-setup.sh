@@ -5,6 +5,7 @@
 # setup.sql's grafanadstest (which only grafanatest may connect to), and grafana_vectors
 # with the pgvector (`vector`) extension enabled. Idempotent: the service's postStart, on
 # every start of a kept data directory too.
+# Canary Gate 125 arch-pinned speed-weighted 14-shard integration-postgres proof
 set -euo pipefail
 port="${1:?usage: postgres-setup.sh <port>}"
 psql -h 127.0.0.1 -p "${port}" -U postgres -d postgres -v ON_ERROR_STOP=1 -q <<'SQL'
