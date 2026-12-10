@@ -102,3 +102,5 @@ describe('Duration util', () => {
     });
   });
 });
+
+// Sweep #6 canary (@grafana/data leaf test)
