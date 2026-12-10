@@ -236,3 +236,5 @@ describe('V1 to V2 Dashboard Transformation Comparison (ResponseTransformers)', 
     });
   });
 });
+
+// 326-sol proof B dashboard-golden single-target canary
