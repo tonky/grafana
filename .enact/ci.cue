@@ -52,7 +52,8 @@ pipeline: schema.#Pipeline & {
 	// CI's matrix jobs install the pnpm workspace (pnpm-lock.yaml) before the frontend's tasks.
 	toolchain: node: package_manager: "pnpm"
 	ci: {
-		gate:           true
+		gate:                true
+		publish_environment: "enact-publisher"
 		soft_placement: {fallback_seconds: 15, ranked_fallback: true, weight_by_planned_host: true}
 		scheduler: {makespan_tolerance: 1.05, default_task_sec: 180, max_matrix_size: 128}
 		history: {workflow: ".github/workflows/ci.yml"}
@@ -81,10 +82,10 @@ pipeline: schema.#Pipeline & {
 			fetch: """
 				set -euo pipefail
 				case "$(uname -m)" in
-				  aarch64|arm64) P=linux-aarch64; S_enact="937a8d17c26ea4c0f6f24f0731d1ef8309a0dca5cc2aa280d6cffbe953a6607e"; S_enve="9dbb6bac081c80b786738bc586142969dfbca34e7d073487386f75ff862dcf1e"; S_loader="a57d5f6eabbde56742c8afeae2798bdb8ce1abc8eb29e4e062c979c9ac965f08" ;;
-				  *) P=linux-x86_64; S_enact="68d260e9b30a2290ca7964e1bbc92a8a6594e2ae7c2e59cf3a55afa5fcb4fccb"; S_enve="485f6451b6ebdeed4fc5fb977aba43df036553cb8581bdac00072f9493a2bfb4"; S_loader="a51e59a5aa9a7912ef640ccadc56423378c38aa0438d33bb6aa618804ef2f47d" ;;
+				  aarch64|arm64) P=linux-aarch64; S_enact="19f0b1297b51aabcc5d85f45686364e560833e59085ded1a2f0f617f4be76c22"; S_enve="9dbb6bac081c80b786738bc586142969dfbca34e7d073487386f75ff862dcf1e"; S_loader="f5a4c34f27e066a056091a6b46093d5fc12070c2b7ec8308efda526a61327374" ;;
+				  *) P=linux-x86_64; S_enact="0be9255b6aca1df065215565c1a614d294e509f6830a4518c0b9eadd635dbaf9"; S_enve="485f6451b6ebdeed4fc5fb977aba43df036553cb8581bdac00072f9493a2bfb4"; S_loader="f1cf72cd7ab267c0cc767c19bcb466815df725f6e2c8ebbd503c04ac2fb6f356" ;;
 				esac
-				tag="enact-bin-d5c36e963abe5a25-cb-e21ae1a1dc65"
+				tag="enact-bin-355a8c8ddd49bef3-cb-e21ae1a1dc65"
 				base="https://github.com/tonky/grafana/releases/download/$tag"
 				dest="${ENACT_BINARIES_DIR:?}/$P"
 				mkdir -p "$dest"

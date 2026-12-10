@@ -121,10 +121,10 @@ jobs:
       run: |
         set -euo pipefail
         case "$(uname -m)" in
-          aarch64|arm64) P=linux-aarch64; S_enact="937a8d17c26ea4c0f6f24f0731d1ef8309a0dca5cc2aa280d6cffbe953a6607e"; S_enve="9dbb6bac081c80b786738bc586142969dfbca34e7d073487386f75ff862dcf1e"; S_loader="a57d5f6eabbde56742c8afeae2798bdb8ce1abc8eb29e4e062c979c9ac965f08" ;;
-          *) P=linux-x86_64; S_enact="68d260e9b30a2290ca7964e1bbc92a8a6594e2ae7c2e59cf3a55afa5fcb4fccb"; S_enve="485f6451b6ebdeed4fc5fb977aba43df036553cb8581bdac00072f9493a2bfb4"; S_loader="a51e59a5aa9a7912ef640ccadc56423378c38aa0438d33bb6aa618804ef2f47d" ;;
+          aarch64|arm64) P=linux-aarch64; S_enact="19f0b1297b51aabcc5d85f45686364e560833e59085ded1a2f0f617f4be76c22"; S_enve="9dbb6bac081c80b786738bc586142969dfbca34e7d073487386f75ff862dcf1e"; S_loader="f5a4c34f27e066a056091a6b46093d5fc12070c2b7ec8308efda526a61327374" ;;
+          *) P=linux-x86_64; S_enact="0be9255b6aca1df065215565c1a614d294e509f6830a4518c0b9eadd635dbaf9"; S_enve="485f6451b6ebdeed4fc5fb977aba43df036553cb8581bdac00072f9493a2bfb4"; S_loader="f1cf72cd7ab267c0cc767c19bcb466815df725f6e2c8ebbd503c04ac2fb6f356" ;;
         esac
-        tag="enact-bin-d5c36e963abe5a25-cb-e21ae1a1dc65"
+        tag="enact-bin-355a8c8ddd49bef3-cb-e21ae1a1dc65"
         base="https://github.com/tonky/grafana/releases/download/$tag"
         dest="${ENACT_BINARIES_DIR:?}/$P"
         mkdir -p "$dest"
@@ -413,6 +413,7 @@ jobs:
           AWS_ACCESS_KEY_ID: ${{ secrets.R2_READ_ACCESS_KEY_ID || env.R2_READ_ACCESS_KEY_ID }}
           AWS_REGION: auto
           AWS_SECRET_ACCESS_KEY: ${{ secrets.R2_READ_SECRET_ACCESS_KEY || env.R2_READ_SECRET_ACCESS_KEY }}
+          ENACT_CACHE_WRITE: read_only
           ENACT_COMPONENT_DIR: ${{ matrix.component_dir }}
           ENACT_ENVIRONMENT_FILE: ${{ matrix.environment_file || '' }}
           ENACT_JOB_SERVICES: ${{ matrix.services }}
@@ -723,14 +724,10 @@ jobs:
       continue-on-error: true
       run: enact ci deps push --signed
       env:
-        AWS_ACCESS_KEY_ID: ${{ secrets.R2_ACCESS_KEY_ID || env.R2_ACCESS_KEY_ID }}
-        AWS_REGION: auto
-        AWS_SECRET_ACCESS_KEY: ${{ secrets.R2_SECRET_ACCESS_KEY || env.R2_SECRET_ACCESS_KEY }}
         ENACT_COMPONENT_DIR: ${{ matrix.component_dir }}
         ENACT_ENVIRONMENT_FILE: ${{ matrix.environment_file || '' }}
         ENACT_JOB_SERVICES: ${{ matrix.services }}
         ENACT_PREPARE_ENVIRONMENT_FILES: ${{ toJSON(matrix.preparation_environment_files || fromJSON('[]')) }}
-        ENACT_R2_BUCKET: ${{ secrets.R2_BUCKET || env.R2_BUCKET }}
         ENVE_CACHE_CONCURRENCY: "16"
         ENVE_CACHE_SECRET_KEY: ${{ secrets.ENVE_CACHE_SECRET_KEY || env.ENVE_CACHE_SECRET_KEY }}
         NIX_SECRET_KEY: ${{ secrets.NIX_SECRET_KEY || env.NIX_SECRET_KEY }}
@@ -864,19 +861,29 @@ jobs:
         key: enact-outputs-${{ matrix.output_slug }}-${{ runner.os }}-${{ runner.arch }}-${{ matrix.output_key }}
         lookup-only: "true"
         path: ${{ matrix.output_paths }}
-    - name: Save Built Outputs to the Remote Cache
-      id: outputs-remote-save
+    - name: Pack Built Outputs for Publish
+      id: outputs-pack-publish
       if: ${{ success() && (github.event_name == 'schedule' || (github.event_name == 'push' || github.event_name == 'workflow_dispatch') && github.ref_type == 'branch' && github.ref_name == github.event.repository.default_branch) && steps.outputs-remote-lookup.outputs.cache-hit != 'true' && (!steps.skip.outputs.hit || steps.outputs-publish.outputs.cache-hit == 'true') && matrix.output_key != '' }}
-      continue-on-error: true
-      run: enact ci host-outputs remote-save
+      run: enact ci host-outputs pack-publish
       env:
-        AWS_ACCESS_KEY_ID: ${{ secrets.R2_ACCESS_KEY_ID || env.R2_ACCESS_KEY_ID }}
-        AWS_REGION: auto
-        AWS_SECRET_ACCESS_KEY: ${{ secrets.R2_SECRET_ACCESS_KEY || env.R2_SECRET_ACCESS_KEY }}
-        ENACT_DEFAULT_BRANCH: ${{ github.event.repository.default_branch }}
         ENACT_OUTPUTS_KEY: enact-outputs-${{ matrix.output_slug }}-${{ runner.os }}-${{ runner.arch }}-${{ matrix.output_key }}
         ENACT_OUTPUTS_PATHS: ${{ matrix.output_paths }}
-        ENACT_R2_BUCKET: ${{ secrets.R2_BUCKET || env.R2_BUCKET }}
+        ENACT_OUTPUT_PLATFORM: ${{ runner.os }}-${{ runner.arch }}
+        ENACT_OUTPUT_PRODUCER_SCOPE: ${{ matrix.task_id }}
+        ENACT_OUTPUT_SOURCE_REVISION: ${{ github.sha }}
+        ENACT_PUBLISH_OUT_DIR: .enact/state/publish-outputs
+        ENACT_RUN_ATTEMPT: ${{ github.run_attempt }}
+    - name: Upload Built Outputs for Publish
+      id: outputs-upload-publish
+      if: ${{ success() && (github.event_name == 'schedule' || (github.event_name == 'push' || github.event_name == 'workflow_dispatch') && github.ref_type == 'branch' && github.ref_name == github.event.repository.default_branch) && steps.outputs-remote-lookup.outputs.cache-hit != 'true' && (!steps.skip.outputs.hit || steps.outputs-publish.outputs.cache-hit == 'true') && steps.outputs-pack-publish.outcome == 'success' && matrix.output_key != '' }}
+      uses: actions/upload-artifact@v7
+      with:
+        compression-level: "0"
+        if-no-files-found: error
+        include-hidden-files: "true"
+        name: enact-publish-output-${{ matrix.output_slug }}-${{ runner.os }}-${{ runner.arch }}
+        path: .enact/state/publish-outputs
+        retention-days: "1"
     - name: Pack Built Outputs Artifact
       id: outputs-pack-artifact
       if: ${{ success() && (!steps.skip.outputs.hit || steps.outputs-publish.outputs.cache-hit == 'true') && (steps.cache_outputs.outcome != 'success' || steps.outputs_cached.outputs.cache-hit != 'true' || !steps.skip.outputs.hit && steps.outputs-lookup.outputs.cache-hit == 'true') && matrix.output_key != '' }}
@@ -899,7 +906,7 @@ jobs:
         retention-days: "1"
     - name: Require Cross-Host Built Outputs
       id: outputs-require-cross-host
-      if: ${{ success() && !(github.event_name == 'schedule' || (github.event_name == 'push' || github.event_name == 'workflow_dispatch') && github.ref_type == 'branch' && (github.ref_name == github.event.repository.default_branch || github.ref_name == 'enact')) && (!steps.skip.outputs.hit || steps.outputs-lookup.outputs.cache-hit != 'true') && steps.outputs-upload-artifact.outcome != 'success' && steps.outputs-remote-lookup.outputs.cache-hit != 'true' && steps.outputs-remote-save.outputs.published != 'true' && matrix.output_key != '' }}
+      if: ${{ success() && !(github.event_name == 'schedule' || (github.event_name == 'push' || github.event_name == 'workflow_dispatch') && github.ref_type == 'branch' && (github.ref_name == github.event.repository.default_branch || github.ref_name == 'enact')) && (!steps.skip.outputs.hit || steps.outputs-lookup.outputs.cache-hit != 'true') && steps.outputs-upload-artifact.outcome != 'success' && steps.outputs-remote-lookup.outputs.cache-hit != 'true' && matrix.output_key != '' }}
       run: |-
         echo "::error::enact: built outputs were neither verified in R2 nor uploaded as a cross-host fallback artifact" >&2
         exit 1
@@ -909,9 +916,7 @@ jobs:
       run: enact ci advisory-steps
       env:
         ENACT_ADVISORY_JOB_ID: ${{ job.check_run_id }}
-        ENACT_ADVISORY_STEPS: |-
-          outputs-host-save|Save Built Outputs to the Host Cache|${{ steps.outputs-host-save.outcome }}||
-          outputs-remote-save|Save Built Outputs to the Remote Cache|${{ steps.outputs-remote-save.outcome }}||${{ steps.outputs-remote-save.outputs.published }}
+        ENACT_ADVISORY_STEPS: outputs-host-save|Save Built Outputs to the Host Cache|${{ steps.outputs-host-save.outcome }}||
         ENACT_TASK_ID: ${{ matrix.task_id }}
     - name: Upload Advisory Step Ledger
       if: always()

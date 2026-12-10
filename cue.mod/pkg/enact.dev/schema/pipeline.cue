@@ -296,8 +296,9 @@ package schema
 	plan_artifact?:       bool | *false
 	dispatch?:       *"static" | "work_stealing"
 	work_stealing?:  #WorkStealingConfig
-	row_fleet_label?:   string & !=""
-	row_fleet_replace?: string & !=""
+	row_fleet_label?:     string & !=""
+	row_fleet_replace?:   string & !=""
+	publish_environment?: string & !=""
 
 	// Global concurrency limits across the pipeline
 	concurrency?: {
