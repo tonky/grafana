@@ -175,8 +175,18 @@ jobs:
         export GIT_CONFIG_VALUE_0="$GITHUB_WORKSPACE"
         export GIT_CONFIG_KEY_1=safe.directory
         export GIT_CONFIG_VALUE_1="$mirror"
+        is_sha1_hex() {
+            [ "${#1}" -eq 40 ] || return 1
+            case "$1" in
+                *[!0-9a-fA-F]*) return 1 ;;
+            esac
+        }
         header="AUTHORIZATION: basic $(printf 'x-access-token:%s' "$ENACT_GIT_TOKEN" | base64 | tr -d '\n')"
         base_ref="${GITHUB_BASE_REF:-${ENACT_BASE_REF:-}}"
+        pr_base_sha="${ENACT_PR_BASE_SHA:-}"
+        if [ -z "$pr_base_sha" ] && is_sha1_hex "$base_ref"; then
+            pr_base_sha="$base_ref"
+        fi
         depth="${ENACT_HOST_FETCH_DEPTH:-50}"
         fetch_args=(--no-tags)
         if [ "$depth" != "0" ]; then
@@ -186,7 +196,7 @@ jobs:
         case "${GITHUB_REF:-}" in
             refs/heads/*|refs/pull/*|refs/tags/*) refs+=("+$GITHUB_REF:$GITHUB_REF") ;;
         esac
-        if [ -n "$base_ref" ] && [ "refs/heads/$base_ref" != "${GITHUB_REF:-}" ]; then
+        if [ -n "$base_ref" ] && ! is_sha1_hex "$base_ref" && [ "refs/heads/$base_ref" != "${GITHUB_REF:-}" ]; then
             refs+=("+refs/heads/$base_ref:refs/heads/$base_ref")
         fi
         (
@@ -202,7 +212,7 @@ jobs:
                 *) ref_current="$target_sha" ;;
             esac
             base_missing=0
-            if [ -n "$base_ref" ] && ! git -C "$mirror" rev-parse --verify -q "refs/heads/$base_ref^{commit}" >/dev/null 2>&1; then
+            if [ -n "$base_ref" ] && ! is_sha1_hex "$base_ref" && ! git -C "$mirror" rev-parse --verify -q "refs/heads/$base_ref^{commit}" >/dev/null 2>&1; then
                 base_missing=1
             fi
             if [ -z "$(find "$mirror/HEAD" -mmin -1 2>/dev/null || true)" ] || [ "$ref_current" != "$target_sha" ] || [ "$base_missing" = 1 ] || ! git -C "$mirror" cat-file -e "$target_sha^{commit}" 2>/dev/null; then
@@ -215,6 +225,9 @@ jobs:
                 if ! git -C "$mirror" cat-file -e "$target_sha^{commit}" 2>/dev/null; then
                     git -C "$mirror" -c "http.extraheader=$header" fetch -q "${fetch_args[@]}" "$url" "$target_sha"
                 fi
+            fi
+            if is_sha1_hex "$pr_base_sha" && ! git -C "$mirror" cat-file -e "$pr_base_sha^{commit}" 2>/dev/null; then
+                git -C "$mirror" -c "http.extraheader=$header" fetch -q --no-tags --depth=1 "$url" "$pr_base_sha" 2>/dev/null || true
             fi
             touch "$mirror" "$mirror/HEAD" 2>/dev/null || true
         ) 9>"$mirror.lock"
@@ -231,7 +244,7 @@ jobs:
         case "${GITHUB_REF:-}" in
             refs/heads/*) mirror_branches+=("${GITHUB_REF#refs/heads/}") ;;
         esac
-        if [ -n "$base_ref" ] && [ "refs/heads/$base_ref" != "${GITHUB_REF:-}" ]; then
+        if [ -n "$base_ref" ] && ! is_sha1_hex "$base_ref" && [ "refs/heads/$base_ref" != "${GITHUB_REF:-}" ]; then
             mirror_branches+=("$base_ref")
         fi
         if [ "${#mirror_branches[@]}" -gt 0 ]; then
@@ -305,6 +318,7 @@ jobs:
         echo "Checked out $checked_commit (tree $checked_tree) through the host mirror"
       env:
         ENACT_GIT_TOKEN: ${{ github.token }}
+        ENACT_PR_BASE_SHA: ${{ github.event.pull_request.base.sha }}
         ENACT_SPARSE_CONE: |-
           .enact
           cue.mod
@@ -530,7 +544,18 @@ jobs:
         export GIT_CONFIG_COUNT=1
         export GIT_CONFIG_KEY_0=safe.directory
         export GIT_CONFIG_VALUE_0="$GITHUB_WORKSPACE"
+        is_sha1_hex() {
+            [ "${#1}" -eq 40 ] || return 1
+            case "$1" in
+                *[!0-9a-fA-F]*) return 1 ;;
+            esac
+        }
         header="AUTHORIZATION: basic $(printf 'x-access-token:%s' "$ENACT_GIT_TOKEN" | base64 | tr -d '\n')"
+        base_ref="${GITHUB_BASE_REF:-${ENACT_BASE_REF:-}}"
+        pr_base_sha="${ENACT_PR_BASE_SHA:-}"
+        if [ -z "$pr_base_sha" ] && is_sha1_hex "$base_ref"; then
+            pr_base_sha="$base_ref"
+        fi
         cd "$GITHUB_WORKSPACE"
         # shellcheck disable=SC2015
         find . -mindepth 1 -maxdepth 1 -exec rm -rf {} +
@@ -580,11 +605,19 @@ jobs:
         if [ "$narrow_cone" = 1 ]; then
             fetch_args+=(--filter=blob:none)
         fi
-        if [ -n "${ENACT_CONTROL_CHECKOUT_SHA:-}" ]; then
-            git fetch -q "${fetch_args[@]}" origin "$target_sha"
-        else
-            git fetch -q "${fetch_args[@]}" origin "$target_sha" 2>/dev/null \
-                || git fetch -q "${fetch_args[@]}" origin "$GITHUB_REF"
+        fetched=0
+        if is_sha1_hex "$pr_base_sha" && [ "$pr_base_sha" != "$target_sha" ]; then
+            if git fetch -q "${fetch_args[@]}" origin "$target_sha" "$pr_base_sha" 2>/dev/null; then
+                fetched=1
+            fi
+        fi
+        if [ "$fetched" -ne 1 ]; then
+            if [ -n "${ENACT_CONTROL_CHECKOUT_SHA:-}" ]; then
+                git fetch -q "${fetch_args[@]}" origin "$target_sha"
+            else
+                git fetch -q "${fetch_args[@]}" origin "$target_sha" 2>/dev/null \
+                    || git fetch -q "${fetch_args[@]}" origin "$GITHUB_REF"
+            fi
         fi
         if [ "${#cone[@]}" -gt 0 ]; then
             normalized=()
@@ -627,6 +660,7 @@ jobs:
       env:
         ENACT_FETCH_DEPTH: "1"
         ENACT_GIT_TOKEN: ${{ github.token }}
+        ENACT_PR_BASE_SHA: ${{ github.event.pull_request.base.sha }}
         ENACT_SPARSE_CONE: |-
           .enact
           cue.mod
@@ -824,10 +858,10 @@ jobs:
       run: |
         set -euo pipefail
         case "$(uname -m)" in
-          aarch64|arm64) P=linux-aarch64; S_enact="47f49693264767d32b74c67405adefe33cea5209260e4904a773cd88e1e71afb"; S_enve="d78635dbc6e4b4b53a1513803adc8820bd35a6502cc2b338b48619423d6b155c"; S_loader="26e525de661e6afa78cb400c3bd3e6defae766fa94f47c9641e022ce9de906ff" ;;
-          *) P=linux-x86_64; S_enact="4d79be9c53c132dca8eb7355ee02f87a72c49c6ae6b444a5c69aaff00d3cab76"; S_enve="7180ed5031992354190f1378012af6817391dbe3a61892c9d102c84dbfa05f5a"; S_loader="912220adb2c61705b61e916b12731ccec1cf81f862dd3f9435e8961074331bb3" ;;
+          aarch64|arm64) P=linux-aarch64; S_enact="8b16d208e36139b5ad01b5b96de4dec985e150eec4cee366a29404ebf5bc170f"; S_enve="d78635dbc6e4b4b53a1513803adc8820bd35a6502cc2b338b48619423d6b155c"; S_loader="8aeae22092d9af5d1bc9879be96923f82c031fd8c1c0fbf3c787247174ea0e88" ;;
+          *) P=linux-x86_64; S_enact="faf24ad282198e58776596d08550ed9978a38783ec875cc2a8c0041c65ae991a"; S_enve="7180ed5031992354190f1378012af6817391dbe3a61892c9d102c84dbfa05f5a"; S_loader="b5ba649093047e8e788cc027ce988413b56d5e4e417e6763c3934d3b149831dd" ;;
         esac
-        tag="enact-bin-4a24790e454dc60d-cb-9c566929b171"
+        tag="enact-bin-3aa084ec0769673f-cb-9c566929b171"
         base="https://github.com/tonky/grafana/releases/download/$tag"
         dest="${ENACT_BINARIES_DIR:?}/$P"
         mkdir -p "$dest"
@@ -1334,8 +1368,18 @@ jobs:
         export GIT_CONFIG_VALUE_0="$GITHUB_WORKSPACE"
         export GIT_CONFIG_KEY_1=safe.directory
         export GIT_CONFIG_VALUE_1="$mirror"
+        is_sha1_hex() {
+            [ "${#1}" -eq 40 ] || return 1
+            case "$1" in
+                *[!0-9a-fA-F]*) return 1 ;;
+            esac
+        }
         header="AUTHORIZATION: basic $(printf 'x-access-token:%s' "$ENACT_GIT_TOKEN" | base64 | tr -d '\n')"
         base_ref="${GITHUB_BASE_REF:-${ENACT_BASE_REF:-}}"
+        pr_base_sha="${ENACT_PR_BASE_SHA:-}"
+        if [ -z "$pr_base_sha" ] && is_sha1_hex "$base_ref"; then
+            pr_base_sha="$base_ref"
+        fi
         depth="${ENACT_HOST_FETCH_DEPTH:-50}"
         fetch_args=(--no-tags)
         if [ "$depth" != "0" ]; then
@@ -1345,7 +1389,7 @@ jobs:
         case "${GITHUB_REF:-}" in
             refs/heads/*|refs/pull/*|refs/tags/*) refs+=("+$GITHUB_REF:$GITHUB_REF") ;;
         esac
-        if [ -n "$base_ref" ] && [ "refs/heads/$base_ref" != "${GITHUB_REF:-}" ]; then
+        if [ -n "$base_ref" ] && ! is_sha1_hex "$base_ref" && [ "refs/heads/$base_ref" != "${GITHUB_REF:-}" ]; then
             refs+=("+refs/heads/$base_ref:refs/heads/$base_ref")
         fi
         (
@@ -1361,7 +1405,7 @@ jobs:
                 *) ref_current="$target_sha" ;;
             esac
             base_missing=0
-            if [ -n "$base_ref" ] && ! git -C "$mirror" rev-parse --verify -q "refs/heads/$base_ref^{commit}" >/dev/null 2>&1; then
+            if [ -n "$base_ref" ] && ! is_sha1_hex "$base_ref" && ! git -C "$mirror" rev-parse --verify -q "refs/heads/$base_ref^{commit}" >/dev/null 2>&1; then
                 base_missing=1
             fi
             if [ -z "$(find "$mirror/HEAD" -mmin -1 2>/dev/null || true)" ] || [ "$ref_current" != "$target_sha" ] || [ "$base_missing" = 1 ] || ! git -C "$mirror" cat-file -e "$target_sha^{commit}" 2>/dev/null; then
@@ -1374,6 +1418,9 @@ jobs:
                 if ! git -C "$mirror" cat-file -e "$target_sha^{commit}" 2>/dev/null; then
                     git -C "$mirror" -c "http.extraheader=$header" fetch -q "${fetch_args[@]}" "$url" "$target_sha"
                 fi
+            fi
+            if is_sha1_hex "$pr_base_sha" && ! git -C "$mirror" cat-file -e "$pr_base_sha^{commit}" 2>/dev/null; then
+                git -C "$mirror" -c "http.extraheader=$header" fetch -q --no-tags --depth=1 "$url" "$pr_base_sha" 2>/dev/null || true
             fi
             touch "$mirror" "$mirror/HEAD" 2>/dev/null || true
         ) 9>"$mirror.lock"
@@ -1390,7 +1437,7 @@ jobs:
         case "${GITHUB_REF:-}" in
             refs/heads/*) mirror_branches+=("${GITHUB_REF#refs/heads/}") ;;
         esac
-        if [ -n "$base_ref" ] && [ "refs/heads/$base_ref" != "${GITHUB_REF:-}" ]; then
+        if [ -n "$base_ref" ] && ! is_sha1_hex "$base_ref" && [ "refs/heads/$base_ref" != "${GITHUB_REF:-}" ]; then
             mirror_branches+=("$base_ref")
         fi
         if [ "${#mirror_branches[@]}" -gt 0 ]; then
@@ -1464,6 +1511,7 @@ jobs:
         echo "Checked out $checked_commit (tree $checked_tree) through the host mirror"
       env:
         ENACT_GIT_TOKEN: ${{ github.token }}
+        ENACT_PR_BASE_SHA: ${{ github.event.pull_request.base.sha }}
         ENACT_SPARSE_CONE: |-
           .enact
           cue.mod
@@ -1671,7 +1719,18 @@ jobs:
         export GIT_CONFIG_COUNT=1
         export GIT_CONFIG_KEY_0=safe.directory
         export GIT_CONFIG_VALUE_0="$GITHUB_WORKSPACE"
+        is_sha1_hex() {
+            [ "${#1}" -eq 40 ] || return 1
+            case "$1" in
+                *[!0-9a-fA-F]*) return 1 ;;
+            esac
+        }
         header="AUTHORIZATION: basic $(printf 'x-access-token:%s' "$ENACT_GIT_TOKEN" | base64 | tr -d '\n')"
+        base_ref="${GITHUB_BASE_REF:-${ENACT_BASE_REF:-}}"
+        pr_base_sha="${ENACT_PR_BASE_SHA:-}"
+        if [ -z "$pr_base_sha" ] && is_sha1_hex "$base_ref"; then
+            pr_base_sha="$base_ref"
+        fi
         cd "$GITHUB_WORKSPACE"
         # shellcheck disable=SC2015
         find . -mindepth 1 -maxdepth 1 -exec rm -rf {} +
@@ -1721,11 +1780,19 @@ jobs:
         if [ "$narrow_cone" = 1 ]; then
             fetch_args+=(--filter=blob:none)
         fi
-        if [ -n "${ENACT_CONTROL_CHECKOUT_SHA:-}" ]; then
-            git fetch -q "${fetch_args[@]}" origin "$target_sha"
-        else
-            git fetch -q "${fetch_args[@]}" origin "$target_sha" 2>/dev/null \
-                || git fetch -q "${fetch_args[@]}" origin "$GITHUB_REF"
+        fetched=0
+        if is_sha1_hex "$pr_base_sha" && [ "$pr_base_sha" != "$target_sha" ]; then
+            if git fetch -q "${fetch_args[@]}" origin "$target_sha" "$pr_base_sha" 2>/dev/null; then
+                fetched=1
+            fi
+        fi
+        if [ "$fetched" -ne 1 ]; then
+            if [ -n "${ENACT_CONTROL_CHECKOUT_SHA:-}" ]; then
+                git fetch -q "${fetch_args[@]}" origin "$target_sha"
+            else
+                git fetch -q "${fetch_args[@]}" origin "$target_sha" 2>/dev/null \
+                    || git fetch -q "${fetch_args[@]}" origin "$GITHUB_REF"
+            fi
         fi
         if [ "${#cone[@]}" -gt 0 ]; then
             normalized=()
@@ -1768,6 +1835,7 @@ jobs:
       env:
         ENACT_FETCH_DEPTH: "1"
         ENACT_GIT_TOKEN: ${{ github.token }}
+        ENACT_PR_BASE_SHA: ${{ github.event.pull_request.base.sha }}
         ENACT_SPARSE_CONE: |-
           .enact
           cue.mod
@@ -1947,10 +2015,10 @@ jobs:
       run: |
         set -euo pipefail
         case "$(uname -m)" in
-          aarch64|arm64) P=linux-aarch64; S_enact="47f49693264767d32b74c67405adefe33cea5209260e4904a773cd88e1e71afb"; S_enve="d78635dbc6e4b4b53a1513803adc8820bd35a6502cc2b338b48619423d6b155c"; S_loader="26e525de661e6afa78cb400c3bd3e6defae766fa94f47c9641e022ce9de906ff" ;;
-          *) P=linux-x86_64; S_enact="4d79be9c53c132dca8eb7355ee02f87a72c49c6ae6b444a5c69aaff00d3cab76"; S_enve="7180ed5031992354190f1378012af6817391dbe3a61892c9d102c84dbfa05f5a"; S_loader="912220adb2c61705b61e916b12731ccec1cf81f862dd3f9435e8961074331bb3" ;;
+          aarch64|arm64) P=linux-aarch64; S_enact="8b16d208e36139b5ad01b5b96de4dec985e150eec4cee366a29404ebf5bc170f"; S_enve="d78635dbc6e4b4b53a1513803adc8820bd35a6502cc2b338b48619423d6b155c"; S_loader="8aeae22092d9af5d1bc9879be96923f82c031fd8c1c0fbf3c787247174ea0e88" ;;
+          *) P=linux-x86_64; S_enact="faf24ad282198e58776596d08550ed9978a38783ec875cc2a8c0041c65ae991a"; S_enve="7180ed5031992354190f1378012af6817391dbe3a61892c9d102c84dbfa05f5a"; S_loader="b5ba649093047e8e788cc027ce988413b56d5e4e417e6763c3934d3b149831dd" ;;
         esac
-        tag="enact-bin-4a24790e454dc60d-cb-9c566929b171"
+        tag="enact-bin-3aa084ec0769673f-cb-9c566929b171"
         base="https://github.com/tonky/grafana/releases/download/$tag"
         dest="${ENACT_BINARIES_DIR:?}/$P"
         mkdir -p "$dest"
