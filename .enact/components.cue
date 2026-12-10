@@ -347,7 +347,10 @@ pipeline: {
 				"pnpm-lock.yaml",
 				"tsconfig.json",
 			]
-			exclude: ["public/app/plugins/datasource/\(p.dir)/dist/**"]
+			exclude: [
+				"public/app/plugins/datasource/\(p.dir)/dist/**",
+				"public/app/plugins/datasource/\(p.dir)/**/*.{test,spec}.{ts,tsx,js,jsx}",
+			]
 		},
 	]])
 	// Jest setup (`public/test/setupTests.ts` -> `scripts/cli/env-util.ts`) reads
@@ -653,10 +656,10 @@ pipeline: {
 				title: "\(name) (decoupled plugin)", kind: "addon", domain: "plugins", technology: "typescript", root: "public/app/plugins/datasource/\(p.dir)"
 				environment_file: ".enact/env/js/enve.cue"
 				depends_on: list.Concat([["js-root"], p.deps])
-				jobs: typecheck: tscJob & {_command: "../../../../../helpers/plugin-typecheck.sh .", _mem_mb: 2048}
+				jobs: typecheck: tscJob & {_command: "../../../../../helpers/plugin-typecheck.sh .", _mem_mb: 1536}
 				jobs: lint: (frontendLint & {
 					_up:     "../../../../../"
-					_mem_mb: 2048
+					_mem_mb: 512
 					_more: list.Concat([
 						p.lint_more,
 						[
