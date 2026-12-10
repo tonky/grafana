@@ -138,3 +138,5 @@ describe('Backend / Frontend single version migration result comparison', () => 
     });
   });
 });
+
+// canary: gate120 dashboard-golden sweep #5
