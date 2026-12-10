@@ -703,7 +703,8 @@ pipeline: {
 			resources:  {cpus: 4, memory_mb: 5120}
 			shards:     8
 			jobs: lint: (frontendLint & {
-				_up: ""
+				_up:     ""
+				_mem_mb: 1024
 				_more: [
 					(themesVerify & {_include: ["public/sass/**"]}).out,
 					(rootI18nVerify & {
