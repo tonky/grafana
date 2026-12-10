@@ -37,3 +37,5 @@ describe('hasRotatableSession', () => {
     expect(hasRotatableSession('password')).toBe(false);
   });
 });
+
+// canary: frontend leaf audit (Gate 160)
