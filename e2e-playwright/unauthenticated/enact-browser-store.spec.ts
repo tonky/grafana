@@ -24,3 +24,5 @@ test('playwright launches headless chromium from the store and renders DOM', asy
   await page.setContent('<main id="grafana-browser-probe">store-browser-ok</main>');
   await expect(page.locator('#grafana-browser-probe')).toHaveText('store-browser-ok');
 });
+
+// canary live pr_pass_reuse proof (e2e:test non-recording)
