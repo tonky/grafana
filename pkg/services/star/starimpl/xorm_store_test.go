@@ -10,6 +10,7 @@ import (
 func TestIntegrationXormUserStarsDataAccess(t *testing.T) {
 	testutil.SkipIntegrationTestInShortMode(t)
 
+	// 324-sol canary: verify real DB integration assertions across sqlite, postgres, and mysql.
 	testIntegrationUserStarsDataAccess(t, func(ss db.DB) store {
 		return &sqlStore{db: ss}
 	})
