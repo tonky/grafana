@@ -1,0 +1,96 @@
+name: grafana - Warm Self-Hosted Go Caches
+on:
+  push:
+    branches:
+      - enact
+    paths:
+      - '**/*.go'
+      - 'go.mod'
+      - '**/go.mod'
+      - 'go.sum'
+      - '**/go.sum'
+      - 'go.work'
+      - 'go.work.sum'
+      - '.enact/env/go/**'
+  workflow_dispatch: {}
+permissions:
+  contents: read
+env:
+  ENVE_CACHE_PUBLIC_KEY: enve-r2-1:ckHPTeWVef6mba+1AwWHjKYCsUWKPfP9IXPm5YXNoHg=
+  ENVE_SERVICE_GID: "1000"
+  ENVE_SERVICE_UID: "1000"
+  ENVE_SUBSTITUTERS: https://grafana-cache.tonky.dev,https://cache.nixos.org
+  ENVE_TRUSTED_PUBLIC_KEYS: enve-r2-1:ckHPTeWVef6mba+1AwWHjKYCsUWKPfP9IXPm5YXNoHg=
+  FORCE_JAVASCRIPT_ACTIONS_TO_NODE24: "true"
+jobs:
+  warm-go:
+    name: Warm Go Cache (${{ matrix.host }})
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - host: l7
+            arch: linux-x86_64
+          - host: ibp8
+            arch: linux-x86_64
+          - host: mac1
+            arch: linux-aarch64
+    runs-on:
+      - self-hosted
+      - enact-prefer=${{ matrix.host }};wait=15
+      - tonky-ci-c4m8g
+    timeout-minutes: 45
+    steps:
+      - name: Checkout Repository
+        uses: actions/checkout@v7
+        with:
+          fetch-depth: 1
+      - name: Warm Go Caches (${{ matrix.host }})
+        env:
+          GH_TOKEN: ${{ github.token }}
+          HOST_LABEL: ${{ matrix.host }}
+          TARGET_ARCH: ${{ matrix.arch }}
+        run: |
+          set -euo pipefail
+          cache_root="${ENACT_HOST_CACHE:-/cache}"
+          tag="$(awk -F'"' '/release_tag:/ {print $2; exit}' .enact/ci_binaries.cue)"
+          enve_bin="${cache_root}/shared/enact-bin/${tag}/${TARGET_ARCH}/enve"
+          if [ ! -x "${enve_bin}" ]; then
+            mkdir -p "${RUNNER_TEMP}/enact-bin"
+            gh release download "${tag}" -R "${GITHUB_REPOSITORY}" -p "enve-${TARGET_ARCH}" -O "${RUNNER_TEMP}/enact-bin/enve"
+            chmod +x "${RUNNER_TEMP}/enact-bin/enve"
+            enve_bin="${RUNNER_TEMP}/enact-bin/enve"
+          fi
+
+          export GOMODCACHE="${cache_root}/repo/go/mod"
+          export GOCACHE="${cache_root}/repo/go/build"
+          mkdir -p "${GOMODCACHE}" "${GOCACHE}"
+
+          echo "🔥 Warming Go caches on ${HOST_LABEL} (GOMODCACHE=${GOMODCACHE}, GOCACHE=${GOCACHE})"
+          du -sh "${GOMODCACHE}" "${GOCACHE}" 2>/dev/null || true
+          t0="$(date +%s)"
+
+          "${enve_bin}" run --locked -f .enact/env/go -- bash -euo pipefail -c '
+            _sum_files=()
+            for _sf in go.work.sum go.sum; do [[ -f "${_sf}" ]] && _sum_files+=("${_sf}"); done
+            _mod_hash="$(sha256sum "${_sum_files[@]}" 2>/dev/null | sha256sum | awk "{print \$1}")"
+            _mod_marker="${GOMODCACHE}/.enact-mod-warm-${_mod_hash}"
+            (
+              flock -x 8
+              if [[ ! -f "${_mod_marker}" ]]; then
+                echo ">>> Warming GOMODCACHE (go mod download)..."
+                go mod download && touch "${_mod_marker}"
+              else
+                echo ">>> GOMODCACHE already warm for ${_mod_hash:0:12}"
+              fi
+            ) 8>"${GOMODCACHE}/.enact-mod-download.lock"
+
+            echo ">>> Pre-compiling backend Go test binaries into GOCACHE (go test -vet=off -short -exec=true)..."
+            pkgs="$(helpers/go-packages.sh backend)"
+            echo ">>> Backend packages: $(printf "%s\n" "${pkgs}" | wc -l | tr -d " ")"
+            printf "%s\n" "${pkgs}" | xargs -n 128 go test -vet=off -short -exec=true
+          '
+
+          t1="$(date +%s)"
+          echo "✅ Go cache warm on ${HOST_LABEL} complete in $((t1 - t0))s"
+          du -sh "${GOMODCACHE}" "${GOCACHE}" 2>/dev/null || true
