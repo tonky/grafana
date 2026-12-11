@@ -329,3 +329,5 @@ formatters:
       - third_party$
       - builtin$
       - examples$
+
+# canary live pr_pass_reuse Commit 2 (.golangci.yml only)
