@@ -72,3 +72,5 @@ describe('browser', () => {
     });
   });
 });
+
+// canary: verify Gate 179 frontend:test record_resources + Gate 178 Detect
