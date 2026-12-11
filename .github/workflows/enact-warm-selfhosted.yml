@@ -69,15 +69,17 @@ jobs:
             enve_bin="${RUNNER_TEMP}/enact-bin/enve"
           fi
 
+          export ENVE_STORE_DIR="${cache_root}/repo/enve-store"
+          export ENVE_MIRROR="${cache_root}/shared/enve-nar"
           export GOMODCACHE="${cache_root}/repo/go/mod"
           export GOCACHE="${cache_root}/repo/go/build"
-          mkdir -p "${GOMODCACHE}" "${GOCACHE}"
+          mkdir -p "${ENVE_STORE_DIR}" "${ENVE_MIRROR}" "${GOMODCACHE}" "${GOCACHE}"
 
-          echo "🔥 Warming Go caches on ${HOST_LABEL} (GOMODCACHE=${GOMODCACHE}, GOCACHE=${GOCACHE})"
+          echo "🔥 Warming Go caches on ${HOST_LABEL} (hostname=$(hostname -s), ENVE_STORE_DIR=${ENVE_STORE_DIR}, GOMODCACHE=${GOMODCACHE}, GOCACHE=${GOCACHE})"
           du -sh "${GOMODCACHE}" "${GOCACHE}" 2>/dev/null || true
           t0="$(date +%s)"
 
-          "${enve_bin}" run --locked --isolation host -f .enact/env/go -- bash -euo pipefail -c '
+          "${enve_bin}" run --locked -f .enact/env/go -- bash -euo pipefail -c '
             _sum_files=()
             for _sf in go.work.sum go.sum; do [[ -f "${_sf}" ]] && _sum_files+=("${_sf}"); done
             _mod_hash="$(sha256sum "${_sum_files[@]}" 2>/dev/null | sha256sum | awk "{print \$1}")"
