@@ -129,12 +129,16 @@ package schema
 
 // Consumer-scoped narrowing of a producer's build outputs (`#BuildOutputs.consumer_scope`).
 #ConsumerOutputScope: {
-	env:       string & =~"^[A-Z][A-Z0-9_]*$"
-	consumers: [string, ...string]
-	separator?: string | *","
-	max_targets?: int & >0
-	max_percent?: int & >=1 & <=99
+	env:                          string & =~"^[A-Z][A-Z0-9_]*$"
+	consumers:                    [string, ...string]
+	separator?:                   string | *","
+	max_targets?:                 int & >0
+	max_percent?:                 int & >=1 & <=99
 	fallback_if_target_contains?: [...string]
+	// Opt in to consumer-scoped narrowing on `pull_request` runs for recorder-bearing
+	// consumers; governs both `Off` and `Auto` recording intents (`Every`, `warm_reach`,
+	// `seed_outputs`, and all non-`pull_request` events remain fail-closed to the full key).
+	scoped_recording?: bool | *false
 }
 
 // A job's build outputs: `paths` (repo-relative files, directories or globs it builds,

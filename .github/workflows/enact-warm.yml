@@ -4,6 +4,7 @@ on:
   push:
     branches:
     - enact
+    - opt/components
   schedule:
   - cron: 0 3 * * 0
   workflow_dispatch: {}
@@ -32,7 +33,7 @@ jobs:
     permissions:
       actions: write
       contents: read
-    if: ${{ (github.event_name == 'schedule' || (github.event_name == 'push' || github.event_name == 'workflow_dispatch') && github.ref_type == 'branch' && (github.ref_name == github.event.repository.default_branch || github.ref_name == 'enact')) && (github.event_name == 'push' && (github.ref_name == github.event.repository.default_branch || github.ref_name == 'enact') || github.event_name == 'schedule' || github.event_name == 'workflow_dispatch' && (github.ref_name == github.event.repository.default_branch || github.ref_name == 'enact')) }}
+    if: ${{ (github.event_name == 'schedule' || (github.event_name == 'push' || github.event_name == 'workflow_dispatch') && github.ref_type == 'branch' && (github.ref_name == github.event.repository.default_branch || github.ref_name == 'enact' || github.ref_name == 'opt/components')) && (github.event_name == 'push' && (github.ref_name == github.event.repository.default_branch || github.ref_name == 'enact' || github.ref_name == 'opt/components') || github.event_name == 'schedule' || github.event_name == 'workflow_dispatch' && (github.ref_name == github.event.repository.default_branch || github.ref_name == 'enact' || github.ref_name == 'opt/components')) }}
     runs-on: ubuntu-26.04
     timeout-minutes: 90
     concurrency:
@@ -424,6 +425,7 @@ jobs:
           helpers/go-test.sh
           helpers/go-lint.sh
           helpers/k8s-codegen.sh
+          eslint-suppressions.json
           .enact/env/js
           package.json
           pnpm-lock.yaml
@@ -437,7 +439,6 @@ jobs:
           jest.config.js
           jest.config.codeowner.js
           eslint.config.js
-          eslint-suppressions.json
           .prettierrc.js
           .prettierignore
           stylelint.config.js
@@ -767,6 +768,7 @@ jobs:
           helpers/go-test.sh
           helpers/go-lint.sh
           helpers/k8s-codegen.sh
+          eslint-suppressions.json
           .enact/env/js
           package.json
           pnpm-lock.yaml
@@ -780,7 +782,6 @@ jobs:
           jest.config.js
           jest.config.codeowner.js
           eslint.config.js
-          eslint-suppressions.json
           .prettierrc.js
           .prettierignore
           stylelint.config.js
@@ -860,10 +861,10 @@ jobs:
       run: |
         set -euo pipefail
         case "$(uname -m)" in
-          aarch64|arm64) P=linux-aarch64; S_enact="ac5693a5bbcb16b3ca6796c88fc05ba51cf0d44e7b643c505530d5cc80473cb8"; S_enve="9dbb6bac081c80b786738bc586142969dfbca34e7d073487386f75ff862dcf1e"; S_loader="9f1fe1ab2285068a3ab8ff190d5c765ebb1fb561d966854329e94006faf70c12" ;;
-          *) P=linux-x86_64; S_enact="6b7907ca07b0573385e89a979abf266ffa6153e1adea48595c3ef0b906461675"; S_enve="485f6451b6ebdeed4fc5fb977aba43df036553cb8581bdac00072f9493a2bfb4"; S_loader="7092905f3ce00245ca8ed8e0a12de307167293b78a8fe7580075f4687f67d927" ;;
+          aarch64|arm64) P=linux-aarch64; S_enact="57df793be6ef1f5f9b385bdb5fd932cd40bb5d6046d1919b138eb0f44d291fe6"; S_enve="9dbb6bac081c80b786738bc586142969dfbca34e7d073487386f75ff862dcf1e"; S_loader="f09b59dc8d8f41fa02be309a0a1395825c897ab1157e2b786dbd6db3931580c3" ;;
+          *) P=linux-x86_64; S_enact="0014c78c0f7a5c901c44c1a3474137e5f1115ab2cc09660f91ff4316da36b878"; S_enve="485f6451b6ebdeed4fc5fb977aba43df036553cb8581bdac00072f9493a2bfb4"; S_loader="95ea7e7ecafe2ec9a583812a670ad31684a14464168299bd8d06bc2dfd4827f6" ;;
         esac
-        tag="enact-bin-3a0ee04d54aaf23b-cb-e21ae1a1dc65"
+        tag="enact-bin-7259f2d7cdbe4cb0-cb-e21ae1a1dc65"
         base="https://github.com/tonky/grafana/releases/download/$tag"
         dest="${ENACT_BINARIES_DIR:?}/$P"
         mkdir -p "$dest"
@@ -1041,7 +1042,7 @@ jobs:
         echo ">>> Go module cache warm complete."
         ENACT_GO_SEED_EOF
     - name: Trim Go module download zips
-      if: (github.event_name == 'schedule' || (github.event_name == 'push' || github.event_name == 'workflow_dispatch') && github.ref_type == 'branch' && (github.ref_name == github.event.repository.default_branch || github.ref_name == 'enact')) && steps.warm_select.outputs.any == 'true' && hashFiles('**/go.mod', '**/go.sum', 'go.work', 'go.work.sum') != '' && steps.runner_caches.outputs.host == '' && steps.go_mod_l1_seed.outcome == 'success'
+      if: (github.event_name == 'schedule' || (github.event_name == 'push' || github.event_name == 'workflow_dispatch') && github.ref_type == 'branch' && (github.ref_name == github.event.repository.default_branch || github.ref_name == 'enact' || github.ref_name == 'opt/components')) && steps.warm_select.outputs.any == 'true' && hashFiles('**/go.mod', '**/go.sum', 'go.work', 'go.work.sum') != '' && steps.runner_caches.outputs.host == '' && steps.go_mod_l1_seed.outcome == 'success'
       continue-on-error: true
       run: |-
         if [ -n "${ENACT_GO_MOD_CACHE_HOME_REL:-}" ]; then
@@ -1056,7 +1057,7 @@ jobs:
         ENACT_GO_MOD_CACHE: /tmp/go/pkg/mod
     - name: Save Go module seed cache
       id: go_mod_l1_save
-      if: ((github.event_name == 'schedule' || (github.event_name == 'push' || github.event_name == 'workflow_dispatch') && github.ref_type == 'branch' && (github.ref_name == github.event.repository.default_branch || github.ref_name == 'enact')) && steps.warm_select.outputs.any == 'true' && hashFiles('**/go.mod', '**/go.sum', 'go.work', 'go.work.sum') != '' && steps.runner_caches.outputs.host == '' && steps.go_mod_l1_seed.outcome == 'success') && (github.event_name == 'schedule' || (github.event_name == 'push' || github.event_name == 'workflow_dispatch') && github.ref_type == 'branch' && (github.ref_name == github.event.repository.default_branch || github.ref_name == 'enact')) && steps.go_mod_l1_cache.outputs.cache-hit != 'true'
+      if: ((github.event_name == 'schedule' || (github.event_name == 'push' || github.event_name == 'workflow_dispatch') && github.ref_type == 'branch' && (github.ref_name == github.event.repository.default_branch || github.ref_name == 'enact' || github.ref_name == 'opt/components')) && steps.warm_select.outputs.any == 'true' && hashFiles('**/go.mod', '**/go.sum', 'go.work', 'go.work.sum') != '' && steps.runner_caches.outputs.host == '' && steps.go_mod_l1_seed.outcome == 'success') && (github.event_name == 'schedule' || (github.event_name == 'push' || github.event_name == 'workflow_dispatch') && github.ref_type == 'branch' && (github.ref_name == github.event.repository.default_branch || github.ref_name == 'enact' || github.ref_name == 'opt/components')) && steps.go_mod_l1_cache.outputs.cache-hit != 'true'
       continue-on-error: true
       uses: actions/cache/save@v6
       with:
@@ -1151,7 +1152,7 @@ jobs:
         ENACT_GO_SEED_EOF
     - name: Save Go build seed cache
       id: go_l1_save
-      if: (((github.event_name == 'schedule' || (github.event_name == 'push' || github.event_name == 'workflow_dispatch') && github.ref_type == 'branch' && (github.ref_name == github.event.repository.default_branch || github.ref_name == 'enact')) && steps.warm_select.outputs.any == 'true' && hashFiles('go.mod', 'go.sum', 'go.work', 'go.work.sum', 'enve.lock') != '' && steps.runner_caches.outputs.host == '' && steps.go_build_l1_seed.outcome == 'success') && (github.event_name == 'schedule' || (github.event_name == 'push' || github.event_name == 'workflow_dispatch') && github.ref_type == 'branch' && github.ref_name == github.event.repository.default_branch || !startsWith(steps.go_l1_cache.outputs.cache-matched-key, format('{0}-{1}-go-seed-{2}-', runner.os, runner.arch, hashFiles('go.mod', 'go.sum', 'go.work', 'go.work.sum', 'enve.lock'))))) && (github.event_name == 'schedule' || (github.event_name == 'push' || github.event_name == 'workflow_dispatch') && github.ref_type == 'branch' && (github.ref_name == github.event.repository.default_branch || github.ref_name == 'enact')) && steps.go_l1_cache.outputs.cache-hit != 'true'
+      if: (((github.event_name == 'schedule' || (github.event_name == 'push' || github.event_name == 'workflow_dispatch') && github.ref_type == 'branch' && (github.ref_name == github.event.repository.default_branch || github.ref_name == 'enact' || github.ref_name == 'opt/components')) && steps.warm_select.outputs.any == 'true' && hashFiles('go.mod', 'go.sum', 'go.work', 'go.work.sum', 'enve.lock') != '' && steps.runner_caches.outputs.host == '' && steps.go_build_l1_seed.outcome == 'success') && (github.event_name == 'schedule' || (github.event_name == 'push' || github.event_name == 'workflow_dispatch') && github.ref_type == 'branch' && github.ref_name == github.event.repository.default_branch || !startsWith(steps.go_l1_cache.outputs.cache-matched-key, format('{0}-{1}-go-seed-{2}-', runner.os, runner.arch, hashFiles('go.mod', 'go.sum', 'go.work', 'go.work.sum', 'enve.lock'))))) && (github.event_name == 'schedule' || (github.event_name == 'push' || github.event_name == 'workflow_dispatch') && github.ref_type == 'branch' && (github.ref_name == github.event.repository.default_branch || github.ref_name == 'enact' || github.ref_name == 'opt/components')) && steps.go_l1_cache.outputs.cache-hit != 'true'
       continue-on-error: true
       uses: actions/cache/save@v6
       with:
@@ -1230,7 +1231,7 @@ jobs:
     permissions:
       actions: write
       contents: read
-    if: ${{ (github.event_name == 'schedule' || (github.event_name == 'push' || github.event_name == 'workflow_dispatch') && github.ref_type == 'branch' && (github.ref_name == github.event.repository.default_branch || github.ref_name == 'enact')) && (github.event_name == 'push' && (github.ref_name == github.event.repository.default_branch || github.ref_name == 'enact') || github.event_name == 'schedule' || github.event_name == 'workflow_dispatch' && (github.ref_name == github.event.repository.default_branch || github.ref_name == 'enact')) }}
+    if: ${{ (github.event_name == 'schedule' || (github.event_name == 'push' || github.event_name == 'workflow_dispatch') && github.ref_type == 'branch' && (github.ref_name == github.event.repository.default_branch || github.ref_name == 'enact' || github.ref_name == 'opt/components')) && (github.event_name == 'push' && (github.ref_name == github.event.repository.default_branch || github.ref_name == 'enact' || github.ref_name == 'opt/components') || github.event_name == 'schedule' || github.event_name == 'workflow_dispatch' && (github.ref_name == github.event.repository.default_branch || github.ref_name == 'enact' || github.ref_name == 'opt/components')) }}
     runs-on: ubuntu-26.04
     timeout-minutes: 90
     concurrency:
@@ -1622,6 +1623,7 @@ jobs:
           helpers/go-test.sh
           helpers/go-lint.sh
           helpers/k8s-codegen.sh
+          eslint-suppressions.json
           .enact/env/js
           package.json
           pnpm-lock.yaml
@@ -1635,7 +1637,6 @@ jobs:
           jest.config.js
           jest.config.codeowner.js
           eslint.config.js
-          eslint-suppressions.json
           .prettierrc.js
           .prettierignore
           stylelint.config.js
@@ -1947,6 +1948,7 @@ jobs:
           helpers/go-test.sh
           helpers/go-lint.sh
           helpers/k8s-codegen.sh
+          eslint-suppressions.json
           .enact/env/js
           package.json
           pnpm-lock.yaml
@@ -1960,7 +1962,6 @@ jobs:
           jest.config.js
           jest.config.codeowner.js
           eslint.config.js
-          eslint-suppressions.json
           .prettierrc.js
           .prettierignore
           stylelint.config.js
@@ -2022,10 +2023,10 @@ jobs:
       run: |
         set -euo pipefail
         case "$(uname -m)" in
-          aarch64|arm64) P=linux-aarch64; S_enact="ac5693a5bbcb16b3ca6796c88fc05ba51cf0d44e7b643c505530d5cc80473cb8"; S_enve="9dbb6bac081c80b786738bc586142969dfbca34e7d073487386f75ff862dcf1e"; S_loader="9f1fe1ab2285068a3ab8ff190d5c765ebb1fb561d966854329e94006faf70c12" ;;
-          *) P=linux-x86_64; S_enact="6b7907ca07b0573385e89a979abf266ffa6153e1adea48595c3ef0b906461675"; S_enve="485f6451b6ebdeed4fc5fb977aba43df036553cb8581bdac00072f9493a2bfb4"; S_loader="7092905f3ce00245ca8ed8e0a12de307167293b78a8fe7580075f4687f67d927" ;;
+          aarch64|arm64) P=linux-aarch64; S_enact="57df793be6ef1f5f9b385bdb5fd932cd40bb5d6046d1919b138eb0f44d291fe6"; S_enve="9dbb6bac081c80b786738bc586142969dfbca34e7d073487386f75ff862dcf1e"; S_loader="f09b59dc8d8f41fa02be309a0a1395825c897ab1157e2b786dbd6db3931580c3" ;;
+          *) P=linux-x86_64; S_enact="0014c78c0f7a5c901c44c1a3474137e5f1115ab2cc09660f91ff4316da36b878"; S_enve="485f6451b6ebdeed4fc5fb977aba43df036553cb8581bdac00072f9493a2bfb4"; S_loader="95ea7e7ecafe2ec9a583812a670ad31684a14464168299bd8d06bc2dfd4827f6" ;;
         esac
-        tag="enact-bin-3a0ee04d54aaf23b-cb-e21ae1a1dc65"
+        tag="enact-bin-7259f2d7cdbe4cb0-cb-e21ae1a1dc65"
         base="https://github.com/tonky/grafana/releases/download/$tag"
         dest="${ENACT_BINARIES_DIR:?}/$P"
         mkdir -p "$dest"
@@ -2090,7 +2091,7 @@ jobs:
           node_modules/.cache
         restore-keys: ${{ runner.os }}-${{ runner.arch }}-node-v4-
     - name: Record Restored Package Caches
-      if: ${{ steps.runner_caches.outputs.host == '' && steps.node_l1_cache.outputs.cache-hit != 'true' && (github.event_name == 'schedule' || (github.event_name == 'push' || github.event_name == 'workflow_dispatch') && github.ref_type == 'branch' && (github.ref_name == github.event.repository.default_branch || github.ref_name == 'enact')) && steps.warm_select.outputs.any == 'true' }}
+      if: ${{ steps.runner_caches.outputs.host == '' && steps.node_l1_cache.outputs.cache-hit != 'true' && (github.event_name == 'schedule' || (github.event_name == 'push' || github.event_name == 'workflow_dispatch') && github.ref_type == 'branch' && (github.ref_name == github.event.repository.default_branch || github.ref_name == 'enact' || github.ref_name == 'opt/components')) && steps.warm_select.outputs.any == 'true' }}
       continue-on-error: true
       run: enact ci cache-delta record
       env:
@@ -2124,7 +2125,7 @@ jobs:
         ENACT_ENVIRONMENT_FILE: .enact/env/js/enve.cue
     - name: Check Package Caches for New Entries
       id: cache_delta
-      if: ${{ !cancelled() && steps.runner_caches.outputs.host == '' && steps.node_l1_cache.outputs.cache-hit != 'true' && (github.event_name == 'schedule' || (github.event_name == 'push' || github.event_name == 'workflow_dispatch') && github.ref_type == 'branch' && (github.ref_name == github.event.repository.default_branch || github.ref_name == 'enact')) && steps.warm_select.outputs.any == 'true' && (github.event_name == 'schedule' || (github.event_name == 'push' || github.event_name == 'workflow_dispatch') && github.ref_type == 'branch' && (github.ref_name == github.event.repository.default_branch || github.ref_name == 'enact')) }}
+      if: ${{ !cancelled() && steps.runner_caches.outputs.host == '' && steps.node_l1_cache.outputs.cache-hit != 'true' && (github.event_name == 'schedule' || (github.event_name == 'push' || github.event_name == 'workflow_dispatch') && github.ref_type == 'branch' && (github.ref_name == github.event.repository.default_branch || github.ref_name == 'enact' || github.ref_name == 'opt/components')) && steps.warm_select.outputs.any == 'true' && (github.event_name == 'schedule' || (github.event_name == 'push' || github.event_name == 'workflow_dispatch') && github.ref_type == 'branch' && (github.ref_name == github.event.repository.default_branch || github.ref_name == 'enact' || github.ref_name == 'opt/components')) }}
       continue-on-error: true
       run: enact ci cache-delta check
       env:
@@ -2134,7 +2135,7 @@ jobs:
           node_l1_cache node_modules/.cache
         ENACT_CACHE_HITS: node_l1_cache=${{ steps.node_l1_cache.outputs.cache-hit }}
     - name: Save Node dependency cache
-      if: ${{ ((github.event_name == 'schedule' || (github.event_name == 'push' || github.event_name == 'workflow_dispatch') && github.ref_type == 'branch' && (github.ref_name == github.event.repository.default_branch || github.ref_name == 'enact')) && steps.warm_select.outputs.any == 'true' && steps.cache_delta.outputs.node_l1_cache == 'true' && steps.runner_caches.outputs.host == '') && (github.event_name == 'schedule' || (github.event_name == 'push' || github.event_name == 'workflow_dispatch') && github.ref_type == 'branch' && (github.ref_name == github.event.repository.default_branch || github.ref_name == 'enact')) && steps.node_l1_cache.outputs.cache-hit != 'true' && steps.warm_select.outputs.node == 'true' }}
+      if: ${{ ((github.event_name == 'schedule' || (github.event_name == 'push' || github.event_name == 'workflow_dispatch') && github.ref_type == 'branch' && (github.ref_name == github.event.repository.default_branch || github.ref_name == 'enact' || github.ref_name == 'opt/components')) && steps.warm_select.outputs.any == 'true' && steps.cache_delta.outputs.node_l1_cache == 'true' && steps.runner_caches.outputs.host == '') && (github.event_name == 'schedule' || (github.event_name == 'push' || github.event_name == 'workflow_dispatch') && github.ref_type == 'branch' && (github.ref_name == github.event.repository.default_branch || github.ref_name == 'enact' || github.ref_name == 'opt/components')) && steps.node_l1_cache.outputs.cache-hit != 'true' && steps.warm_select.outputs.node == 'true' }}
       continue-on-error: true
       uses: actions/cache/save@v6
       with:
