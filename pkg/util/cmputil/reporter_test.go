@@ -201,3 +201,5 @@ func TestGetDiffsForField(t *testing.T) {
 		require.Empty(t, result.Paths())
 	})
 }
+
+// canary gate187+pr_pass_reuse proof

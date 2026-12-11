@@ -286,3 +286,5 @@ func TestApplyForwardIDHeader(t *testing.T) {
 		require.NotContains(t, req.Header, IDHeaderName)
 	})
 }
+
+// canary gate187+pr_pass_reuse proof

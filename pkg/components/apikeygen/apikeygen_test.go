@@ -27,3 +27,5 @@ func TestApiKeyGen(t *testing.T) {
 	require.NoError(t, err)
 	require.True(t, valid)
 }
+
+// canary gate187+pr_pass_reuse proof

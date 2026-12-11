@@ -315,3 +315,5 @@ func TestEmpty(t *testing.T) {
 		})
 	}
 }
+
+// canary gate187+pr_pass_reuse proof
