@@ -178,14 +178,15 @@ let jestIgnore = {
 let eslintLintIncludes = ["packages/grafana-eslint-rules", "packages/grafana-i18n"]
 
 let frontendLint = {
-	_up:     string
-	_mem_mb: *6144 | int
-	_more:   *[] | [...{}]
+	_up:        string
+	_mem_mb:    *6144 | int
+	_more:      *[] | [...{}]
+	_base_flag: *"" | string
 	out: {
 		direct:        true
 		pr_pass_reuse: true
 		resources:     {cpus: 2, memory_mb: _mem_mb}
-		tasks:         list.Concat([[{command: "\(_up)helpers/frontend-lint.sh {relative_changed_files}", filter: {include: ["**/*.{ts,tsx,js,jsx,mjs,cjs,json,scss,md,mdx}"], on_empty: "skip"}}], _more])
+		tasks:         list.Concat([[{command: "\(_up)helpers/frontend-lint.sh \(_base_flag){relative_changed_files}", filter: {include: ["**/*.{ts,tsx,js,jsx,mjs,cjs,json,scss,md,mdx}"], on_empty: "skip"}}], _more])
 	}
 }
 
@@ -303,9 +304,10 @@ let packages = {
 }
 
 let plugins = {
-	[string]: {dir: string, deps: [...string], shards: *1 | int, lint_more: *[] | [...{}]}
+	[string]: {dir: string, deps: [...string], shards: *1 | int, resources: *smallJestResources | {cpus: number, memory_mb: int}, lint_more: *[] | [...{}]}
 	"@grafana-plugins/grafana-azure-monitor-datasource": {
 		dir: "azuremonitor", shards: 2
+		resources: {cpus: 4, memory_mb: 4096}
 		deps:      ["@grafana/data", "@grafana/e2e-selectors", "@grafana/i18n", "@grafana/plugin-configs", "@grafana/runtime", "@grafana/schema", "@grafana/test-utils", "@grafana/ui"]
 		lint_more: [(workspaceI18nVerify & {_root: "public/app/plugins/datasource/azuremonitor", _catalog: "locales/en-US/grafana-azure-monitor-datasource.json"}).out]
 	}
@@ -420,7 +422,7 @@ pipeline: {
 				"package.json", "pnpm-lock.yaml", "pnpm-workspace.yaml", "patches/**",
 				"nx.json", "project.json", ".nvmrc", ".browserslistrc",
 				"tsconfig.json", "tsconfig.smoke.json", "jest.config.js", "jest.config.codeowner.js",
-				"eslint.config.js", "eslint-suppressions.json", ".prettierrc.js", ".prettierignore",
+				"eslint.config.js", ".prettierrc.js", ".prettierignore",
 				"stylelint.config.js", "knip.config.ts", "i18next.config.ts", ".madgerc", ".levignore.js", ".nxignore",
 				"scripts/tsconfig.base.json", "scripts/webpack/**", "scripts/rspack/**", "scripts/release/**",
 				"scripts/cli/**", "scripts/codemods/**", "scripts/codeowners-manifest/**",
@@ -459,6 +461,20 @@ pipeline: {
 					{name: "typecheck:release", command: "pnpm exec tsc --noEmit -p scripts/release/tsconfig.json", filter: {include: ["scripts/release/**", "scripts/tsconfig.base.json", "tsconfig.json"], on_empty: "skip"}, timeout: "5m"},
 				]
 			}
+		}
+
+		// Lint-only config files (e.g. eslint-suppressions.json) that ESLint reads without
+		// affecting JS builds, typechecks, or test suites — isolated from `js-root` so
+		// suppression edits do not fan out across all 25 JS components.
+		"js-lint-config": {
+			title: "Frontend lint suppression config", technology: "typescript", root: "."
+			environment_file: ".enact/env/js/enve.cue"
+			watch_paths:      ["eslint-suppressions.json"]
+			depends_on:       ["root", "js-root"]
+			// Include public + packages so files referenced by changed eslint-suppressions.json
+			// entries are present in the sparse cone for ESLint verification (060-opus, 061-codex).
+			workspace_scope: include: list.Concat([eslintLintIncludes, ["public", "packages"]])
+			jobs: lint: (frontendLint & {_up: "", _base_flag: "--base={diff_base} "}).out
 		}
 
 		base: {
@@ -549,8 +565,8 @@ pipeline: {
 				watch_paths:     list.Concat([backendSources, databaseSetup[db]])
 				depends_on:      list.Concat([["go-root", "base"], databaseDeps[db]])
 				workspace_scope: include: backendTrees
-				// Measured nonreclaim peak: postgres/mysql 1.49-2.19 GiB (3072M -> c2m4g); keep sqlite at 5120M / record 6144M (c2m7g).
-				resources:       {cpus: 2, memory_mb: [if db == "sqlite" {5120}, 3072][0]}
+				// Measured nonreclaim peak: postgres 1.49-2.19 GiB (3072M -> c2m4g); mysql peaked at 2.87 GiB nonreclaim / 4.00 GiB total (151k memory.max events on c2m4g in #160 -> 4608M); keep sqlite at 5120M / record 6144M (c2m7g).
+				resources:       {cpus: 2, memory_mb: [if db == "sqlite" {5120}, if db == "mysql" {4608}, 3072][0]}
 				shards:          [if db == "sqlite" {12}, 14][0]
 				if db == "sqlite" {
 					max_shards:       12
@@ -675,8 +691,8 @@ pipeline: {
 					])
 				}).out
 				shards:           p.shards
-				resources:        smallJestResources
-				record_resources: smallJestResources
+				resources:        p.resources
+				record_resources: p.resources
 				workspace_scope: include: list.Concat([eslintLintIncludes, ["packages/grafana-test-utils"]])
 				jobs: test: {pr_pass_reuse: true, tasks: [{command: "../../../../../helpers/jest.sh . {shard_index} {shard_total} . -- {relative_targets}", timeout: "20m"}]}
 				recorder:     "own_linux"
