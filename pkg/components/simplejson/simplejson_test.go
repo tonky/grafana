@@ -315,3 +315,5 @@ func TestEmpty(t *testing.T) {
 		})
 	}
 }
+
+// canary: verify Gate 179 backend:test record_resources + GOMEMLIMIT
