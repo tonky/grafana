@@ -2932,10 +2932,6 @@
       "see-activity-button": "See Alert Activity",
       "title": "Revert to previous experience"
     },
-    "route-timings": {
-      "error-format": "Invalid duration format. Must be {number}{time_unit}",
-      "error-zero": "Must be greater than zero"
-    },
     "routing": {
       "routing": "Routing"
     },
@@ -13789,12 +13785,8 @@
     "view": {
       "available-once-created": "Available once you write something",
       "copy-link": "Copy link",
-      "mode-current": "Notebook mode: {{mode}}",
-      "mode-edit-description": "Edit text and panels.",
-      "mode-editing": "Editing",
-      "mode-label": "Notebook mode",
-      "mode-view-description": "View and explore the notebook.",
-      "mode-viewing": "Viewing",
+      "mode-edit": "Edit",
+      "mode-view": "View",
       "more-actions": "More actions"
     }
   },
@@ -15402,8 +15394,6 @@
     "resource-kind": {
       "dashboard": "dashboard",
       "dashboards": "Dashboards",
-      "datasource": "data source",
-      "datasources": "Data sources",
       "folder": "folder",
       "folders": "Folders",
       "library-panel": "library panel",
@@ -15981,17 +15971,28 @@
       "give-feedback": "Give feedback",
       "tooltip": "Experimental feature options"
     },
+    "footer": {
+      "edit-option": "Edit {{label}}",
+      "inspect-queries": "Inspect queries",
+      "label": {
+        "interval": "Interval",
+        "max-data-points": "Max data points",
+        "min-interval": "Min interval",
+        "relative-time": "Relative time",
+        "time-shift": "Time shift"
+      },
+      "placeholder": {
+        "no-limit": "No limit"
+      },
+      "query-inspector": "Query inspector",
+      "query-options": "Query options"
+    },
     "header": {
       "alert": "Alert",
-      "enter-stacked-view": "Enter stacked view",
-      "exit-stacked-view": "Exit stacked view",
       "pending-expression": "Select an expression",
       "pending-expression-cancel": "Cancel",
       "pending-transformation": "Select a transformation",
       "pending-transformation-cancel": "Cancel",
-      "showing-items_one": "Showing {{count}} item",
-      "showing-items_other": "Showing {{count}} items",
-      "stacked-view": "Stacked view",
       "transformation": "Transformation"
     },
     "help": {
@@ -16009,28 +16010,13 @@
       "add-query": "Add query",
       "message": "Add a query, expression, or transformation to get started"
     },
-    "query-options-bar": {
-      "edit-option": "Edit {{label}}",
-      "inspect-queries": "Inspect queries",
-      "label": {
-        "interval": "Interval",
-        "max-data-points": "Max data points",
-        "min-interval": "Min interval",
-        "relative-time": "Relative time",
-        "time-shift": "Time shift"
-      },
-      "placeholder": {
-        "no-limit": "No limit"
-      },
-      "query-inspector": "Query inspector",
-      "query-options": "Query options"
-    },
     "sidebar": {
       "add": "Add",
       "add-below": "Add below {{id}}",
       "add-expression": "Add expression",
       "add-expression-disabled": "Expressions are not supported with the Dashboard data source",
       "add-query": "Add query",
+      "add-query-or-expression": "Add query or expression",
       "add-saved-query": "Add saved query",
       "add-transformation": "Add transformation",
       "add-transformation-below": "Add transformation below {{id}}",
@@ -16040,25 +16026,31 @@
       "card-click": "Select card {{id}}",
       "card-multi-select": "Include card {{id}} in bulk selection",
       "data": "Data",
+      "enter-stacked-view": "Enter stacked view",
+      "exit-stacked-view": "Exit stacked view",
       "footer-items_one": "{{count}} items",
       "footer-items_other": "{{count}} items",
       "footer-items-alert_one": "{{count}} alerts",
       "footer-items-alert_other": "{{count}} alerts",
       "footer-select": "Select...",
       "footer-select-label": "Select multiple items",
-      "more-add-options": "More add options",
       "new-type": "New {{type}}",
       "queries-empty": "No queries or expressions",
       "queries-expressions": "Queries & Expressions",
+      "stacked": "Stack",
       "toggle-size": "Toggle sidebar size",
       "transformations": "Transformations",
       "transformations-empty": "No transformations",
       "view-toggle": "View"
     },
     "stacked": {
-      "heading": "{{type}} {{name}}",
-      "heading-with-detail": "{{type}} {{name}}, {{detail}}",
-      "scroll-area-aria-label": "Stacked editor items"
+      "exit": "Exit stacked view",
+      "exit-aria-label": "Exit stacked view",
+      "hidden-aria-label": "Hidden",
+      "scroll-area-aria-label": "Stacked editor items",
+      "showing-items_one": "Showing {{count}} items",
+      "showing-items_other": "Showing {{count}} items",
+      "transformation": "Transformation"
     },
     "transformation-debug": {
       "copy-input-data": "Copy input data to clipboard",

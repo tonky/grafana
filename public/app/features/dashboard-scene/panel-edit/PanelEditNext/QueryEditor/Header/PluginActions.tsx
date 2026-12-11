@@ -12,12 +12,9 @@ import { type QueryActionComponent, RowActionComponents } from 'app/features/que
 import { useQueryEditorRowExtensionActions } from 'app/features/query/components/QueryEditorRowExtensionActions';
 
 import { QueryEditorType } from '../../constants';
-import { useActionsContext, useQueryRunnerContext } from '../QueryEditorContext';
-
-import { type QueryActionTarget } from './headerActionTarget';
+import { useActionsContext, useQueryEditorUIContext, useQueryRunnerContext } from '../QueryEditorContext';
 
 interface PluginActionsProps {
-  target: QueryActionTarget;
   app?: CoreApp;
 }
 
@@ -28,13 +25,16 @@ interface PluginActionsProps {
  * These are controlled by plugins and rendered as icon buttons, so they
  * need to live at the header level rather than inside a menu.
  */
-export function PluginActions({ target, app }: PluginActionsProps) {
+export function PluginActions({ app }: PluginActionsProps) {
   const { queries, data } = useQueryRunnerContext();
   const { addQuery } = useActionsContext();
-  const { query, cardType, dsData } = target;
-  const dsSettings = dsData?.dsSettings;
+  const { selectedQuery, selectedQueryDsData, cardType } = useQueryEditorUIContext();
 
   const extraActions = useMemo(() => {
+    if (!selectedQuery) {
+      return [];
+    }
+
     const unscopedActions = RowActionComponents.getAllExtraRenderAction();
 
     let scopedActions: QueryActionComponent[] = [];
@@ -45,27 +45,27 @@ export function PluginActions({ target, app }: PluginActionsProps) {
     return [...unscopedActions, ...scopedActions]
       .map((action, index) =>
         action({
-          query,
+          query: selectedQuery,
           queries,
           timeRange: data?.timeRange,
           onAddQuery: addQuery,
-          dataSource: dsSettings,
+          dataSource: selectedQueryDsData?.dsSettings,
           key: index,
         })
       )
       .filter(Boolean);
-  }, [query, app, queries, data?.timeRange, addQuery, dsSettings]);
+  }, [selectedQuery, app, queries, data?.timeRange, addQuery, selectedQueryDsData?.dsSettings]);
 
-  const telemetryComponents = useAdaptiveTelemetryComponents(query);
+  const telemetryComponents = useAdaptiveTelemetryComponents(selectedQuery);
   const extensionActions = useQueryEditorRowExtensionActions({
-    query,
+    query: selectedQuery ?? { refId: '' },
     queries,
-    dataSource: dsSettings,
+    dataSource: selectedQueryDsData?.dsSettings,
     app,
     timeRange: data?.timeRange,
   });
 
-  if (cardType === QueryEditorType.Expression) {
+  if (!selectedQuery || cardType === QueryEditorType.Expression) {
     return null;
   }
 

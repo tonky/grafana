@@ -1,14 +1,17 @@
+import { QueryStatus } from '@reduxjs/toolkit/query';
+import { isEmpty } from 'lodash';
 import { useEffect } from 'react';
 import { Controller, useFormContext, useWatch } from 'react-hook-form';
 
 import {
   ContactPointSelector as GrafanaManagedContactPointSelector,
-  useResolvedContactPoint,
+  notificationsAPIv1beta1,
 } from '@grafana/alerting/unstable';
 import { selectors } from '@grafana/e2e-selectors';
 import { Trans, t } from '@grafana/i18n';
 import { Field, FieldValidationMessage, Stack, TextLink } from '@grafana/ui';
 import { type RuleFormValues } from 'app/features/alerting/unified/types/rule-form';
+import { stringifyFieldSelector } from 'app/features/alerting/unified/utils/k8s/utils';
 import { createRelativeUrl } from 'app/features/alerting/unified/utils/url';
 
 export interface ContactPointSelectorProps {
@@ -21,16 +24,23 @@ export function ContactPointSelector({ alertManager }: ContactPointSelectorProps
   const selectedContactPointField = `contactPoints.${alertManager}.selectedContactPoint` as const;
   const contactPointInForm = useWatch({ control, name: selectedContactPointField });
 
-  const { status, selectedContactPointId } = useResolvedContactPoint(contactPointInForm);
+  // check if the contact point still exists, we'll use listReceiver to check if the contact point exists because getReceiver doesn't work with
+  // contact point titles but with UUIDs (which is not what we store on the alert rule definition)
+  const { currentData, status } = notificationsAPIv1beta1.endpoints.listReceiver.useQuery(
+    {
+      fieldSelector: stringifyFieldSelector([['spec.title', contactPointInForm ?? '']]),
+    },
+    { skip: !contactPointInForm }
+  );
 
-  const hasResolved = status === 'found' || status === 'notFound';
+  const contactPointNotFound = contactPointInForm && status === QueryStatus.fulfilled && isEmpty(currentData?.items);
 
-  // validate reads the resolved status, so it has to re-run once the list answers
+  // validate the contact point and check if it still exists when we've gotten a response from the API
   useEffect(() => {
-    if (hasResolved) {
+    if (contactPointInForm && status === QueryStatus.fulfilled) {
       trigger(selectedContactPointField, { shouldFocus: true });
     }
-  }, [contactPointInForm, hasResolved, selectedContactPointField, trigger]);
+  }, [contactPointInForm, selectedContactPointField, status, trigger]);
 
   return (
     <Stack direction="row" alignItems="center">
@@ -48,7 +58,7 @@ export function ContactPointSelector({ alertManager }: ContactPointSelectorProps
                   isClearable={false}
                   onChange={(contactPoint) => onChange(contactPoint.spec.title)}
                   width={50}
-                  value={selectedContactPointId ?? contactPointInForm}
+                  value={contactPointInForm}
                   data-testid={selectors.components.AlertRules.contactPointInput}
                 />
                 <LinkToContactPoints />
@@ -62,7 +72,7 @@ export function ContactPointSelector({ alertManager }: ContactPointSelectorProps
           )}
           rules={{
             validate: () => {
-              if (status === 'notFound') {
+              if (contactPointNotFound) {
                 return t(
                   'alerting.contactPoints.validation.notFound',
                   `Contact point "{{contactPoint}}" could not be found`,
