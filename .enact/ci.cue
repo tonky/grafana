@@ -159,6 +159,7 @@ pipeline: schema.#Pipeline & {
 			concurrency: {scope: "branch", cancel_in_progress: true}
 			triggers: {
 				pull_request: branches: ["enact", "opt/components"]
+				warm_branches: ["enact"]
 			}
 			stages: _stages
 		}

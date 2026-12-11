@@ -165,6 +165,8 @@ package schema
 	}
 	schedule?: [...string]
 	workflow_dispatch?: bool | *true
+	// Explicit protected branches for `enact-warm.yml` push/dispatch/cache-save guards.
+	warm_branches?: [...string]
 }
 
 // Worker / Runner pool definition in CI
