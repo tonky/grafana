@@ -24,20 +24,22 @@ env:
   FORCE_JAVASCRIPT_ACTIONS_TO_NODE24: "true"
 jobs:
   warm-go:
-    name: Warm Go Cache (${{ matrix.host }})
+    name: "Warm Go Cache (${{ matrix.host }}) [enact-prefer=${{ matrix.host }};wait=15]"
     strategy:
       fail-fast: false
       matrix:
         include:
           - host: l7
-            arch: linux-x86_64
+            gh_arch: X64
           - host: ibp8
-            arch: linux-x86_64
+            gh_arch: X64
           - host: mac1
-            arch: linux-aarch64
+            gh_arch: ARM64
     runs-on:
       - self-hosted
-      - enact-prefer=${{ matrix.host }};wait=15
+      - Linux
+      - ${{ matrix.gh_arch }}
+      - tonky-ci
       - tonky-ci-c4m8g
     timeout-minutes: 45
     steps:
@@ -49,15 +51,20 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
           HOST_LABEL: ${{ matrix.host }}
-          TARGET_ARCH: ${{ matrix.arch }}
         run: |
           set -euo pipefail
           cache_root="${ENACT_HOST_CACHE:-/cache}"
-          tag="$(awk -F'"' '/release_tag:/ {print $2; exit}' .enact/ci_binaries.cue)"
-          enve_bin="${cache_root}/shared/enact-bin/${tag}/${TARGET_ARCH}/enve"
+          case "$(uname -m)" in
+            aarch64|arm64) plat="linux-aarch64" ;;
+            x86_64|amd64)  plat="linux-x86_64" ;;
+            *) echo "::error::unsupported arch: $(uname -m)" >&2; exit 1 ;;
+          esac
+          tag="$(awk -F'"' '/^[[:space:]]*tag="enact-bin-/ {print $2; exit}' .enact/ci_binaries.cue)"
+          [ -n "${tag}" ] || { echo "::error::failed to parse enact-bin tag from .enact/ci_binaries.cue" >&2; exit 1; }
+          enve_bin="${cache_root}/shared/enact-bin/${tag}/${plat}/enve"
           if [ ! -x "${enve_bin}" ]; then
             mkdir -p "${RUNNER_TEMP}/enact-bin"
-            gh release download "${tag}" -R "${GITHUB_REPOSITORY}" -p "enve-${TARGET_ARCH}" -O "${RUNNER_TEMP}/enact-bin/enve"
+            gh release download "${tag}" -R "${GITHUB_REPOSITORY}" -p "enve-${plat}" -O "${RUNNER_TEMP}/enact-bin/enve"
             chmod +x "${RUNNER_TEMP}/enact-bin/enve"
             enve_bin="${RUNNER_TEMP}/enact-bin/enve"
           fi
