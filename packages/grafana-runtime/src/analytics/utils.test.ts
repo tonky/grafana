@@ -105,3 +105,5 @@ describe('reportInteraction', () => {
     });
   });
 });
+
+// canary preflight proof

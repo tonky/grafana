@@ -142,3 +142,5 @@ describe('Array DataFrame', () => {
     `);
   });
 });
+
+// canary preflight proof
