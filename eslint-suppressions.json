@@ -1,7 +1,7 @@
 {
   "packages/grafana-data/src/dataframe/CircularDataFrame.ts": {
     "@typescript-eslint/no-explicit-any": {
-      "count": 1
+      "count": 0
     }
   },
   "packages/grafana-data/src/dataframe/DataFrameView.ts": {
