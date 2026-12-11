@@ -20,3 +20,5 @@ CREATE USER IF NOT EXISTS 'grafana'@'%' IDENTIFIED BY 'password';
 GRANT ALL PRIVILEGES ON grafana_tests.* TO 'grafana'@'%';
 GRANT ALL PRIVILEGES ON grafana_ds_tests.* TO 'grafana'@'%';
 SQL
+
+# canary: prove integration-mysql c2m6g + tuned mysqld + GOMEMLIMIT
