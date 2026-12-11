@@ -134,9 +134,23 @@ export JEST_PATHS="^${pattern}"
 args=(--ci "--filter=${GRAFANA_ROOT}/helpers/jest-filter.cjs")
 # Narrow jest-haste-map to the single package directory when running a packages/* component
 # under the root jest.config.js, avoiding crawling all 1,030 dirs / 25,728 files in public/app.
+# Also include tracked, checked-out `packages/**/__mocks__` directories outside the tested
+# package root so Jest discovers node-module automocks declared by workspace dependencies
+# (e.g. `packages/grafana-ui/src/components/Table/TableNG/__mocks__/uwrap.ts`).
 if [[ "${project}" == "." && "${#included_rel[@]}" -eq 1 && "${#excluded_rel[@]}" -eq 0 ]]; then
     if [[ "${included_rel[0]}" == packages/* && -d "${included_rel[0]}" ]]; then
-        args+=(--roots "<rootDir>/${included_rel[0]}")
+        pkg_root="${included_rel[0]%/}"
+        jest_roots=("<rootDir>/${pkg_root}")
+        while IFS= read -r mock_dir; do
+            [[ -n "${mock_dir}" && -d "${mock_dir}" ]] || continue
+            [[ "${mock_dir}" == "${pkg_root}" || "${mock_dir}" == "${pkg_root}/"* ]] && continue
+            jest_roots+=("<rootDir>/${mock_dir}")
+        done < <(
+            git ls-files 'packages/**/__mocks__/**' 2>/dev/null \
+                | awk -F'/__mocks__/' 'NF >= 2 { print $1 "/__mocks__" }' \
+                | LC_ALL=C sort -u
+        )
+        args+=(--roots "${jest_roots[@]}")
     fi
 fi
 [[ "${JEST_LIST:-}" == 1 ]] && args+=(--listTests)

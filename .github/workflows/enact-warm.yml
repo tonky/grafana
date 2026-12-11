@@ -424,6 +424,7 @@ jobs:
           helpers/go-test.sh
           helpers/go-lint.sh
           helpers/k8s-codegen.sh
+          eslint-suppressions.json
           .enact/env/js
           package.json
           pnpm-lock.yaml
@@ -437,7 +438,6 @@ jobs:
           jest.config.js
           jest.config.codeowner.js
           eslint.config.js
-          eslint-suppressions.json
           .prettierrc.js
           .prettierignore
           stylelint.config.js
@@ -767,6 +767,7 @@ jobs:
           helpers/go-test.sh
           helpers/go-lint.sh
           helpers/k8s-codegen.sh
+          eslint-suppressions.json
           .enact/env/js
           package.json
           pnpm-lock.yaml
@@ -780,7 +781,6 @@ jobs:
           jest.config.js
           jest.config.codeowner.js
           eslint.config.js
-          eslint-suppressions.json
           .prettierrc.js
           .prettierignore
           stylelint.config.js
@@ -860,10 +860,10 @@ jobs:
       run: |
         set -euo pipefail
         case "$(uname -m)" in
-          aarch64|arm64) P=linux-aarch64; S_enact="ac5693a5bbcb16b3ca6796c88fc05ba51cf0d44e7b643c505530d5cc80473cb8"; S_enve="9dbb6bac081c80b786738bc586142969dfbca34e7d073487386f75ff862dcf1e"; S_loader="9f1fe1ab2285068a3ab8ff190d5c765ebb1fb561d966854329e94006faf70c12" ;;
-          *) P=linux-x86_64; S_enact="6b7907ca07b0573385e89a979abf266ffa6153e1adea48595c3ef0b906461675"; S_enve="485f6451b6ebdeed4fc5fb977aba43df036553cb8581bdac00072f9493a2bfb4"; S_loader="7092905f3ce00245ca8ed8e0a12de307167293b78a8fe7580075f4687f67d927" ;;
+          aarch64|arm64) P=linux-aarch64; S_enact="15480ffc5a14f15b8ab84cbf7614606f2668d3cfe83a8bd6ab49080dbb721da1"; S_enve="9dbb6bac081c80b786738bc586142969dfbca34e7d073487386f75ff862dcf1e"; S_loader="ba17c2d08868bc4256616527682add83da3db340347f3470feb7ebfdcb88a84e" ;;
+          *) P=linux-x86_64; S_enact="0c36c1293d0bc17775e5154d356fe634796f7ac8faa115e77e66cf30b745fe3a"; S_enve="485f6451b6ebdeed4fc5fb977aba43df036553cb8581bdac00072f9493a2bfb4"; S_loader="6784247a455d1480798371ec1eea8356059b068aa7bf3b70829a9608b9caaaee" ;;
         esac
-        tag="enact-bin-3a0ee04d54aaf23b-cb-e21ae1a1dc65"
+        tag="enact-bin-c2da2eb249e9c948-cb-e21ae1a1dc65"
         base="https://github.com/tonky/grafana/releases/download/$tag"
         dest="${ENACT_BINARIES_DIR:?}/$P"
         mkdir -p "$dest"
@@ -1622,6 +1622,7 @@ jobs:
           helpers/go-test.sh
           helpers/go-lint.sh
           helpers/k8s-codegen.sh
+          eslint-suppressions.json
           .enact/env/js
           package.json
           pnpm-lock.yaml
@@ -1635,7 +1636,6 @@ jobs:
           jest.config.js
           jest.config.codeowner.js
           eslint.config.js
-          eslint-suppressions.json
           .prettierrc.js
           .prettierignore
           stylelint.config.js
@@ -1947,6 +1947,7 @@ jobs:
           helpers/go-test.sh
           helpers/go-lint.sh
           helpers/k8s-codegen.sh
+          eslint-suppressions.json
           .enact/env/js
           package.json
           pnpm-lock.yaml
@@ -1960,7 +1961,6 @@ jobs:
           jest.config.js
           jest.config.codeowner.js
           eslint.config.js
-          eslint-suppressions.json
           .prettierrc.js
           .prettierignore
           stylelint.config.js
@@ -2022,10 +2022,10 @@ jobs:
       run: |
         set -euo pipefail
         case "$(uname -m)" in
-          aarch64|arm64) P=linux-aarch64; S_enact="ac5693a5bbcb16b3ca6796c88fc05ba51cf0d44e7b643c505530d5cc80473cb8"; S_enve="9dbb6bac081c80b786738bc586142969dfbca34e7d073487386f75ff862dcf1e"; S_loader="9f1fe1ab2285068a3ab8ff190d5c765ebb1fb561d966854329e94006faf70c12" ;;
-          *) P=linux-x86_64; S_enact="6b7907ca07b0573385e89a979abf266ffa6153e1adea48595c3ef0b906461675"; S_enve="485f6451b6ebdeed4fc5fb977aba43df036553cb8581bdac00072f9493a2bfb4"; S_loader="7092905f3ce00245ca8ed8e0a12de307167293b78a8fe7580075f4687f67d927" ;;
+          aarch64|arm64) P=linux-aarch64; S_enact="15480ffc5a14f15b8ab84cbf7614606f2668d3cfe83a8bd6ab49080dbb721da1"; S_enve="9dbb6bac081c80b786738bc586142969dfbca34e7d073487386f75ff862dcf1e"; S_loader="ba17c2d08868bc4256616527682add83da3db340347f3470feb7ebfdcb88a84e" ;;
+          *) P=linux-x86_64; S_enact="0c36c1293d0bc17775e5154d356fe634796f7ac8faa115e77e66cf30b745fe3a"; S_enve="485f6451b6ebdeed4fc5fb977aba43df036553cb8581bdac00072f9493a2bfb4"; S_loader="6784247a455d1480798371ec1eea8356059b068aa7bf3b70829a9608b9caaaee" ;;
         esac
-        tag="enact-bin-3a0ee04d54aaf23b-cb-e21ae1a1dc65"
+        tag="enact-bin-c2da2eb249e9c948-cb-e21ae1a1dc65"
         base="https://github.com/tonky/grafana/releases/download/$tag"
         dest="${ENACT_BINARIES_DIR:?}/$P"
         mkdir -p "$dest"

@@ -53,9 +53,11 @@ profiles: dev: schema.#Profile & {
 		// devenv/docker/blocks/mysql_tests; shared tablespace + nosync avoids per-table DDL fsyncs.
 		// --max-connections=500 absorbs transient close+redial spikes in unified/testing benchmarks
 		// (SetMaxOpenConns(50) with default MaxIdleConn=2 spikes Threads_connected past 151 on 2c).
+		// --performance-schema=OFF + --table-open-cache=256 cuts mysqld RSS by ~50% (475->232 MB idle, 725->365 MB active).
+		// --innodb-redo-log-capacity=256M eliminates MY-014084/MY-014089 log_checkpointer stalls (2-4x faster integration packages).
 		mysql: {
 			port:    3316
-			command: "mysqld --no-defaults --datadir=\"$DATA_DIR\" --port=$PORT --socket=\"$SOCKET_DIR/mysql.sock\" --pid-file=\"$DATA_DIR/mysqld.pid\" --mysqlx=OFF --bind-address=127.0.0.1 --max-connections=500 --innodb-flush-log-at-trx-commit=0 --innodb-doublewrite=0 --innodb-flush-method=nosync --innodb-file-per-table=0 --skip-log-bin"
+			command: "mysqld --no-defaults --datadir=\"$DATA_DIR\" --port=$PORT --socket=\"$SOCKET_DIR/mysql.sock\" --pid-file=\"$DATA_DIR/mysqld.pid\" --mysqlx=OFF --bind-address=127.0.0.1 --max-connections=500 --performance-schema=OFF --table-open-cache=256 --innodb-redo-log-capacity=256M --innodb-flush-log-at-trx-commit=0 --innodb-doublewrite=0 --innodb-flush-method=nosync --innodb-file-per-table=0 --skip-log-bin"
 			lifecycle: postStart: "helpers/mysql-setup.sh $PORT"
 		}
 	}
