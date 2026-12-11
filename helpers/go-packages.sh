@@ -33,8 +33,10 @@ case "${suite}" in base | backend | integration) ;; *) echo "unknown suite: ${su
 
 module="$(awk '$1 == "module" {print $2; exit}' go.mod)"
 
-workspace="$(go_workspace_modules)"
-base_modules="$(printf '%s\n' ${workspace} | awk '/^pkg\//' | tr '\n' ' ')"
+# Keep in sync with `baseModules` in .enact/components.cue (the platform modules
+# owned by the `base` component's sparse checkout). Other `pkg/*` go.work modules
+# (e.g. pkg/storage/unified/apistore, which imports apps/*) belong to `backend`.
+base_modules="pkg/apimachinery pkg/apiserver pkg/build/wire pkg/codegen pkg/infra/features pkg/plugins pkg/plugins/codegen pkg/storage/unified/resource/kv pkg/storage/unified/resourcepb pkg/util/sqlite"
 # Pruned from the scan.
 foreign="$(go_foreign_modules)"
 

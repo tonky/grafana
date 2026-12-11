@@ -106,6 +106,11 @@ package schema
 	collection_identity?: #CollectionIdentity
 	// Opt this job into PR-attempt incremental pass reuse (`pr_pass_reuse`).
 	pr_pass_reuse?: bool
+	// Opt this job into concurrent execution across `component.depends_on` edges inside a
+	// dedicated stage (`--stage`) when it neither mutates shared workspace trees nor relies
+	// on undeclared side-effects from upstream components' jobs in the same stage.
+	// Defaults to false (preserves strict `component.depends_on` serialization).
+	parallel_safe?: bool
 	// Whether this job restores, prunes, and saves its component's Cargo target cache
 	// (`cargo-target`). Unset: automatically skipped for format-only jobs (`cargo fmt` /
 	// `rustfmt`) and enabled for all other jobs in a Rust component. Set `false` to opt a
@@ -441,6 +446,11 @@ package schema
 	// or `"job_local"` (binds `ENACT_BINARIES_DIR=${{ runner.temp }}/enact-bin` on both
 	// fetch and install steps).
 	dest?: *"checkout" | "job_local"
+	// Explicit execution-semantics version matching the pinned `enact` binary's
+	// `EXECUTION_SEMANTICS_VERSION`. Pure perf/scheduler/telemetry `enact` pin bumps
+	// sharing the same `semantics_version` (and identical `S_enve` / script) do not
+	// invalidate `root` or Task CAS keys; omitted or mismatched fails closed.
+	semantics_version?: int & >=1
 }
 
 // Execution and fleet optimization scheduler configuration

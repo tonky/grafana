@@ -26,8 +26,9 @@ pipeline: schema.#Pipeline & {
 		memory_margin: 1.10
 		cpu_margin:    1.25
 		min_attempts:  3
-		min: {cpus: 1.0, memory_mb: 2048}
-		max: {cpus: 8.0, memory_mb: 16384}
+		min: {cpus: 1.0, memory_mb: 1024}
+		// Cap at 6.0 CPUs so e2e:test / e2e:build never exceed ibp8's max.cpus=6 and trap 20 shards on l7 alone (#171).
+		max: {cpus: 6.0, memory_mb: 16384}
 	}
 	env: {
 		ENACT_PR_PASS_REUSE: "on"
@@ -65,6 +66,7 @@ pipeline: schema.#Pipeline & {
 		concurrency: max_parallel_jobs: 64
 		remote_cache: {
 			secrets: {
+				endpoint:               "R2_ENDPOINT"
 				bucket:                 "R2_BUCKET"
 				access_key_id:          "R2_ACCESS_KEY_ID"
 				secret_access_key:      "R2_SECRET_ACCESS_KEY"
@@ -75,6 +77,14 @@ pipeline: schema.#Pipeline & {
 			public_key: "enve-r2-1:ckHPTeWVef6mba+1AwWHjKYCsUWKPfP9IXPm5YXNoHg="
 			repo:       "tonky/grafana"
 			branch:     "enact"
+			pr: {
+				secrets: {
+					bucket:            "R2_PR_BUCKET"
+					access_key_id:     "R2_PR_ACCESS_KEY_ID"
+					secret_access_key: "R2_PR_SECRET_ACCESS_KEY"
+				}
+				ttl_days: 14
+			}
 		}
 		allow_broad: branch_prefixes: ["mirror-broad/"]
 		budget: {enforce: false, untraced_tests: 100, wall_minutes: 30}

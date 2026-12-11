@@ -406,25 +406,34 @@ jobs:
           helpers/playwright.sh
           helpers/e2e-build.sh
           docs/sources/visualizations/panels-visualizations/query-transform-data/transform-data/index.md
+          pkg/services/featuremgmt
           public/app
           public/app/plugins/panel
           public/app/plugins/datasource
           public/test
           scripts/tests
           helpers/frontend-typecheck.sh
-          .enact/env/go
+          scripts/modowners
           .golangci.yml
-          .air.toml
           pkg/ruleguard.rules.go
+          .enact/env/go
+          .enact/go_test_scopes.cue
+          .air.toml
           scripts/ci/backend-tests
           scripts/go-workspace
-          scripts/modowners
           scripts/openapi3
           helpers/go-packages.sh
           helpers/go-test.sh
           helpers/go-lint.sh
           helpers/k8s-codegen.sh
           eslint-suppressions.json
+          eslint.config.js
+          .prettierrc.js
+          .prettierignore
+          stylelint.config.js
+          knip.config.ts
+          .madgerc
+          .levignore.js
           .enact/env/js
           package.json
           pnpm-lock.yaml
@@ -437,14 +446,7 @@ jobs:
           tsconfig.smoke.json
           jest.config.js
           jest.config.codeowner.js
-          eslint.config.js
-          .prettierrc.js
-          .prettierignore
-          stylelint.config.js
-          knip.config.ts
           i18next.config.ts
-          .madgerc
-          .levignore.js
           .nxignore
           scripts/tsconfig.base.json
           scripts/webpack
@@ -465,6 +467,48 @@ jobs:
           helpers/jest-attribution.cjs
           helpers/frontend-lint.sh
           helpers/plugin-typecheck.sh
+          scripts/prepare-npm-package.js
+          scripts/pack-npm-packages.mjs
+          packages/grafana-i18n/package.json
+          packages/grafana-schema/package.json
+          packages/grafana-e2e-selectors/package.json
+          packages/grafana-data/package.json
+          packages/grafana-ui/package.json
+          packages/grafana-runtime/package.json
+          packages/grafana-api-clients/package.json
+          packages/grafana-alerting/package.json
+          packages/grafana-flamegraph/package.json
+          packages/grafana-o11y-ds-frontend/package.json
+          packages/grafana-openapi/package.json
+          packages/grafana-sql/package.json
+          packages/grafana-i18n/rollup.config.ts
+          packages/grafana-schema/rollup.config.ts
+          packages/grafana-e2e-selectors/rollup.config.ts
+          packages/grafana-data/rollup.config.ts
+          packages/grafana-ui/rollup.config.ts
+          packages/grafana-runtime/rollup.config.ts
+          packages/grafana-api-clients/rollup.config.ts
+          packages/grafana-alerting/rollup.config.ts
+          packages/grafana-flamegraph/rollup.config.ts
+          packages/grafana-o11y-ds-frontend/rollup.config.ts
+          packages/grafana-openapi/rollup.config.ts
+          packages/grafana-sql/rollup.config.ts
+          packages/grafana-i18n/src/index.ts
+          packages/grafana-schema/src/index.ts
+          packages/grafana-e2e-selectors/src/index.ts
+          packages/grafana-data/src/index.ts
+          packages/grafana-ui/src/index.ts
+          packages/grafana-runtime/src/index.ts
+          packages/grafana-api-clients/src/index.ts
+          packages/grafana-alerting/src/index.ts
+          packages/grafana-flamegraph/src/index.ts
+          packages/grafana-o11y-ds-frontend/src/index.ts
+          packages/grafana-openapi/src/index.ts
+          packages/grafana-sql/src/index.ts
+          public/openapi3.json
+          packages/grafana-openapi/src
+          packages/grafana-api-clients/src/scripts
+          packages/grafana-api-clients/src/clients/rtkq
           LICENSE
           docs
           contribute
@@ -493,6 +537,15 @@ jobs:
           lefthook.yml
           lefthook.rc
           mise.toml
+          .gitattributes
+          .gitignore
+          .ignore
+          .editorconfig
+          scripts/cli/generateSassVariableFiles.ts
+          scripts/cli/themeTemplates
+          packages/grafana-data/src/themes
+          packages/grafana-data/scripts/generateSchema.ts
+          public/sass
           .enact/env/go-js
           apps/dashboard/Makefile
           apps/dashboard/go.mod
@@ -749,25 +802,34 @@ jobs:
           helpers/playwright.sh
           helpers/e2e-build.sh
           docs/sources/visualizations/panels-visualizations/query-transform-data/transform-data/index.md
+          pkg/services/featuremgmt
           public/app
           public/app/plugins/panel
           public/app/plugins/datasource
           public/test
           scripts/tests
           helpers/frontend-typecheck.sh
-          .enact/env/go
+          scripts/modowners
           .golangci.yml
-          .air.toml
           pkg/ruleguard.rules.go
+          .enact/env/go
+          .enact/go_test_scopes.cue
+          .air.toml
           scripts/ci/backend-tests
           scripts/go-workspace
-          scripts/modowners
           scripts/openapi3
           helpers/go-packages.sh
           helpers/go-test.sh
           helpers/go-lint.sh
           helpers/k8s-codegen.sh
           eslint-suppressions.json
+          eslint.config.js
+          .prettierrc.js
+          .prettierignore
+          stylelint.config.js
+          knip.config.ts
+          .madgerc
+          .levignore.js
           .enact/env/js
           package.json
           pnpm-lock.yaml
@@ -780,14 +842,7 @@ jobs:
           tsconfig.smoke.json
           jest.config.js
           jest.config.codeowner.js
-          eslint.config.js
-          .prettierrc.js
-          .prettierignore
-          stylelint.config.js
-          knip.config.ts
           i18next.config.ts
-          .madgerc
-          .levignore.js
           .nxignore
           scripts/tsconfig.base.json
           scripts/webpack
@@ -808,6 +863,48 @@ jobs:
           helpers/jest-attribution.cjs
           helpers/frontend-lint.sh
           helpers/plugin-typecheck.sh
+          scripts/prepare-npm-package.js
+          scripts/pack-npm-packages.mjs
+          packages/grafana-i18n/package.json
+          packages/grafana-schema/package.json
+          packages/grafana-e2e-selectors/package.json
+          packages/grafana-data/package.json
+          packages/grafana-ui/package.json
+          packages/grafana-runtime/package.json
+          packages/grafana-api-clients/package.json
+          packages/grafana-alerting/package.json
+          packages/grafana-flamegraph/package.json
+          packages/grafana-o11y-ds-frontend/package.json
+          packages/grafana-openapi/package.json
+          packages/grafana-sql/package.json
+          packages/grafana-i18n/rollup.config.ts
+          packages/grafana-schema/rollup.config.ts
+          packages/grafana-e2e-selectors/rollup.config.ts
+          packages/grafana-data/rollup.config.ts
+          packages/grafana-ui/rollup.config.ts
+          packages/grafana-runtime/rollup.config.ts
+          packages/grafana-api-clients/rollup.config.ts
+          packages/grafana-alerting/rollup.config.ts
+          packages/grafana-flamegraph/rollup.config.ts
+          packages/grafana-o11y-ds-frontend/rollup.config.ts
+          packages/grafana-openapi/rollup.config.ts
+          packages/grafana-sql/rollup.config.ts
+          packages/grafana-i18n/src/index.ts
+          packages/grafana-schema/src/index.ts
+          packages/grafana-e2e-selectors/src/index.ts
+          packages/grafana-data/src/index.ts
+          packages/grafana-ui/src/index.ts
+          packages/grafana-runtime/src/index.ts
+          packages/grafana-api-clients/src/index.ts
+          packages/grafana-alerting/src/index.ts
+          packages/grafana-flamegraph/src/index.ts
+          packages/grafana-o11y-ds-frontend/src/index.ts
+          packages/grafana-openapi/src/index.ts
+          packages/grafana-sql/src/index.ts
+          public/openapi3.json
+          packages/grafana-openapi/src
+          packages/grafana-api-clients/src/scripts
+          packages/grafana-api-clients/src/clients/rtkq
           LICENSE
           docs
           contribute
@@ -836,6 +933,15 @@ jobs:
           lefthook.yml
           lefthook.rc
           mise.toml
+          .gitattributes
+          .gitignore
+          .ignore
+          .editorconfig
+          scripts/cli/generateSassVariableFiles.ts
+          scripts/cli/themeTemplates
+          packages/grafana-data/src/themes
+          packages/grafana-data/scripts/generateSchema.ts
+          public/sass
           .enact/env/go-js
           apps/dashboard/Makefile
           apps/dashboard/go.mod
@@ -860,10 +966,10 @@ jobs:
       run: |
         set -euo pipefail
         case "$(uname -m)" in
-          aarch64|arm64) P=linux-aarch64; S_enact="15480ffc5a14f15b8ab84cbf7614606f2668d3cfe83a8bd6ab49080dbb721da1"; S_enve="9dbb6bac081c80b786738bc586142969dfbca34e7d073487386f75ff862dcf1e"; S_loader="ba17c2d08868bc4256616527682add83da3db340347f3470feb7ebfdcb88a84e" ;;
-          *) P=linux-x86_64; S_enact="0c36c1293d0bc17775e5154d356fe634796f7ac8faa115e77e66cf30b745fe3a"; S_enve="485f6451b6ebdeed4fc5fb977aba43df036553cb8581bdac00072f9493a2bfb4"; S_loader="6784247a455d1480798371ec1eea8356059b068aa7bf3b70829a9608b9caaaee" ;;
+          aarch64|arm64) P=linux-aarch64; S_enact="0d47feff81f5c70d0c93d332cea704a40bcda346609f96b1387361c9c7c6b0f9"; S_enve="9dbb6bac081c80b786738bc586142969dfbca34e7d073487386f75ff862dcf1e"; S_loader="c89152f36a0e9e833c62c08652507bb74d101bd9b8263634582f639bc50d4e72" ;;
+          *) P=linux-x86_64; S_enact="f515d77d1fb32cea3669e91f0340c21fec5675ba4776287ebd0e3c62d2429b18"; S_enve="485f6451b6ebdeed4fc5fb977aba43df036553cb8581bdac00072f9493a2bfb4"; S_loader="22f306bf43bb7fff665ba4f95273a9ffaf062096603cf19c2116c25359f6c4d6" ;;
         esac
-        tag="enact-bin-c2da2eb249e9c948-cb-e21ae1a1dc65"
+        tag="enact-bin-5b9cc424cbf8965f-cb-e21ae1a1dc65"
         base="https://github.com/tonky/grafana/releases/download/$tag"
         dest="${ENACT_BINARIES_DIR:?}/$P"
         mkdir -p "$dest"
@@ -943,11 +1049,15 @@ jobs:
         AWS_ACCESS_KEY_ID: ${{ secrets.R2_READ_ACCESS_KEY_ID || env.R2_READ_ACCESS_KEY_ID }}
         AWS_REGION: auto
         AWS_SECRET_ACCESS_KEY: ${{ secrets.R2_READ_SECRET_ACCESS_KEY || env.R2_READ_SECRET_ACCESS_KEY }}
-        ENACT_CACHE_WRITE: read_only
+        ENACT_CACHE_S3_ENDPOINT: ${{ secrets.R2_ENDPOINT || env.R2_ENDPOINT }}
         ENACT_ENVIRONMENT_DIRS: "[]"
         ENACT_ENVIRONMENT_FILES: "[\".enact/env/e2e/enve.cue\",\".enact/env/go-js/enve.cue\",\".enact/env/go/enve.cue\",\".enact/env/js/enve.cue\",\".enact/env/mysql/enve.cue\",\".enact/env/pg/enve.cue\"]"
         ENACT_JOB_SERVICES: mysql,postgres
         ENACT_PREPARE_ENVIRONMENT_FILES: "[\".enact/env/js/enve.cue\"]"
+        ENACT_PR_NUMBER: ${{ github.event.pull_request.number || '' }}
+        ENACT_PR_R2_ACCESS_KEY_ID: ${{ (github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository && github.head_ref != github.event.repository.default_branch) && (secrets.R2_PR_ACCESS_KEY_ID || env.R2_PR_ACCESS_KEY_ID) || '' }}
+        ENACT_PR_R2_BUCKET: ${{ (github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository && github.head_ref != github.event.repository.default_branch) && (secrets.R2_PR_BUCKET || env.R2_PR_BUCKET) || '' }}
+        ENACT_PR_R2_SECRET_ACCESS_KEY: ${{ (github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository && github.head_ref != github.event.repository.default_branch) && (secrets.R2_PR_SECRET_ACCESS_KEY || env.R2_PR_SECRET_ACCESS_KEY) || '' }}
         ENACT_R2_BUCKET: ${{ secrets.R2_BUCKET || env.R2_BUCKET }}
         ENVE_CACHE_CONCURRENCY: "16"
     - name: Check enve Stores into the Host Cache
@@ -1604,25 +1714,34 @@ jobs:
           helpers/playwright.sh
           helpers/e2e-build.sh
           docs/sources/visualizations/panels-visualizations/query-transform-data/transform-data/index.md
+          pkg/services/featuremgmt
           public/app
           public/app/plugins/panel
           public/app/plugins/datasource
           public/test
           scripts/tests
           helpers/frontend-typecheck.sh
-          .enact/env/go
+          scripts/modowners
           .golangci.yml
-          .air.toml
           pkg/ruleguard.rules.go
+          .enact/env/go
+          .enact/go_test_scopes.cue
+          .air.toml
           scripts/ci/backend-tests
           scripts/go-workspace
-          scripts/modowners
           scripts/openapi3
           helpers/go-packages.sh
           helpers/go-test.sh
           helpers/go-lint.sh
           helpers/k8s-codegen.sh
           eslint-suppressions.json
+          eslint.config.js
+          .prettierrc.js
+          .prettierignore
+          stylelint.config.js
+          knip.config.ts
+          .madgerc
+          .levignore.js
           .enact/env/js
           package.json
           pnpm-lock.yaml
@@ -1635,14 +1754,7 @@ jobs:
           tsconfig.smoke.json
           jest.config.js
           jest.config.codeowner.js
-          eslint.config.js
-          .prettierrc.js
-          .prettierignore
-          stylelint.config.js
-          knip.config.ts
           i18next.config.ts
-          .madgerc
-          .levignore.js
           .nxignore
           scripts/tsconfig.base.json
           scripts/webpack
@@ -1663,6 +1775,48 @@ jobs:
           helpers/jest-attribution.cjs
           helpers/frontend-lint.sh
           helpers/plugin-typecheck.sh
+          scripts/prepare-npm-package.js
+          scripts/pack-npm-packages.mjs
+          packages/grafana-i18n/package.json
+          packages/grafana-schema/package.json
+          packages/grafana-e2e-selectors/package.json
+          packages/grafana-data/package.json
+          packages/grafana-ui/package.json
+          packages/grafana-runtime/package.json
+          packages/grafana-api-clients/package.json
+          packages/grafana-alerting/package.json
+          packages/grafana-flamegraph/package.json
+          packages/grafana-o11y-ds-frontend/package.json
+          packages/grafana-openapi/package.json
+          packages/grafana-sql/package.json
+          packages/grafana-i18n/rollup.config.ts
+          packages/grafana-schema/rollup.config.ts
+          packages/grafana-e2e-selectors/rollup.config.ts
+          packages/grafana-data/rollup.config.ts
+          packages/grafana-ui/rollup.config.ts
+          packages/grafana-runtime/rollup.config.ts
+          packages/grafana-api-clients/rollup.config.ts
+          packages/grafana-alerting/rollup.config.ts
+          packages/grafana-flamegraph/rollup.config.ts
+          packages/grafana-o11y-ds-frontend/rollup.config.ts
+          packages/grafana-openapi/rollup.config.ts
+          packages/grafana-sql/rollup.config.ts
+          packages/grafana-i18n/src/index.ts
+          packages/grafana-schema/src/index.ts
+          packages/grafana-e2e-selectors/src/index.ts
+          packages/grafana-data/src/index.ts
+          packages/grafana-ui/src/index.ts
+          packages/grafana-runtime/src/index.ts
+          packages/grafana-api-clients/src/index.ts
+          packages/grafana-alerting/src/index.ts
+          packages/grafana-flamegraph/src/index.ts
+          packages/grafana-o11y-ds-frontend/src/index.ts
+          packages/grafana-openapi/src/index.ts
+          packages/grafana-sql/src/index.ts
+          public/openapi3.json
+          packages/grafana-openapi/src
+          packages/grafana-api-clients/src/scripts
+          packages/grafana-api-clients/src/clients/rtkq
           LICENSE
           docs
           contribute
@@ -1691,6 +1845,15 @@ jobs:
           lefthook.yml
           lefthook.rc
           mise.toml
+          .gitattributes
+          .gitignore
+          .ignore
+          .editorconfig
+          scripts/cli/generateSassVariableFiles.ts
+          scripts/cli/themeTemplates
+          packages/grafana-data/src/themes
+          packages/grafana-data/scripts/generateSchema.ts
+          public/sass
     - name: Checkout Repository (sparse)
       id: sparse_checkout
       if: ${{ (steps.runner_caches.outputs.host == '' || steps.host_checkout.outcome == 'failure') && steps.warm_select.outputs.any == 'true' }}
@@ -1929,25 +2092,34 @@ jobs:
           helpers/playwright.sh
           helpers/e2e-build.sh
           docs/sources/visualizations/panels-visualizations/query-transform-data/transform-data/index.md
+          pkg/services/featuremgmt
           public/app
           public/app/plugins/panel
           public/app/plugins/datasource
           public/test
           scripts/tests
           helpers/frontend-typecheck.sh
-          .enact/env/go
+          scripts/modowners
           .golangci.yml
-          .air.toml
           pkg/ruleguard.rules.go
+          .enact/env/go
+          .enact/go_test_scopes.cue
+          .air.toml
           scripts/ci/backend-tests
           scripts/go-workspace
-          scripts/modowners
           scripts/openapi3
           helpers/go-packages.sh
           helpers/go-test.sh
           helpers/go-lint.sh
           helpers/k8s-codegen.sh
           eslint-suppressions.json
+          eslint.config.js
+          .prettierrc.js
+          .prettierignore
+          stylelint.config.js
+          knip.config.ts
+          .madgerc
+          .levignore.js
           .enact/env/js
           package.json
           pnpm-lock.yaml
@@ -1960,14 +2132,7 @@ jobs:
           tsconfig.smoke.json
           jest.config.js
           jest.config.codeowner.js
-          eslint.config.js
-          .prettierrc.js
-          .prettierignore
-          stylelint.config.js
-          knip.config.ts
           i18next.config.ts
-          .madgerc
-          .levignore.js
           .nxignore
           scripts/tsconfig.base.json
           scripts/webpack
@@ -1988,6 +2153,48 @@ jobs:
           helpers/jest-attribution.cjs
           helpers/frontend-lint.sh
           helpers/plugin-typecheck.sh
+          scripts/prepare-npm-package.js
+          scripts/pack-npm-packages.mjs
+          packages/grafana-i18n/package.json
+          packages/grafana-schema/package.json
+          packages/grafana-e2e-selectors/package.json
+          packages/grafana-data/package.json
+          packages/grafana-ui/package.json
+          packages/grafana-runtime/package.json
+          packages/grafana-api-clients/package.json
+          packages/grafana-alerting/package.json
+          packages/grafana-flamegraph/package.json
+          packages/grafana-o11y-ds-frontend/package.json
+          packages/grafana-openapi/package.json
+          packages/grafana-sql/package.json
+          packages/grafana-i18n/rollup.config.ts
+          packages/grafana-schema/rollup.config.ts
+          packages/grafana-e2e-selectors/rollup.config.ts
+          packages/grafana-data/rollup.config.ts
+          packages/grafana-ui/rollup.config.ts
+          packages/grafana-runtime/rollup.config.ts
+          packages/grafana-api-clients/rollup.config.ts
+          packages/grafana-alerting/rollup.config.ts
+          packages/grafana-flamegraph/rollup.config.ts
+          packages/grafana-o11y-ds-frontend/rollup.config.ts
+          packages/grafana-openapi/rollup.config.ts
+          packages/grafana-sql/rollup.config.ts
+          packages/grafana-i18n/src/index.ts
+          packages/grafana-schema/src/index.ts
+          packages/grafana-e2e-selectors/src/index.ts
+          packages/grafana-data/src/index.ts
+          packages/grafana-ui/src/index.ts
+          packages/grafana-runtime/src/index.ts
+          packages/grafana-api-clients/src/index.ts
+          packages/grafana-alerting/src/index.ts
+          packages/grafana-flamegraph/src/index.ts
+          packages/grafana-o11y-ds-frontend/src/index.ts
+          packages/grafana-openapi/src/index.ts
+          packages/grafana-sql/src/index.ts
+          public/openapi3.json
+          packages/grafana-openapi/src
+          packages/grafana-api-clients/src/scripts
+          packages/grafana-api-clients/src/clients/rtkq
           LICENSE
           docs
           contribute
@@ -2016,16 +2223,25 @@ jobs:
           lefthook.yml
           lefthook.rc
           mise.toml
+          .gitattributes
+          .gitignore
+          .ignore
+          .editorconfig
+          scripts/cli/generateSassVariableFiles.ts
+          scripts/cli/themeTemplates
+          packages/grafana-data/src/themes
+          packages/grafana-data/scripts/generateSchema.ts
+          public/sass
     - name: Fetch enact & enve
       if: ${{ steps.warm_select.outputs.any == 'true' }}
       timeout-minutes: 5
       run: |
         set -euo pipefail
         case "$(uname -m)" in
-          aarch64|arm64) P=linux-aarch64; S_enact="15480ffc5a14f15b8ab84cbf7614606f2668d3cfe83a8bd6ab49080dbb721da1"; S_enve="9dbb6bac081c80b786738bc586142969dfbca34e7d073487386f75ff862dcf1e"; S_loader="ba17c2d08868bc4256616527682add83da3db340347f3470feb7ebfdcb88a84e" ;;
-          *) P=linux-x86_64; S_enact="0c36c1293d0bc17775e5154d356fe634796f7ac8faa115e77e66cf30b745fe3a"; S_enve="485f6451b6ebdeed4fc5fb977aba43df036553cb8581bdac00072f9493a2bfb4"; S_loader="6784247a455d1480798371ec1eea8356059b068aa7bf3b70829a9608b9caaaee" ;;
+          aarch64|arm64) P=linux-aarch64; S_enact="0d47feff81f5c70d0c93d332cea704a40bcda346609f96b1387361c9c7c6b0f9"; S_enve="9dbb6bac081c80b786738bc586142969dfbca34e7d073487386f75ff862dcf1e"; S_loader="c89152f36a0e9e833c62c08652507bb74d101bd9b8263634582f639bc50d4e72" ;;
+          *) P=linux-x86_64; S_enact="f515d77d1fb32cea3669e91f0340c21fec5675ba4776287ebd0e3c62d2429b18"; S_enve="485f6451b6ebdeed4fc5fb977aba43df036553cb8581bdac00072f9493a2bfb4"; S_loader="22f306bf43bb7fff665ba4f95273a9ffaf062096603cf19c2116c25359f6c4d6" ;;
         esac
-        tag="enact-bin-c2da2eb249e9c948-cb-e21ae1a1dc65"
+        tag="enact-bin-5b9cc424cbf8965f-cb-e21ae1a1dc65"
         base="https://github.com/tonky/grafana/releases/download/$tag"
         dest="${ENACT_BINARIES_DIR:?}/$P"
         mkdir -p "$dest"
@@ -2107,11 +2323,15 @@ jobs:
         AWS_ACCESS_KEY_ID: ${{ secrets.R2_READ_ACCESS_KEY_ID || env.R2_READ_ACCESS_KEY_ID }}
         AWS_REGION: auto
         AWS_SECRET_ACCESS_KEY: ${{ secrets.R2_READ_SECRET_ACCESS_KEY || env.R2_READ_SECRET_ACCESS_KEY }}
-        ENACT_CACHE_WRITE: read_only
+        ENACT_CACHE_S3_ENDPOINT: ${{ secrets.R2_ENDPOINT || env.R2_ENDPOINT }}
         ENACT_ENVIRONMENT_DIRS: "[]"
         ENACT_ENVIRONMENT_FILES: "[\".enact/env/e2e/enve.cue\",\".enact/env/go-js/enve.cue\",\".enact/env/go/enve.cue\",\".enact/env/js/enve.cue\",\".enact/env/mysql/enve.cue\",\".enact/env/pg/enve.cue\"]"
         ENACT_JOB_SERVICES: mysql,postgres
         ENACT_PREPARE_ENVIRONMENT_FILES: "[\".enact/env/js/enve.cue\"]"
+        ENACT_PR_NUMBER: ${{ github.event.pull_request.number || '' }}
+        ENACT_PR_R2_ACCESS_KEY_ID: ${{ (github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository && github.head_ref != github.event.repository.default_branch) && (secrets.R2_PR_ACCESS_KEY_ID || env.R2_PR_ACCESS_KEY_ID) || '' }}
+        ENACT_PR_R2_BUCKET: ${{ (github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository && github.head_ref != github.event.repository.default_branch) && (secrets.R2_PR_BUCKET || env.R2_PR_BUCKET) || '' }}
+        ENACT_PR_R2_SECRET_ACCESS_KEY: ${{ (github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository && github.head_ref != github.event.repository.default_branch) && (secrets.R2_PR_SECRET_ACCESS_KEY || env.R2_PR_SECRET_ACCESS_KEY) || '' }}
         ENACT_R2_BUCKET: ${{ secrets.R2_BUCKET || env.R2_BUCKET }}
         ENVE_CACHE_CONCURRENCY: "16"
     - name: Check enve Stores into the Host Cache
