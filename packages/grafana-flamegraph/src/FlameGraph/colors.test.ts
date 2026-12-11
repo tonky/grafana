@@ -23,3 +23,5 @@ describe('getBarColorByPackage', () => {
     );
   });
 });
+
+// canary: prove flamegraph jest.sh --roots uwrap fix + Gate 177
