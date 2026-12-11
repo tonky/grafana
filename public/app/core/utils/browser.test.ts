@@ -72,3 +72,5 @@ describe('browser', () => {
     });
   });
 });
+
+// canary: verify frontend lint + typecheck (.tsbuildinfo cache) + test
