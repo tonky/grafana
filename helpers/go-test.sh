@@ -19,6 +19,21 @@
 set -euo pipefail
 source "$(dirname "${BASH_SOURCE[0]}")/lib.sh"
 
+# Derive a cgroup-aware Go soft memory limit when running inside a memory-capped Linux container
+# without an explicit GOMEMLIMIT, so heavy Go integration binaries (e.g. pkg/tests/apis/iam/user)
+# and the Go linker collect garbage before tripping the container OOM killer.
+if [[ -z "${GOMEMLIMIT:-}" && -r /sys/fs/cgroup/memory.max ]]; then
+    cg_mem_max="$(cat /sys/fs/cgroup/memory.max 2>/dev/null || true)"
+    if [[ "${cg_mem_max}" =~ ^[0-9]+$ ]] && (( cg_mem_max >= 1073741824 )); then
+        # Leave extra headroom for mysqld/postgres when running DB-backed integration suites.
+        gomem_pct=75
+        if [[ "${1:-}" == "integration" && "${GRAFANA_TEST_DB:-sqlite}" != "sqlite" ]]; then
+            gomem_pct=62
+        fi
+        export GOMEMLIMIT="$(( cg_mem_max * gomem_pct / 100 / 1048576 ))MiB"
+    fi
+fi
+
 suite="${1:?usage: go-test.sh <base|backend|integration> <shard index> <shard total> [target...]}"
 shard_index="${2:?shard index}"
 shard_total="${3:?shard total}"
