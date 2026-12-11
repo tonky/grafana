@@ -766,3 +766,5 @@ func TestGenerateOpenFeatureReactForFlags(t *testing.T) {
 	require.Contains(t, typings, `export type ObjectFlagKey =
     | "test.settings";`)
 }
+
+// canary preflight proof

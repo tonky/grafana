@@ -115,3 +115,5 @@ describe('loadLanguageExtension', () => {
     });
   });
 });
+
+// canary preflight proof
