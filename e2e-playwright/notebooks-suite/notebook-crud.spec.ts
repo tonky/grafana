@@ -37,18 +37,15 @@ test.describe('Notebook create, rename, and delete', () => {
     await page.locator('.cm-content').last().click();
     await page.keyboard.type('Created by the notebook CRUD e2e test.');
 
-    const chooseMode = async (mode: 'Viewing' | 'Editing') => {
-      await page.getByTestId(selectors.pages.Notebooks.Item.editModeToggle).click();
-      await page.getByRole('menuitemradio', { name: new RegExp(mode) }).click();
-    };
-    await chooseMode('Viewing');
+    const editModeToggle = page.getByTestId(selectors.pages.Notebooks.Item.editModeToggle);
+    await editModeToggle.getByTestId(selectors.components.RadioButton.option('false')).click();
 
     await page.waitForURL(/\/notebooks\/(?!new)[^/?]+/, { timeout: 20000 });
     notebookUid = new URL(page.url()).pathname.split('/').pop();
     expect(notebookUid).toBeTruthy();
 
     // Back into edit mode, now on the notebook's permanent URL, to rename it with the keyboard.
-    await chooseMode('Editing');
+    await editModeToggle.getByTestId(selectors.components.RadioButton.option('true')).click();
 
     const titleTrigger = page.getByTestId(selectors.pages.Notebooks.Item.titleEditorTrigger);
     const originalTitle = (await titleTrigger.textContent())?.trim();
@@ -94,7 +91,7 @@ test.describe('Notebook create, rename, and delete', () => {
 
     // Flush the rename and the tag before navigating away - otherwise the debounced save can be
     // left in flight and the list below would still show the notebook's old title/tags.
-    await chooseMode('Viewing');
+    await editModeToggle.getByTestId(selectors.components.RadioButton.option('false')).click();
 
     // Still there once persisted and re-rendered read-only, confirming the tag actually saved
     // rather than only existing in the field's own local selection state.

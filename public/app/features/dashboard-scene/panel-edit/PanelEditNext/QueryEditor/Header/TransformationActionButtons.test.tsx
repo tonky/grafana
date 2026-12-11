@@ -52,17 +52,15 @@ function makeData(overrides: Partial<{ series: DataFrame[]; annotations: DataFra
   };
 }
 
-type RenderOptions = Parameters<typeof renderWithQueryEditorProvider>[1];
-
-// Renders the buttons for a transformation that is also the selected card unless options say otherwise.
-function renderButtons(transformation: Transformation, options: RenderOptions = {}) {
-  return renderWithQueryEditorProvider(<TransformationActionButtons transformation={transformation} />, {
-    selectedTransformation: transformation,
-    ...options,
-  });
-}
-
 describe('TransformationActionButtons', () => {
+  it('renders nothing when no transformation is selected', () => {
+    const { container } = renderWithQueryEditorProvider(<TransformationActionButtons />, {
+      selectedTransformation: null,
+    });
+
+    expect(container).toBeEmptyDOMElement();
+  });
+
   describe('help and debug actions', () => {
     it('shows transformation help button when help metadata exists and toggles help', async () => {
       const toggleHelp = jest.fn();
@@ -70,7 +68,8 @@ describe('TransformationActionButtons', () => {
         registryItem: { ...mockRegistryItem, help: 'https://example.test/help' } as TransformerRegistryItem,
       });
 
-      const { user } = renderButtons(transformation, {
+      const { user } = renderWithQueryEditorProvider(<TransformationActionButtons />, {
+        selectedTransformation: transformation,
         uiStateOverrides: {
           transformToggles: { ...mockTransformToggles, showHelp: false, toggleHelp },
         },
@@ -86,7 +85,8 @@ describe('TransformationActionButtons', () => {
         registryItem: { ...mockRegistryItem, help: 'https://example.test/help' } as TransformerRegistryItem,
       });
 
-      renderButtons(transformation, {
+      renderWithQueryEditorProvider(<TransformationActionButtons />, {
+        selectedTransformation: transformation,
         uiStateOverrides: {
           transformToggles: { ...mockTransformToggles, showHelp: true },
         },
@@ -98,7 +98,8 @@ describe('TransformationActionButtons', () => {
     it('always renders debug button and toggles debug mode', async () => {
       const toggleDebug = jest.fn();
 
-      const { user } = renderButtons(makeTransformation(), {
+      const { user } = renderWithQueryEditorProvider(<TransformationActionButtons />, {
+        selectedTransformation: makeTransformation(),
         uiStateOverrides: {
           transformToggles: { ...mockTransformToggles, showDebug: false, toggleDebug },
         },
@@ -108,85 +109,30 @@ describe('TransformationActionButtons', () => {
 
       expect(toggleDebug).toHaveBeenCalledTimes(1);
     });
-
-    it('does not reselect the transformation when it is already selected', async () => {
-      const setSelectedTransformation = jest.fn();
-
-      const { user } = renderButtons(makeTransformation(), { uiStateOverrides: { setSelectedTransformation } });
-
-      await user.click(screen.getByRole('button', { name: /debug/i }));
-
-      expect(setSelectedTransformation).not.toHaveBeenCalled();
-    });
-  });
-
-  describe('when the target is not the selected transformation', () => {
-    const selected = makeTransformation({ transformId: 'selected-0' });
-    const target = makeTransformation({ transformId: 'target-1' });
-
-    it('offers to show help even when help is open for the selected transformation', () => {
-      renderButtons(target, {
-        selectedTransformation: selected,
-        uiStateOverrides: { transformToggles: { ...mockTransformToggles, showHelp: true } },
-      });
-
-      expect(screen.getByRole('button', { name: /show transformation help/i })).toBeInTheDocument();
-    });
-
-    it.each([
-      { name: /show transformation help/i, toggle: 'toggleHelp' as const },
-      { name: /debug/i, toggle: 'toggleDebug' as const },
-    ])('selects the target before toggling ($toggle)', async ({ name, toggle }) => {
-      const setSelectedTransformation = jest.fn();
-      const transformToggles = { ...mockTransformToggles, toggleHelp: jest.fn(), toggleDebug: jest.fn() };
-
-      const { user } = renderButtons(target, {
-        selectedTransformation: selected,
-        uiStateOverrides: { setSelectedTransformation, transformToggles },
-      });
-
-      await user.click(screen.getByRole('button', { name }));
-
-      expect(setSelectedTransformation).toHaveBeenCalledWith(target);
-      expect(transformToggles[toggle]).toHaveBeenCalledTimes(1);
-      expect(setSelectedTransformation.mock.invocationCallOrder[0]).toBeLessThan(
-        transformToggles[toggle].mock.invocationCallOrder[0]
-      );
-    });
-
-    it('toggles the filter on the target transformation', async () => {
-      const updateTransformation = jest.fn();
-
-      const { user } = renderButtons(target, {
-        selectedTransformation: selected,
-        qrState: { data: makeData({ series: makeSeries() }) },
-        actionsOverrides: { updateTransformation },
-      });
-
-      await user.click(screen.getByRole('button', { name: /add filter/i }));
-
-      expect(updateTransformation).toHaveBeenCalledWith(target.transformConfig, {
-        ...target.transformConfig,
-        filter: { id: FrameMatcherID.byRefId, options: '' },
-      });
-    });
   });
 
   describe('filter button visibility', () => {
     it('hides the filter button when there is no data and no filter configured', () => {
-      renderButtons(makeTransformation(), { qrState: { data: makeData() } });
+      renderWithQueryEditorProvider(<TransformationActionButtons />, {
+        selectedTransformation: makeTransformation(),
+        qrState: { data: makeData() },
+      });
 
       expect(screen.queryByRole('button', { name: /filter/i })).not.toBeInTheDocument();
     });
 
     it('shows the filter button when there are data series', () => {
-      renderButtons(makeTransformation(), { qrState: { data: makeData({ series: makeSeries() }) } });
+      renderWithQueryEditorProvider(<TransformationActionButtons />, {
+        selectedTransformation: makeTransformation(),
+        qrState: { data: makeData({ series: makeSeries() }) },
+      });
 
       expect(screen.getByRole('button', { name: /add filter/i })).toBeInTheDocument();
     });
 
     it('shows the filter button when there are annotations', () => {
-      renderButtons(makeTransformation(), {
+      renderWithQueryEditorProvider(<TransformationActionButtons />, {
+        selectedTransformation: makeTransformation(),
         qrState: { data: makeData({ annotations: [{ fields: [], length: 0 }] }) },
       });
 
@@ -196,16 +142,16 @@ describe('TransformationActionButtons', () => {
     it('shows the filter button when a filter is already configured, even with no data', () => {
       // The filter button must remain visible when a filter is active so the user
       // can remove it — regardless of whether data is currently present.
-      renderButtons(
-        makeTransformation({
+      renderWithQueryEditorProvider(<TransformationActionButtons />, {
+        selectedTransformation: makeTransformation({
           transformConfig: {
             id: 'test-transform',
             options: {},
             filter: { id: FrameMatcherID.byRefId, options: 'A' },
           },
         }),
-        { qrState: { data: makeData() } }
-      );
+        qrState: { data: makeData() },
+      });
 
       expect(screen.getByRole('button', { name: /remove filter/i })).toBeInTheDocument();
     });
@@ -214,16 +160,16 @@ describe('TransformationActionButtons', () => {
       // topic keeps the button visible (and active), but since no explicit filter is set
       // the label says "Add filter" — clicking will add a filter, not remove the topic.
       // This mirrors v1 (TransformationOperationRow) where toggleFilter only touches `filter`.
-      renderButtons(
-        makeTransformation({
+      renderWithQueryEditorProvider(<TransformationActionButtons />, {
+        selectedTransformation: makeTransformation({
           transformConfig: {
             id: 'test-transform',
             options: {},
             topic: DataTopic.Annotations,
           },
         }),
-        { qrState: { data: makeData() } }
-      );
+        qrState: { data: makeData() },
+      });
 
       expect(screen.getByRole('button', { name: /add filter/i })).toBeInTheDocument();
     });
@@ -234,7 +180,8 @@ describe('TransformationActionButtons', () => {
       const updateTransformation = jest.fn();
       const transformation = makeTransformation();
 
-      const { user } = renderButtons(transformation, {
+      const { user } = renderWithQueryEditorProvider(<TransformationActionButtons />, {
+        selectedTransformation: transformation,
         qrState: { data: makeData({ series: makeSeries() }) },
         actionsOverrides: { updateTransformation },
       });
@@ -254,8 +201,10 @@ describe('TransformationActionButtons', () => {
         options: {},
         filter: { id: FrameMatcherID.byRefId, options: 'A' },
       };
+      const transformation = makeTransformation({ transformConfig: config });
 
-      const { user } = renderButtons(makeTransformation({ transformConfig: config }), {
+      const { user } = renderWithQueryEditorProvider(<TransformationActionButtons />, {
+        selectedTransformation: transformation,
         qrState: { data: makeData() },
         actionsOverrides: { updateTransformation },
       });
@@ -273,8 +222,10 @@ describe('TransformationActionButtons', () => {
         options: {},
         topic: DataTopic.Annotations,
       };
+      const transformation = makeTransformation({ transformConfig: config });
 
-      const { user } = renderButtons(makeTransformation({ transformConfig: config }), {
+      const { user } = renderWithQueryEditorProvider(<TransformationActionButtons />, {
+        selectedTransformation: transformation,
         qrState: { data: makeData() },
         actionsOverrides: { updateTransformation },
       });
@@ -295,8 +246,10 @@ describe('TransformationActionButtons', () => {
         filter: { id: FrameMatcherID.byRefId, options: 'A' },
         topic: DataTopic.Annotations,
       };
+      const transformation = makeTransformation({ transformConfig: config });
 
-      const { user } = renderButtons(makeTransformation({ transformConfig: config }), {
+      const { user } = renderWithQueryEditorProvider(<TransformationActionButtons />, {
+        selectedTransformation: transformation,
         qrState: { data: makeData() },
         actionsOverrides: { updateTransformation },
       });
@@ -308,6 +261,35 @@ describe('TransformationActionButtons', () => {
         options: {},
         topic: DataTopic.Annotations,
       });
+    });
+  });
+
+  describe('debug button behaviour', () => {
+    it('always shows the debug action for a selected transformation', () => {
+      renderWithQueryEditorProvider(<TransformationActionButtons />, {
+        selectedTransformation: makeTransformation(),
+      });
+
+      expect(screen.getByRole('button', { name: /debug/i })).toBeInTheDocument();
+    });
+
+    it('toggles debug mode when clicked', async () => {
+      const toggleDebug = jest.fn();
+      const { user } = renderWithQueryEditorProvider(<TransformationActionButtons />, {
+        selectedTransformation: makeTransformation(),
+        uiStateOverrides: {
+          transformToggles: {
+            showHelp: false,
+            toggleHelp: jest.fn(),
+            showDebug: false,
+            toggleDebug,
+          },
+        },
+      });
+
+      await user.click(screen.getByRole('button', { name: /debug/i }));
+
+      expect(toggleDebug).toHaveBeenCalledTimes(1);
     });
   });
 });

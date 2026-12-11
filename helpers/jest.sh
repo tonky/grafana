@@ -155,10 +155,10 @@ if [[ "${project}" == "." && "${#included_rel[@]}" -eq 1 && "${#excluded_rel[@]}
 fi
 [[ "${JEST_LIST:-}" == 1 ]] && args+=(--listTests)
 # jest refuses --maxWorkers beside the traced runs' --runInBand.
-# Leave 1 vCPU headroom for Jest's coordinator/GC when >=4 workers are admitted so 1000ms
-# RTL findByRole deadlines do not flake under 100% CPU saturation.
+# Leave 1 vCPU headroom for Jest's coordinator/GC when >=2 workers are admitted so 1000ms
+# RTL findByRole / 30s user-interaction deadlines do not flake under 100% CPU saturation.
 jest_workers="${ENACT_SHARD_WORKERS:-50%}"
-if [[ "${jest_workers}" =~ ^[0-9]+$ && "${jest_workers}" -ge 4 ]]; then
+if [[ "${jest_workers}" =~ ^[0-9]+$ && "${jest_workers}" -ge 2 ]]; then
     jest_workers="$(( jest_workers - 1 ))"
 fi
 workers="--maxWorkers=${jest_workers}"

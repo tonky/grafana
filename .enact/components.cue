@@ -107,7 +107,8 @@ let jestTest = {
 	}
 }
 let jestResources = {cpus: 2, memory_mb: 3072}
-let smallJestResources = {cpus: 2, memory_mb: 2048}
+let mediumJestResources = {cpus: 2, memory_mb: 2048}
+let smallJestResources = {cpus: 2, memory_mb: 1024}
 
 let jestScope = {
 	_root:    string
@@ -225,8 +226,8 @@ let workspaceI18nVerify = {
 let packedPackageVerify = {
 	_dir: string
 	out: {
-		name:    "packed-packages"
-		command: "bash -c 'trap \"rm -rf ./dist ./compiled ./package.tgz\" EXIT; pnpm run build && pnpm pack --out package.tgz && NODE_OPTIONS=\"-C @grafana-app/source\" pnpm exec attw package.tgz --ignore-rules \"false-cjs\" --profile \"node16\" && pnpm exec publint package.tgz'"
+		name:    "packed-\(_dir)"
+		command: "bash -c 'export GRAFANA_COMMIT=\"$(git rev-parse HEAD)\"; tmp=$(mktemp -d \"${RUNNER_TEMP:-/tmp}/enact-pack.XXXXXX\"); trap \"rm -rf \\\"$tmp\\\"\" EXIT; tar --exclude=.git --exclude=.enact/state -cf - . | tar -xf - -C \"$tmp\"; cd \"$tmp/packages/\(_dir)\" && pnpm run build && pnpm pack --out package.tgz && NODE_OPTIONS=\"-C @grafana-app/source\" pnpm exec attw package.tgz --ignore-rules \"false-cjs\" --profile \"node16\" && pnpm exec publint package.tgz'"
 		filter:  {include: ["packages/\(_dir)/package.json", "packages/\(_dir)/tsconfig*.json", "packages/\(_dir)/rollup.config.ts", "packages/\(_dir)/src/index.ts"], on_empty: "skip"}
 		timeout: "10m"
 	}
@@ -250,19 +251,19 @@ let tscJob = {
 	_mem_mb:       *6144 | int
 	direct:        true
 	pr_pass_reuse: true
+	parallel_safe: true
 	resources:     {cpus: 2, memory_mb: _mem_mb}
 	tasks:         [{command: _command, timeout: "20m"}]
 }
 
 let packages = {
-	[string]: {dir: string, deps: [...string], shards: *1 | int, heavy: *false | bool, tests: *true | bool, typecheck: *true | bool, packed: *true | bool, max_circular: *0 | int, lint_more: *[] | [...{}]}
+	[string]: {dir: string, deps: [...string], shards: *1 | int, heavy: *false | bool, medium: *false | bool, tests: *true | bool, typecheck: *true | bool, packed: *true | bool, max_circular: *0 | int, lint_more: *[] | [...{}]}
 	"@grafana/i18n":          {dir: "grafana-i18n", deps: []}
 	"@grafana/schema":        {dir: "grafana-schema", deps: [], tests: false}
 	"@grafana/e2e-selectors": {dir: "grafana-e2e-selectors", deps: []}
 	"@grafana/data": {
 		dir: "grafana-data", deps: ["@grafana/i18n", "@grafana/schema"], shards: 2, heavy: true
 		lint_more: [
-			(themesVerify & {_cwd: " -C ../..", _up: "../../", _include: ["packages/grafana-data/src/themes/**", "packages/grafana-data/scripts/generateSchema.ts"]}).out,
 			(rootI18nVerify & {_cwd: " -C ../..", _include: ["packages/grafana-data/**/*.{ts,tsx}"]}).out,
 		]
 	}
@@ -272,30 +273,16 @@ let packages = {
 		dir: "grafana-ui", deps: ["@grafana/data", "@grafana/e2e-selectors", "@grafana/i18n", "@grafana/schema"], shards: 4, heavy: true, max_circular: 5
 		lint_more: [(rootI18nVerify & {_cwd: " -C ../..", _include: ["packages/grafana-ui/**/*.{ts,tsx}"]}).out]
 	}
-	"@grafana/runtime": {dir: "grafana-runtime", deps: ["@grafana/data", "@grafana/schema", "@grafana/ui"]}
-	"@grafana/api-clients": {
-		dir: "grafana-api-clients", deps: ["@grafana/runtime"]
-		lint_more: [{
-			name:    "api-clients"
-			command: "pnpm -C ../.. run generate-apis && git diff --exit-code -- src/clients/rtkq ../grafana-openapi/src"
-			filter:  {include: ["packages/grafana-api-clients/src/scripts/**", "packages/grafana-api-clients/src/clients/rtkq/**"], on_empty: "skip"}
-			timeout: "5m"
-		}]
-	}
+	"@grafana/runtime": {dir: "grafana-runtime", deps: ["@grafana/data", "@grafana/schema", "@grafana/ui"], medium: true}
+	"@grafana/api-clients": {dir: "grafana-api-clients", deps: ["@grafana/runtime"]}
 	"@grafana/alerting": {
-		dir: "grafana-alerting", deps: ["@grafana/api-clients", "@grafana/data", "@grafana/i18n", "@grafana/runtime", "@grafana/test-utils", "@grafana/ui"]
+		dir: "grafana-alerting", deps: ["@grafana/api-clients", "@grafana/data", "@grafana/i18n", "@grafana/runtime", "@grafana/test-utils", "@grafana/ui"], medium: true
 		lint_more: [(workspaceI18nVerify & {_root: "packages/grafana-alerting", _catalog: "src/locales/en-US/grafana-alerting.json"}).out]
 	}
 	"@grafana/flamegraph":       {dir: "grafana-flamegraph", deps: ["@grafana/data", "@grafana/test-utils", "@grafana/ui"]}
 	"@grafana/o11y-ds-frontend": {dir: "grafana-o11y-ds-frontend", deps: ["@grafana/data", "@grafana/e2e-selectors", "@grafana/plugin-compat", "@grafana/runtime", "@grafana/ui"]}
-	"@grafana/openapi": {
-		dir: "grafana-openapi", deps: [], typecheck: false
-		lint_more: [
-			{name: "openapi", command: "pnpm run process-specs && git diff --exit-code -- src/api src/apis", filter: {include: ["packages/grafana-openapi/src/**"], exclude: ["**/*.{test,spec}.{ts,tsx}"], on_empty: "skip"}, timeout: "5m"},
-			{name: "api-clients", command: "pnpm -C ../.. run generate-apis && git diff --exit-code -- ../grafana-api-clients/src/clients/rtkq src", filter: {include: ["packages/grafana-openapi/src/apis/**"], exclude: ["**/*.{test,spec}.{ts,tsx}"], on_empty: "skip"}, timeout: "5m"},
-		]
-	}
-	"@grafana/plugin-compat": {dir: "grafana-plugin-compat", deps: ["@grafana/data", "@grafana/runtime", "@grafana/schema"], packed: false}
+	"@grafana/openapi": {dir: "grafana-openapi", deps: [], typecheck: false}
+	"@grafana/plugin-compat": {dir: "grafana-plugin-compat", deps: ["@grafana/data", "@grafana/runtime", "@grafana/schema"], packed: false, medium: true}
 	"@grafana/sql": {
 		dir: "grafana-sql", deps: ["@grafana/data", "@grafana/e2e-selectors", "@grafana/i18n", "@grafana/runtime", "@grafana/ui"]
 		lint_more: [(workspaceI18nVerify & {_root: "packages/grafana-sql", _catalog: "src/locales/en-US/grafana-sql.json"}).out]
@@ -377,10 +364,8 @@ pipeline: {
 			title: "Environment, pipeline and CI"
 			root:  "."
 			watch_paths: [
-				"enve.cue", "enve.lock", ".enact/{ci,components,go_test_scopes}.cue",
-				"bin/linux-x86_64/**", "bin/linux-aarch64/**", "bin/macos-aarch64/**", "bin/enact", "bin/enve",
+				"enve.cue", "enve.lock", ".enact/{ci,components}.cue",
 				"helpers/lib.sh",
-				".gitattributes", ".gitignore", ".ignore", ".editorconfig", "data/**",
 			]
 		}
 
@@ -406,10 +391,10 @@ pipeline: {
 			title: "Go workspace and tooling", technology: "go", root: "."
 			environment_file: ".enact/env/go/enve.cue"
 			watch_paths: [
-				".enact/env/go/**",
-				"go.mod", "go.sum", "go.work", "go.work.sum", "Makefile", ".golangci.yml", ".air.toml",
-				".citools/**", "pkg/ruleguard.rules.go", "hack/**", "tools/**",
-				"scripts/ci/backend-tests/**", "scripts/go-workspace/**", "scripts/modowners/**", "scripts/openapi3/**",
+				".enact/env/go/**", ".enact/go_test_scopes.cue",
+				"go.mod", "go.sum", "go.work", "go.work.sum", "Makefile", ".air.toml",
+				".citools/**", "hack/**", "tools/**",
+				"scripts/ci/backend-tests/**", "scripts/go-workspace/**", "scripts/openapi3/**",
 				"helpers/go-packages.sh", "helpers/go-test.sh", "helpers/go-lint.sh", "helpers/k8s-codegen.sh",
 			]
 			depends_on:      ["root"]
@@ -422,14 +407,30 @@ pipeline: {
 				"hack", "tools", "scripts", ".citools", "embed.go",
 			]
 			jobs: lint: {
-				direct: true, pr_pass_reuse: true, resources: {cpus: 4, memory_mb: 8192}
+				direct: true, pr_pass_reuse: true, resources: {cpus: 4, memory_mb: 2048}
 				tasks: [
-					{name: "modowners", command: "go run scripts/modowners/modowners.go check go.mod", filter: {include: ["go.mod", "scripts/modowners/**"], on_empty: "skip"}, timeout: "5m"},
+					{name: "modowners", command: "go run scripts/modowners/modowners.go check go.mod", filter: {include: ["go.mod"], on_empty: "skip"}, timeout: "5m"},
 					(goWorkspaceVerify & {_include: ["go.mod", "go.sum", "go.work", "go.work.sum", "scripts/go-workspace/**"]}).out,
 					{name: "k8s-codegen", command: "helpers/k8s-codegen.sh --common", filter: {include: ["hack/**"], on_empty: "skip"}, timeout: "10m"},
 					(shellcheckVerify).out,
 				]
 			}
+		}
+
+		// Lint-only Go config files isolated from `go-root` so linter rule / modowners edits
+		// do not fan out across all 48 Go unit and MySQL/Postgres/SQLite integration shards.
+		"go-lint-config": {
+			title: "Go lint and modowners config", technology: "go", root: "."
+			environment_file: ".enact/env/go/enve.cue"
+			watch_paths:      [".golangci.yml", "pkg/ruleguard.rules.go", "scripts/modowners/**"]
+			depends_on:       ["root", "go-root"]
+			workspace_scope: include: [".citools", "scripts/modowners", "pkg", ".golangci.yml", "go.mod", "go.sum", "go.work", "go.work.sum"]
+			jobs: lint: (goLint & {
+				_more: [
+					{name: "golangci-config", command: "helpers/go-lint.sh --config-verify", filter: {include: [".golangci.yml"], on_empty: "skip"}, timeout: "2m"},
+					{name: "modowners", command: "go run scripts/modowners/modowners.go check go.mod", filter: {include: ["scripts/modowners/**"], on_empty: "skip"}, timeout: "5m"},
+				]
+			}).out & {parallel_safe: true}
 		}
 
 		"js-root": {
@@ -440,8 +441,7 @@ pipeline: {
 				"package.json", "pnpm-lock.yaml", "pnpm-workspace.yaml", "patches/**",
 				"nx.json", "project.json", ".nvmrc", ".browserslistrc",
 				"tsconfig.json", "tsconfig.smoke.json", "jest.config.js", "jest.config.codeowner.js",
-				"eslint.config.js", ".prettierrc.js", ".prettierignore",
-				"stylelint.config.js", "knip.config.ts", "i18next.config.ts", ".madgerc", ".levignore.js", ".nxignore",
+				"i18next.config.ts", ".nxignore",
 				"scripts/tsconfig.base.json", "scripts/webpack/**", "scripts/rspack/**", "scripts/release/**",
 				"scripts/cli/**", "scripts/codemods/**", "scripts/codeowners-manifest/**",
 				"scripts/*.js", "scripts/*.mjs", "scripts/*.ts", "scripts/validate-npm-packages.sh", "scripts/docs/**",
@@ -454,25 +454,18 @@ pipeline: {
 			depends_on:      ["root"]
 			workspace_scope: include: ["conf", "patches", "scripts", "public", "apps/shorturl/plugin/src", "apps/dashboard/pkg/migration/conversion/testdata/input", "pkg/tests/apis/openapi_snapshots", "packages", "e2e-playwright/test-plugins"]
 			jobs: lint: (frontendLint & {
-				_up: ""
+				_up:     ""
+				_mem_mb: 2048
 				_more: [
 					{name: "pnpm-dedupe", command: "bash -c 'out=$(pnpm dedupe --check 2>&1) || { printf \"%s\\n\" \"$out\"; printf \"%s\\n\" \"$out\" | grep -Fq \"The lockfile would be rewritten, but no dependency resolution would change.\" || exit 1; }'", filter: {include: ["package.json", "pnpm-lock.yaml", "pnpm-workspace.yaml"], on_empty: "skip"}, timeout: "5m"},
-					(themesVerify & {_include: ["scripts/cli/generateSassVariableFiles.ts", "scripts/cli/themeTemplates/**"]}).out,
 					(rootI18nVerify & {_include: ["i18next.config.ts"]}).out,
-					{
-						name:    "packed-packages"
-						command: "bash -c 'trap \"rm -rf ./npm-artifacts packages/*/dist packages/*/compiled\" EXIT; pnpm run packages:build && pnpm run packages:pack && for f in ./npm-artifacts/*.tgz; do NODE_OPTIONS=\"-C @grafana-app/source\" pnpm exec attw \"$f\" --ignore-rules \"false-cjs\" --profile \"node16\" && pnpm exec publint \"$f\" || exit 1; done'"
-						filter:  {include: ["packages/rollup.config.parts.ts", "scripts/prepare-npm-package.js", "scripts/pack-npm-packages.mjs", "scripts/validate-npm-packages.sh"], on_empty: "skip"}
-						timeout: "15m"
-					},
-					(circularDepsVerify & {_include: [".madgerc"], _max: 254}).out,
 					{name: "test:rspack", command: "pnpm run test:rspack", filter: {include: ["scripts/rspack/**", "package.json", "pnpm-lock.yaml"], on_empty: "skip"}, timeout: "5m"},
 					{name: "test:release", command: "pnpm run test:release", filter: {include: ["scripts/release/**", "package.json", "pnpm-lock.yaml"], on_empty: "skip"}, timeout: "5m"},
 					(shellcheckVerify).out,
 				]
-			}).out
+			}).out & {parallel_safe: true}
 			jobs: typecheck: {
-				direct: true, pr_pass_reuse: true, resources: {cpus: 2, memory_mb: 6144}
+				direct: true, pr_pass_reuse: true, parallel_safe: true, resources: {cpus: 2, memory_mb: 6144}
 				tasks: [
 					{name: "typecheck:smoke", command: "pnpm run typecheck:smoke", filter: {include: ["tsconfig.smoke.json", "scripts/tsconfig.base.json", "scripts/cuj-smoke.ts"], on_empty: "skip"}, timeout: "5m"},
 					{name: "typecheck:rspack", command: "pnpm exec tsc --noEmit -p scripts/rspack/tsconfig.json", filter: {include: ["scripts/rspack/**", "scripts/tsconfig.base.json", "tsconfig.json"], on_empty: "skip"}, timeout: "5m"},
@@ -481,18 +474,32 @@ pipeline: {
 			}
 		}
 
-		// Lint-only config files (e.g. eslint-suppressions.json) that ESLint reads without
-		// affecting JS builds, typechecks, or test suites — isolated from `js-root` so
-		// suppression edits do not fan out across all 25 JS components.
+		// Lint-only config files (ESLint, Prettier, Stylelint, Knip, Madge, suppressions) that
+		// do not affect JS builds, typechecks, or Jest suites — isolated from `js-root` so
+		// lint/formatting config edits do not fan out across all 25 JS components.
 		"js-lint-config": {
-			title: "Frontend lint suppression config", technology: "typescript", root: "."
+			title: "Frontend lint and formatting config", technology: "typescript", root: "."
 			environment_file: ".enact/env/js/enve.cue"
-			watch_paths:      ["eslint-suppressions.json"]
-			depends_on:       ["root", "js-root"]
+			watch_paths: [
+				"eslint-suppressions.json", "eslint.config.js", ".prettierrc.js", ".prettierignore",
+				"stylelint.config.js", "knip.config.ts", ".madgerc", ".levignore.js",
+			]
+			depends_on: ["root", "js-root"]
 			// Include public + packages so files referenced by changed eslint-suppressions.json
 			// entries are present in the sparse cone for ESLint verification (060-opus, 061-codex).
 			workspace_scope: include: list.Concat([eslintLintIncludes, ["public", "packages"]])
-			jobs: lint: (frontendLint & {_up: "", _base_flag: "--base={diff_base} "}).out
+			jobs: lint: (frontendLint & {
+				_up:        ""
+				_mem_mb:    2048
+				_base_flag: "--base={diff_base} "
+				_more: [
+					(circularDepsVerify & {_include: [".madgerc"], _max: 254}).out,
+					{name: "prettier-config", command: "pnpm exec prettier --check .prettierrc.js", filter: {include: [".prettierrc.js", ".prettierignore"], on_empty: "skip"}, timeout: "2m"},
+					{name: "stylelint-config", command: "node -e 'require(\"./stylelint.config.js\")'", filter: {include: ["stylelint.config.js"], on_empty: "skip"}, timeout: "1m"},
+					{name: "knip-config", command: "pnpm exec knip --config knip.config.ts --no-exit-code --workspace packages/grafana-i18n", filter: {include: ["knip.config.ts"], on_empty: "skip"}, timeout: "3m"},
+					{name: "levignore-config", command: "node -e 'require(\"./.levignore.js\")'", filter: {include: [".levignore.js"], on_empty: "skip"}, timeout: "1m"},
+				]
+			}).out & {parallel_safe: true}
 		}
 
 		base: {
@@ -500,10 +507,10 @@ pipeline: {
 			environment_file: ".enact/env/go/enve.cue"
 			watch_paths: [for m in baseModules {"\(m)/**"}]
 			depends_on:  ["go-root"]
-			resources:        {cpus: 4, memory_mb: 2048}
+			resources:        {cpus: 4, memory_mb: 1024}
 			shards:           2
 			recorder:         "trace"
-			record_resources: {cpus: 2, memory_mb: 2048}
+			record_resources: {cpus: 2, memory_mb: 1024}
 			jobs: lint: (goLint & {
 				_more: [
 					(goWorkspaceVerify & {_include: [for m in baseModules {"\(m)/go.{mod,sum}"}]}).out,
@@ -532,7 +539,7 @@ pipeline: {
 			record_resources: {cpus: 1.5, memory_mb: 3072}
 			jobs: lint: (goLint & {
 				_exclude: [for m in baseModules {"\(m)/**"}]
-			}).out
+			}).out & {parallel_safe: true}
 			jobs: codegen: {
 				direct:        true
 				pr_pass_reuse: true
@@ -550,7 +557,6 @@ pipeline: {
 						timeout: "15m"
 					},
 					{name: "swagger", command: "bash -c 'trap \"git checkout -- public/api-merged.json 2>/dev/null || true; rm -f public/api-spec.json\" EXIT; make swagger-gen'", filter: {include: ["pkg/api/**", "pkg/server/**", "pkg/services/ngalert/api/**"], exclude: ["**/*_test.go"], on_empty: "skip"}, timeout: "15m"},
-					{name: "feature-toggles", command: "go test -run '^TestFeatureToggleFiles$' ./pkg/services/featuremgmt/ && git diff --exit-code -- pkg/services/featuremgmt/ ':!pkg/services/featuremgmt/toggles_gen_test.go' packages/grafana-data/src/types/featureToggles.gen.ts packages/grafana-runtime/src/internal/openFeature/ docs/sources/setup-grafana/configure-grafana/feature-toggles/index.md", filter: {include: ["pkg/services/featuremgmt/**"], on_empty: "skip"}, timeout: "5m"},
 					{name: "k8s-codegen", command: "helpers/k8s-codegen.sh {changed_files}", filter: {include: ["pkg/apis/**", "pkg/apimachinery/apis/**", "pkg/generated/**", "apps/*/pkg/{apis,generated}/**", "apps/alerting/*/pkg/{apis,generated}/**", "apps/*/kinds/**", "apps/alerting/*/kinds/**"], on_empty: "skip"}, timeout: "15m"},
 				]
 			}
@@ -618,9 +624,9 @@ pipeline: {
 		}
 
 		for name, p in packages {
-			let _pkgLintMem = 1024
+			let _pkgLintMem = [if p.heavy {3072}, if p.medium {2048}, 1792][0]
 			let _pkgTscMem = [if p.heavy {3072}, 2048][0]
-			let _pkgJestRes = [if p.heavy {jestResources}, smallJestResources][0]
+			let _pkgJestRes = [if p.heavy {jestResources}, if p.medium {mediumJestResources}, smallJestResources][0]
 			(name): {
 				title: "\(name) package", kind: "library", domain: "packages", technology: "typescript", root: "packages/\(p.dir)"
 				environment_file: ".enact/env/js/enve.cue"
@@ -634,9 +640,8 @@ pipeline: {
 						[
 							(circularDepsVerify & {_include: ["packages/\(p.dir)/**/*.{ts,tsx}"], _max: p.max_circular}).out,
 						],
-						[if p.packed {(packedPackageVerify & {_dir: p.dir}).out}],
 					])
-				}).out
+				}).out & {parallel_safe: true}
 				resources: _pkgJestRes
 				// Root eslint.config.js loads @grafana/eslint-plugin & @grafana/i18n/eslint-plugin.
 				// Root jest.config.js loads public/test/setupTests.ts -> @grafana/test-utils
@@ -671,7 +676,7 @@ pipeline: {
 				_more: [
 					(circularDepsVerify & {_include: ["packages/grafana-test-utils/**/*.{ts,tsx}"]}).out,
 				]
-			}).out
+			}).out & {parallel_safe: true}
 			jobs: test: {pr_pass_reuse: true, tasks: [{command: "../../helpers/jest.sh . {shard_index} {shard_total} . -- {relative_targets}", timeout: "20m"}]}
 			recorder:     "own_linux"
 			recorded_by:  ["enact-node"]
@@ -689,7 +694,7 @@ pipeline: {
 				_more: [
 					(circularDepsVerify & {_include: ["packages/grafana-plugin-configs/**/*.{ts,tsx}"]}).out,
 				]
-			}).out
+			}).out & {parallel_safe: true}
 		}
 
 		for name, p in plugins {
@@ -707,7 +712,7 @@ pipeline: {
 							(circularDepsVerify & {_include: ["public/app/plugins/datasource/\(p.dir)/**/*.{ts,tsx}"]}).out,
 						],
 					])
-				}).out
+				}).out & {parallel_safe: true}
 				shards:           p.shards
 				resources:        p.resources
 				record_resources: p.resources
@@ -743,24 +748,21 @@ pipeline: {
 			shards:     8
 			jobs: lint: (frontendLint & {
 				_up:     ""
-				_mem_mb: 1024
+				_mem_mb: 3584
 				_more: [
-					(themesVerify & {_include: ["public/sass/**"]}).out,
 					(rootI18nVerify & {
 						_include: ["public/locales/en-US/grafana.json", "public/**/*.{ts,tsx}"]
 						_exclude: ["public/lib/monaco/**", "public/app/extensions/**", "public/app/plugins/datasource/**"]
 					}).out,
-					{name: "openapi", command: "pnpm -C packages/grafana-openapi run process-specs && git diff --exit-code -- packages/grafana-openapi/src/api packages/grafana-openapi/src/apis", filter: {include: ["public/openapi3.json"], on_empty: "skip"}, timeout: "5m"},
-					{name: "api-clients", command: "pnpm run generate-apis && git diff --exit-code -- packages/grafana-api-clients/src/clients/rtkq packages/grafana-openapi/src", filter: {include: ["public/openapi3.json"], on_empty: "skip"}, timeout: "5m"},
 					(circularDepsVerify & {
 						_include: ["public/app/**/*.{ts,tsx}"]
 						_exclude: ["public/app/plugins/datasource/{azuremonitor,grafana-testdata-datasource,graphite}/**", "**/*.{test,spec}.{ts,tsx}"]
 						_max:     254
 					}).out,
 				]
-			}).out
+			}).out & {parallel_safe: true}
 			jobs: typecheck: {
-				direct: true, pr_pass_reuse: true, resources: {cpus: 4, memory_mb: 9216}
+				direct: true, pr_pass_reuse: true, parallel_safe: true, resources: {cpus: 4, memory_mb: 8192}
 				tasks: [
 					{command: "helpers/frontend-typecheck.sh", timeout: "30m"},
 					{name: "typecheck:smoke", command: "pnpm run typecheck:smoke", filter: {include: ["public/app/core/journeys/__smoke__/**/*.ts", "public/app/core/journeys/*.smoke.ts"], on_empty: "skip"}, timeout: "5m"},
@@ -769,7 +771,9 @@ pipeline: {
 			jobs: test:       {pr_pass_reuse: true, tasks: [{command: "helpers/jest.sh . {shard_index} {shard_total} \(frontendTests) -- @{targets_file}", timeout: "45m"}]}
 			recorder:         "own_linux"
 			recorded_by:      ["enact-node"]
-			record_resources: {cpus: 1.5, memory_mb: 3072}
+			// 4c/5120M (c4m6g) on recording shards matches resources ({cpus: 4, memory_mb: 5120}) so
+			// mixed 4-traced + ordinary 3-worker Jest shards never starve on 2c (c2m6g) or OOM on 4 GiB (c4m4g).
+			record_resources: {cpus: 4, memory_mb: 5120}
 			target_scope: {
 				fallback:         "none"
 				select_in_job:    true
@@ -823,7 +827,7 @@ pipeline: {
 			environment_file: ".enact/env/e2e/enve.cue"
 			watch_paths: [".enact/env/e2e/**", "e2e-playwright/**", "playwright.config.ts", "playwright.storybook.config.ts", "helpers/playwright.sh", "helpers/e2e-build.sh"]
 			depends_on:  ["backend", "frontend", "@grafana-plugins/grafana-azure-monitor-datasource", "@grafana-plugins/grafana-testdata-datasource", "@grafana-plugins/graphite"]
-			resources:   {cpus: 4, memory_mb: 5120}
+			resources:   {cpus: 4, memory_mb: 3584}
 			shards:      20
 			jobs: {
 				lint: (frontendLint & {_up: "../", _mem_mb: 1024}).out
@@ -865,6 +869,101 @@ pipeline: {
 			}
 		}
 
+		// Dedicated feature-toggles verification component (285-opus, 286-codex): runs
+		// TestFeatureToggleFiles in a private writable temp copy so its JSON/CSV writes
+		// never mutate the shared checkout.
+		"feature-toggles": {
+			title: "Feature toggles codegen verification", technology: "go", root: "."
+			environment_file: ".enact/env/go/enve.cue"
+			watch_paths: [
+				"pkg/services/featuremgmt/**",
+				"packages/grafana-data/src/types/featureToggles.gen.ts",
+				"packages/grafana-runtime/src/internal/openFeature/**",
+				"docs/sources/setup-grafana/configure-grafana/feature-toggles/index.md",
+			]
+			depends_on: ["root", "go-root"]
+			workspace_scope: include: [
+				"pkg", "apps", "go.mod", "go.sum", "go.work", "go.work.sum",
+				"packages/grafana-data/src/types/featureToggles.gen.ts",
+				"packages/grafana-runtime/src/internal/openFeature",
+				"docs/sources/setup-grafana/configure-grafana/feature-toggles/index.md",
+			]
+			jobs: codegen: {
+				direct: true, pr_pass_reuse: true, parallel_safe: true, resources: {cpus: 2, memory_mb: 2048}
+				tasks: [{
+					name:    "feature-toggles"
+					command: "bash -c 'tmp=$(mktemp -d \"${RUNNER_TEMP:-/tmp}/enact-toggles.XXXXXX\"); trap \"rm -rf \\\"$tmp\\\"\" EXIT; mkdir -p \"$tmp/pkg/services\" \"$tmp/packages/grafana-data/src/types\" \"$tmp/packages/grafana-runtime/src/internal\" \"$tmp/docs/sources/setup-grafana/configure-grafana/feature-toggles\"; cp -a go.mod go.sum go.work go.work.sum \"$tmp/\"; ln -s \"$PWD/apps\" \"$tmp/apps\"; ln -s \"$PWD/pkg\" \"$tmp/.pkg_orig\"; mkdir -p \"$tmp/pkg/services\"; for d in pkg/*; do b=$(basename \"$d\"); [ \"$b\" = services ] || ln -s \"$PWD/$d\" \"$tmp/pkg/$b\"; done; for d in pkg/services/*; do b=$(basename \"$d\"); [ \"$b\" = featuremgmt ] || ln -s \"$PWD/$d\" \"$tmp/pkg/services/$b\"; done; cp -a pkg/services/featuremgmt \"$tmp/pkg/services/featuremgmt\"; cp -a packages/grafana-data/src/types/featureToggles.gen.ts \"$tmp/packages/grafana-data/src/types/\"; cp -a packages/grafana-runtime/src/internal/openFeature \"$tmp/packages/grafana-runtime/src/internal/\"; cp -a docs/sources/setup-grafana/configure-grafana/feature-toggles/index.md \"$tmp/docs/sources/setup-grafana/configure-grafana/feature-toggles/\"; cd \"$tmp\" && go test -v -run ^TestFeatureToggleFiles$ ./pkg/services/featuremgmt/'"
+					filter:  {include: ["pkg/services/featuremgmt/**", "packages/grafana-data/src/types/featureToggles.gen.ts", "packages/grafana-runtime/src/internal/openFeature/**", "docs/sources/setup-grafana/configure-grafana/feature-toggles/index.md"], on_empty: "skip"}
+					timeout: "5m"
+				}]
+			}
+		}
+
+		// Dedicated preflight codegen/packaging components (269-opus, 270-codex) so all package,
+		// js-root, and frontend lint/typecheck jobs are 100% read-only (`parallel_safe: true`).
+		"openapi-codegen": {
+			title: "OpenAPI and API-clients codegen verification", technology: "typescript", root: "."
+			environment_file: ".enact/env/js/enve.cue"
+			watch_paths: [
+				"public/openapi3.json",
+				"packages/grafana-openapi/src/**",
+				"packages/grafana-api-clients/src/scripts/**",
+				"packages/grafana-api-clients/src/clients/rtkq/**",
+			]
+			depends_on: ["js-root", "@grafana/openapi", "@grafana/api-clients", "frontend"]
+			jobs: codegen: {
+				direct: true, pr_pass_reuse: true, resources: {cpus: 2, memory_mb: 3072}
+				tasks: [
+					{name: "openapi", command: "pnpm -C packages/grafana-openapi run process-specs && git diff --exit-code -- packages/grafana-openapi/src/api packages/grafana-openapi/src/apis", filter: {include: ["public/openapi3.json", "packages/grafana-openapi/src/**"], exclude: ["**/*.{test,spec}.{ts,tsx}"], on_empty: "skip"}, timeout: "5m"},
+					{name: "api-clients", command: "pnpm run generate-apis && git diff --exit-code -- packages/grafana-api-clients/src/clients/rtkq packages/grafana-openapi/src", filter: {include: ["public/openapi3.json", "packages/grafana-openapi/src/apis/**", "packages/grafana-api-clients/src/scripts/**", "packages/grafana-api-clients/src/clients/rtkq/**"], exclude: ["**/*.{test,spec}.{ts,tsx}"], on_empty: "skip"}, timeout: "5m"},
+				]
+			}
+		}
+
+		"themes-codegen": {
+			title: "Themes generation verification", technology: "typescript", root: "."
+			environment_file: ".enact/env/js/enve.cue"
+			watch_paths: [
+				"scripts/cli/generateSassVariableFiles.ts",
+				"scripts/cli/themeTemplates/**",
+				"packages/grafana-data/src/themes/**",
+				"packages/grafana-data/scripts/generateSchema.ts",
+				"public/sass/**",
+			]
+			depends_on: ["js-root", "@grafana/data", "frontend"]
+			jobs: codegen: {
+				direct: true, pr_pass_reuse: true, resources: {cpus: 2, memory_mb: 2048}
+				tasks: [
+					(themesVerify & {_include: ["scripts/cli/generateSassVariableFiles.ts", "scripts/cli/themeTemplates/**", "packages/grafana-data/src/themes/**", "packages/grafana-data/scripts/generateSchema.ts", "public/sass/**"]}).out,
+				]
+			}
+		}
+
+		"npm-packaging": {
+			title: "Workspace NPM package build/pack/attw/publint verification", technology: "typescript", root: "."
+			environment_file: ".enact/env/js/enve.cue"
+			watch_paths: list.Concat([
+				["packages/rollup.config.parts.ts", "scripts/prepare-npm-package.js", "scripts/pack-npm-packages.mjs", "scripts/validate-npm-packages.sh"],
+				[for _, p in packages if p.packed {"packages/\(p.dir)/package.json"}],
+				[for _, p in packages if p.packed {"packages/\(p.dir)/tsconfig*.json"}],
+				[for _, p in packages if p.packed {"packages/\(p.dir)/rollup.config.ts"}],
+				[for _, p in packages if p.packed {"packages/\(p.dir)/src/index.ts"}],
+			])
+			depends_on: list.Concat([["js-root"], [for name, p in packages if p.packed {name}]])
+			jobs: codegen: {
+				direct: true, pr_pass_reuse: true, resources: {cpus: 4, memory_mb: 6144}
+				tasks: list.Concat([
+					[{
+						name:    "packed-packages-root"
+						command: "bash -c 'export GRAFANA_COMMIT=\"$(git rev-parse HEAD)\"; tmp=$(mktemp -d \"${RUNNER_TEMP:-/tmp}/enact-pack-root.XXXXXX\"); trap \"rm -rf \\\"$tmp\\\"\" EXIT; tar --exclude=.git --exclude=.enact/state -cf - . | tar -xf - -C \"$tmp\"; cd \"$tmp\" && pnpm run packages:build && pnpm run packages:pack && for f in ./npm-artifacts/*.tgz; do NODE_OPTIONS=\"-C @grafana-app/source\" pnpm exec attw \"$f\" --ignore-rules \"false-cjs\" --profile \"node16\" && pnpm exec publint \"$f\" || exit 1; done'"
+						filter:  {include: ["packages/rollup.config.parts.ts", "scripts/prepare-npm-package.js", "scripts/pack-npm-packages.mjs", "scripts/validate-npm-packages.sh"], on_empty: "skip"}
+						timeout: "15m"
+					}],
+					[for _, p in packages if p.packed {(packedPackageVerify & {_dir: p.dir}).out}],
+				])
+			}
+		}
+
 		repository: {
 			title: "Docs, packaging, upstream CI and dev setups", root: "."
 			environment_file: ".enact/env/go/enve.cue"
@@ -879,10 +978,11 @@ pipeline: {
 				"Dockerfile", ".dockerignore", ".policy.yml", ".policy.yml.tmpl",
 				".vale.ini", "crowdin.yml", "relyance.yaml", "latest.json",
 				"lefthook.yml", "lefthook.rc", "mise.toml",
+				".gitattributes", ".gitignore", ".ignore", ".editorconfig",
 			]
 			depends_on: ["root"]
 			jobs: lint: {
-				direct: true, pr_pass_reuse: true, resources: {cpus: 1, memory_mb: 2048}
+				direct: true, pr_pass_reuse: true, parallel_safe: true, resources: {cpus: 1, memory_mb: 2048}
 				tasks: [(shellcheckVerify).out]
 			}
 		}

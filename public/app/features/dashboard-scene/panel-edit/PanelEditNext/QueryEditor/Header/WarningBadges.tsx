@@ -6,7 +6,8 @@ import { type GrafanaTheme2, type QueryResultMetaNotice } from '@grafana/data';
 import { Badge, useStyles2 } from '@grafana/ui';
 import { filterPanelDataToQuery } from 'app/features/query/components/QueryEditorRow';
 
-import { useQueryRunnerContext } from '../QueryEditorContext';
+import { QueryEditorType } from '../../constants';
+import { useQueryEditorUIContext, useQueryRunnerContext } from '../QueryEditorContext';
 
 type SeverityType = 'warning' | 'info';
 
@@ -45,19 +46,17 @@ function SeverityBadge({ type, notices }: SeverityBadgeProps) {
   );
 }
 
-interface WarningBadgesProps {
-  refId: string;
-}
-
-export function WarningBadges({ refId }: WarningBadgesProps) {
+export function WarningBadges() {
   const { data } = useQueryRunnerContext();
+  const { selectedQuery, cardType } = useQueryEditorUIContext();
+  const queryRefId = selectedQuery?.refId;
 
   const severityGroups = useMemo<SeverityGroup[]>(() => {
-    if (!data) {
+    if (!data || !queryRefId) {
       return [];
     }
 
-    const dataFilteredByRefId = filterPanelDataToQuery(data, refId)?.series ?? [];
+    const dataFilteredByRefId = filterPanelDataToQuery(data, queryRefId)?.series ?? [];
 
     // Collect notices grouped by severity type
     const groups: SeverityGroup[] = [];
@@ -81,7 +80,11 @@ export function WarningBadges({ refId }: WarningBadgesProps) {
     });
 
     return groups;
-  }, [data, refId]);
+  }, [data, queryRefId]);
+
+  if (cardType === QueryEditorType.Transformation) {
+    return null;
+  }
 
   if (severityGroups.length === 0) {
     return null;

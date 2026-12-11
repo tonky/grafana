@@ -6,10 +6,9 @@ import { useStyles2 } from '@grafana/ui';
 import { QueryEditorType } from '../constants';
 
 import { QueryEditorBody } from './Body/QueryEditorBody';
-import { SingleEditorCard } from './Body/SingleEditorCard';
-import { CardEditorRenderer } from './CardEditorRenderer';
+import { QueryEditorFooter } from './Footer/QueryEditorFooter';
 import { ContentHeaderSceneWrapper } from './Header/ContentHeader';
-import { QueryEditorMainHeader } from './Header/QueryEditorMainHeader';
+import { DatasourceHelpPanel } from './Header/DatasourceHelpPanel';
 import { QueriesEmptyState } from './QueriesEmptyState';
 import {
   useAlertingContext,
@@ -22,7 +21,7 @@ import { StackedEditorRenderer } from './StackedEditor/StackedEditorRenderer';
 export function QueryEditorContent() {
   const styles = useStyles2(getStyles);
 
-  const { cardType, pendingExpression, pendingTransformation, pendingSavedQuery, stackedMode } =
+  const { cardType, showingDatasourceHelp, pendingExpression, pendingTransformation, pendingSavedQuery, stackedMode } =
     useQueryEditorUIContext();
   const { alertRules } = useAlertingContext();
   const { queries } = useQueryRunnerContext();
@@ -37,39 +36,27 @@ export function QueryEditorContent() {
   // edit, so guide them back to adding a card instead of showing an empty editor surface.
   const isQueriesEmptyState = !isAlertView && !hasPendingCard && queries.length === 0 && transformations.length === 0;
 
-  const shouldShowStackedEditor = stackedMode.enabled && !hasPendingPicker;
+  const shouldShowStackedEditor = stackedMode.enabled && !hasPendingPicker && !isAlertView;
+  const shouldShowHeader = !isAlertEmptyState;
+  const shouldShowFooter = !hasPendingPicker && !isAlertView;
+  const shouldShowDatasourceHelp = !hasPendingPicker && showingDatasourceHelp;
 
-  const renderContent = () => {
-    if (isQueriesEmptyState) {
-      return <QueriesEmptyState />;
-    }
-
-    if (isAlertView) {
-      return (
+  return (
+    <div className={styles.container}>
+      {isQueriesEmptyState ? (
+        <QueriesEmptyState />
+      ) : shouldShowStackedEditor ? (
+        <StackedEditorRenderer />
+      ) : (
         <>
-          {!isAlertEmptyState && <ContentHeaderSceneWrapper />}
-          <QueryEditorBody>
-            <CardEditorRenderer />
-          </QueryEditorBody>
+          {shouldShowHeader && <ContentHeaderSceneWrapper />}
+          {shouldShowDatasourceHelp && <DatasourceHelpPanel />}
+          <QueryEditorBody />
+          {shouldShowFooter && <QueryEditorFooter />}
         </>
-      );
-    }
-
-    return (
-      <>
-        {!hasPendingPicker && <QueryEditorMainHeader />}
-        {shouldShowStackedEditor ? (
-          <StackedEditorRenderer />
-        ) : (
-          <QueryEditorBody>
-            <SingleEditorCard />
-          </QueryEditorBody>
-        )}
-      </>
-    );
-  };
-
-  return <div className={styles.container}>{renderContent()}</div>;
+      )}
+    </div>
+  );
 }
 
 const getStyles = (theme: GrafanaTheme2) => ({
