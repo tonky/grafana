@@ -631,3 +631,5 @@ describe('getSelectionNotice', () => {
     expect(getSelectionNotice(selected, false)).toContain('same resource type and location');
   });
 });
+
+// canary: prove azuremonitor 4c/4g sizing
