@@ -69,7 +69,7 @@ jobs:
             chmod +x "${bin_dir}/${plat}/enact" "${bin_dir}/${plat}/enve"
           fi
           "${bin_dir}/${plat}/enact" ci install-binaries --dir "${bin_dir}"
-          "${bin_dir}/${plat}/enact" ci cache-env
+          "${bin_dir}/${plat}/enact" ci setup-host-cache
       - name: Pull Go Dependencies via enve
         run: enact ci deps pull --component --remote signed
         env:
