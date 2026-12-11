@@ -13,30 +13,39 @@
 set -euo pipefail
 source "$(dirname "${BASH_SOURCE[0]}")/lib.sh"
 
-# Upstream lints `go list -m`'s modules but those holding a .nolint file.
-nolint="$(for m in $(go_workspace_modules); do if [[ -f "${m}/.nolint" ]]; then printf '%s ' "${m}"; fi; done)"
-skipped=" $(go_foreign_modules) ${nolint}"
-files=()
-while IFS= read -r file; do
-    [[ "${file}" == *.go && -f "${file}" ]] || continue
-    [[ "${file}" == */testdata/* ]] && continue
-    outside=""
-    for dir in ${skipped}; do [[ "${file}" == "${dir}/"* ]] && outside=1; done
-    [[ -n "${outside}" ]] && continue
-    head -n 3 "${file}" | grep -qE '^//go:build .*ignore' && continue
-    files+=("${file}")
-done < <(repo_paths "$@")
-[[ ${#files[@]} -gt 0 ]] || { echo "No Go file to lint"; exit 0; }
-
-unformatted="$(gofmt -s -l "${files[@]}")"
-if [[ -n "${unformatted}" ]]; then
-    echo "Not gofmt -s formatted (run 'gofmt -s -w'):" >&2
-    echo "${unformatted}" >&2
-    exit 1
+config_verify=0
+if [[ "${1:-}" == "--config-verify" ]]; then
+    config_verify=1
+    shift
 fi
 
-# shellcheck disable=SC2207
-dirs=($(for f in "${files[@]}"; do echo "./$(dirname "${f}")"; done | sort -u))
+if [[ "${config_verify}" -eq 0 ]]; then
+    # Upstream lints `go list -m`'s modules but those holding a .nolint file.
+    nolint="$(for m in $(go_workspace_modules); do if [[ -f "${m}/.nolint" ]]; then printf '%s ' "${m}"; fi; done)"
+    skipped=" $(go_foreign_modules) ${nolint}"
+    files=()
+    while IFS= read -r file; do
+        [[ "${file}" == *.go && -f "${file}" ]] || continue
+        [[ "${file}" == */testdata/* ]] && continue
+        outside=""
+        for dir in ${skipped}; do [[ "${file}" == "${dir}/"* ]] && outside=1; done
+        [[ -n "${outside}" ]] && continue
+        head -n 3 "${file}" | grep -qE '^//go:build .*ignore' && continue
+        files+=("${file}")
+    done < <(repo_paths "$@")
+    [[ ${#files[@]} -gt 0 ]] || { echo "No Go file to lint"; exit 0; }
+
+    unformatted="$(gofmt -s -l "${files[@]}")"
+    if [[ -n "${unformatted}" ]]; then
+        echo "Not gofmt -s formatted (run 'gofmt -s -w'):" >&2
+        echo "${unformatted}" >&2
+        exit 1
+    fi
+
+    # shellcheck disable=SC2207
+    dirs=($(for f in "${files[@]}"; do echo "./$(dirname "${f}")"; done | sort -u))
+fi
+
 tool=github.com/golangci/golangci-lint/v2/cmd/golangci-lint
 if [[ -n "${ENACT_HOST_CACHE:-}" && -d "${ENACT_HOST_CACHE}" ]]; then
     lint_cache="${ENACT_HOST_CACHE}/repo/golangci-lint"
@@ -62,6 +71,10 @@ if [[ -n "${ENACT_HOST_CACHE:-}" && -d "${ENACT_HOST_CACHE}" ]]; then
 else
     # The Makefile asks twice: the first `go tool -n` may name a temporary build directory.
     lint="$(cd .citools/src/golangci-lint && GOWORK=off go tool -n "${tool}" >/dev/null && GOWORK=off go tool -n "${tool}")"
+fi
+if [[ "${config_verify}" -eq 1 ]]; then
+    echo "🔎 golangci-lint config verify"
+    exec "${lint}" config verify --config .golangci.yml
 fi
 echo "🔎 golangci-lint: ${#dirs[@]} package(s)"
 exec "${lint}" run --config .golangci.yml "${dirs[@]}"
