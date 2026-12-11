@@ -23,3 +23,5 @@ psql -h 127.0.0.1 -p "${port}" -U postgres -d grafanatest -v ON_ERROR_STOP=1 -q 
 	-c 'CREATE EXTENSION IF NOT EXISTS vector;'
 psql -h 127.0.0.1 -p "${port}" -U postgres -d grafana_vectors -v ON_ERROR_STOP=1 -q \
 	-c 'CREATE EXTENSION IF NOT EXISTS vector;'
+
+# canary: verify integration-postgres c2m4g + cgroup-aware GOMEMLIMIT
