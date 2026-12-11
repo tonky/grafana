@@ -77,7 +77,7 @@ jobs:
           du -sh "${GOMODCACHE}" "${GOCACHE}" 2>/dev/null || true
           t0="$(date +%s)"
 
-          "${enve_bin}" run --locked -f .enact/env/go -- bash -euo pipefail -c '
+          "${enve_bin}" run --locked --isolation host -f .enact/env/go -- bash -euo pipefail -c '
             _sum_files=()
             for _sf in go.work.sum go.sum; do [[ -f "${_sf}" ]] && _sum_files+=("${_sf}"); done
             _mod_hash="$(sha256sum "${_sum_files[@]}" 2>/dev/null | sha256sum | awk "{print \$1}")"
