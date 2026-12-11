@@ -97,10 +97,15 @@ env:
     .citools
     .claude
     .dockerignore
+    .editorconfig
     .enact/env/e2e
     .enact/env/go
     .enact/env/js
+    .enact/go_test_scopes.cue
+    .gitattributes
+    .gitignore
     .golangci.yml
+    .ignore
     .levignore.js
     .madgerc
     .nvmrc
@@ -157,8 +162,49 @@ env:
     package.json
     packages/README.md
     packages/get-document
+    packages/grafana-alerting/package.json
+    packages/grafana-alerting/rollup.config.ts
+    packages/grafana-alerting/src/index.ts
+    packages/grafana-api-clients/package.json
+    packages/grafana-api-clients/rollup.config.ts
+    packages/grafana-api-clients/src/clients/rtkq
+    packages/grafana-api-clients/src/index.ts
+    packages/grafana-api-clients/src/scripts
+    packages/grafana-data/package.json
+    packages/grafana-data/rollup.config.ts
+    packages/grafana-data/scripts/generateSchema.ts
+    packages/grafana-data/src/index.ts
+    packages/grafana-data/src/themes
+    packages/grafana-e2e-selectors/package.json
+    packages/grafana-e2e-selectors/rollup.config.ts
+    packages/grafana-e2e-selectors/src/index.ts
+    packages/grafana-flamegraph/package.json
+    packages/grafana-flamegraph/rollup.config.ts
+    packages/grafana-flamegraph/src/index.ts
+    packages/grafana-i18n/package.json
+    packages/grafana-i18n/rollup.config.ts
+    packages/grafana-i18n/src/index.ts
+    packages/grafana-o11y-ds-frontend/package.json
+    packages/grafana-o11y-ds-frontend/rollup.config.ts
+    packages/grafana-o11y-ds-frontend/src/index.ts
+    packages/grafana-openapi/package.json
+    packages/grafana-openapi/rollup.config.ts
+    packages/grafana-openapi/src
+    packages/grafana-openapi/src/index.ts
     packages/grafana-plugin-configs
+    packages/grafana-runtime/package.json
+    packages/grafana-runtime/rollup.config.ts
+    packages/grafana-runtime/src/index.ts
     packages/grafana-schema
+    packages/grafana-schema/package.json
+    packages/grafana-schema/rollup.config.ts
+    packages/grafana-schema/src/index.ts
+    packages/grafana-sql/package.json
+    packages/grafana-sql/rollup.config.ts
+    packages/grafana-sql/src/index.ts
+    packages/grafana-ui/package.json
+    packages/grafana-ui/rollup.config.ts
+    packages/grafana-ui/src/index.ts
     packages/mapbox-jsonlint-lines-primitives
     packages/rollup.config.parts.ts
     packaging
@@ -171,6 +217,7 @@ env:
     pkg/plugins
     pkg/plugins/codegen
     pkg/ruleguard.rules.go
+    pkg/services/featuremgmt
     pkg/storage/unified/resource/kv
     pkg/storage/unified/resourcepb
     pkg/tests/apis/openapi_snapshots
@@ -182,6 +229,8 @@ env:
     public/app/plugins/datasource
     public/app/plugins/panel
     public/dashboards/default.json
+    public/openapi3.json
+    public/sass
     public/test
     relyance.yaml
     scripts/build
@@ -189,6 +238,8 @@ env:
     scripts/ci
     scripts/ci/backend-tests
     scripts/cli
+    scripts/cli/generateSassVariableFiles.ts
+    scripts/cli/themeTemplates
     scripts/codemods
     scripts/codeowners-manifest
     scripts/docs
@@ -197,6 +248,8 @@ env:
     scripts/helpers
     scripts/modowners
     scripts/openapi3
+    scripts/pack-npm-packages.mjs
+    scripts/prepare-npm-package.js
     scripts/release
     scripts/rspack
     scripts/tests
@@ -299,6 +352,7 @@ jobs:
       recording_reach_ready: ${{ needs.detect.outputs.recording_reach_ready }}
       shard_manifest_artifact_id: ${{ needs.detect.outputs.shard_manifest_artifact_id }}
       warm_reach: ${{ inputs.warm_reach }}
+      workflow_closure_sha256: ${{ needs.detect.outputs.workflow_closure_sha256 }}
     secrets: inherit
   detect:
     name: Detect Affected Components
@@ -335,6 +389,7 @@ jobs:
       recording_reach_ready: ${{ steps.pr-reach-seed.outcome == 'success' && steps.pr-reach-seed.outputs.ready == 'true' && steps.upload-recording-reach.outcome == 'success' }}
       shard_manifest_artifact_id: ${{ steps.upload_shard_manifest.outputs.artifact-id }}
       stage_work: ${{ steps.diff.outputs.stage_work }}
+      workflow_closure_sha256: ${{ steps.diff.outputs.workflow_closure_sha256 }}
     steps:
     - name: Probe Runner Caches
       id: runner_caches
@@ -358,10 +413,10 @@ jobs:
       run: |
         set -euo pipefail
         case "$(uname -m)" in
-          aarch64|arm64) P=linux-aarch64; S_enact="15480ffc5a14f15b8ab84cbf7614606f2668d3cfe83a8bd6ab49080dbb721da1"; S_enve="9dbb6bac081c80b786738bc586142969dfbca34e7d073487386f75ff862dcf1e"; S_loader="ba17c2d08868bc4256616527682add83da3db340347f3470feb7ebfdcb88a84e" ;;
-          *) P=linux-x86_64; S_enact="0c36c1293d0bc17775e5154d356fe634796f7ac8faa115e77e66cf30b745fe3a"; S_enve="485f6451b6ebdeed4fc5fb977aba43df036553cb8581bdac00072f9493a2bfb4"; S_loader="6784247a455d1480798371ec1eea8356059b068aa7bf3b70829a9608b9caaaee" ;;
+          aarch64|arm64) P=linux-aarch64; S_enact="0d47feff81f5c70d0c93d332cea704a40bcda346609f96b1387361c9c7c6b0f9"; S_enve="9dbb6bac081c80b786738bc586142969dfbca34e7d073487386f75ff862dcf1e"; S_loader="c89152f36a0e9e833c62c08652507bb74d101bd9b8263634582f639bc50d4e72" ;;
+          *) P=linux-x86_64; S_enact="f515d77d1fb32cea3669e91f0340c21fec5675ba4776287ebd0e3c62d2429b18"; S_enve="485f6451b6ebdeed4fc5fb977aba43df036553cb8581bdac00072f9493a2bfb4"; S_loader="22f306bf43bb7fff665ba4f95273a9ffaf062096603cf19c2116c25359f6c4d6" ;;
         esac
-        tag="enact-bin-c2da2eb249e9c948-cb-e21ae1a1dc65"
+        tag="enact-bin-5b9cc424cbf8965f-cb-e21ae1a1dc65"
         base="https://github.com/tonky/grafana/releases/download/$tag"
         dest="${ENACT_BINARIES_DIR:?}/$P"
         mkdir -p "$dest"
@@ -711,7 +766,7 @@ jobs:
         if [ "${ENACT_PR_REACH_SEED_READY:-}" = true ] && [ -s "$RUNNER_TEMP/enact-recording-reach/map.bin" ]; then
           REC_REACH_ARGS=(--recording-reach-file "$RUNNER_TEMP/enact-recording-reach/map.bin")
         fi
-        MATRIX=$(enact ci matrix --pipeline .enact --workflow ci --github-output "$GITHUB_OUTPUT" --reach-hand-off "$RUNNER_TEMP/enact-reach" --selection-record .enact/state/selection.json --shard-manifest "$RUNNER_TEMP/enact-shard-manifest" "${REC_REACH_ARGS[@]}" "$@" --format json) || {
+        MATRIX=$(enact ci matrix --pipeline .enact --workflow ci --github-output "$GITHUB_OUTPUT" --reach-hand-off "$RUNNER_TEMP/enact-reach" --selection-record .enact/state/selection.json --shard-manifest "$RUNNER_TEMP/enact-shard-manifest" --carried-passes-out .enact/state/carried_passes.json "${REC_REACH_ARGS[@]}" "$@" --format json) || {
           status=$?
           if [ "$status" -ge 128 ]; then
             echo "::error::enact ci matrix terminated by signal/OOM (exit $status)" >&2
@@ -776,13 +831,16 @@ jobs:
         AWS_SECRET_ACCESS_KEY: ${{ secrets.R2_READ_SECRET_ACCESS_KEY || env.R2_READ_SECRET_ACCESS_KEY }}
         ENACT_BASE_REF: ${{ inputs.base_ref || github.base_ref || github.event.pull_request.base.ref }}
         ENACT_BASE_SHA: ${{ github.event.pull_request.base.sha }}
-        ENACT_CACHE_WRITE: read_only
+        ENACT_CACHE_S3_ENDPOINT: ${{ secrets.R2_ENDPOINT || env.R2_ENDPOINT }}
         ENACT_CONTROL_PIN_REQUIRED: ${{ inputs.control_pin_required }}
         ENACT_DEFAULT_BRANCH: ${{ github.event.repository.default_branch || 'master' }}
         ENACT_DETECT_OTHER_OUTPUTS: ${{ format('{{"history_input_artifact":{0}}}', toJSON(steps.history_restore.outputs.artifact)) }}
         ENACT_EVENT_BEFORE: ${{ github.event.before }}
         ENACT_FORCE_NO_CACHE: ${{ inputs.no_cache == 'true' || vars.ENACT_NO_CACHE == 'true' || contains(github.event.pull_request.title, '[no-cache]') || contains(github.event.pull_request.body, '[no-cache]') || contains(github.event.pull_request.labels.*.name, 'no-cache') }}
         ENACT_FORCE_RERUN: ${{ contains(github.event.pull_request.title, '[rerun]') || contains(github.event.pull_request.body, '[rerun]') || contains(github.event.pull_request.labels.*.name, 'rerun') || contains(github.event.pull_request.labels.*.name, 'showcase') || startsWith(github.head_ref, 'showcase/') || startsWith(github.ref_name, 'showcase/') }}
+        ENACT_GATE_BINARY_DIGESTS_JSON: "{\"aarch64-linux\":\"sha256:0d47feff81f5c70d0c93d332cea704a40bcda346609f96b1387361c9c7c6b0f9\",\"x86_64-linux\":\"sha256:f515d77d1fb32cea3669e91f0340c21fec5675ba4776287ebd0e3c62d2429b18\"}"
+        ENACT_GATE_HEAD_REPOSITORY_ID: ${{ github.event.pull_request.head.repo.id || github.repository_id }}
+        ENACT_GATE_REPOSITORY_ID: ${{ github.repository_id }}
         ENACT_INPUT_ALL: ${{ inputs.all }}
         ENACT_INPUT_FILES: ${{ inputs.files }}
         ENACT_INPUT_FORCE_WARM_SUITES: ${{ inputs.force_warm_suites }}
@@ -794,10 +852,15 @@ jobs:
         ENACT_PIN_HISTORY_SHA256: ${{ inputs.pin_history_sha256 }}
         ENACT_PIN_REACH_AGE_SHA256: ${{ inputs.pin_reach_age_sha256 }}
         ENACT_PIN_REACH_MAP_SHA256: ${{ inputs.pin_reach_map_sha256 }}
+        ENACT_PR_NUMBER: ${{ github.event.pull_request.number || '' }}
+        ENACT_PR_PASS_REUSE: ${{ env.ENACT_PR_PASS_REUSE || 'shadow' }}
+        ENACT_PR_R2_ACCESS_KEY_ID: ${{ (github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository && github.head_ref != github.event.repository.default_branch) && (secrets.R2_PR_ACCESS_KEY_ID || env.R2_PR_ACCESS_KEY_ID) || '' }}
+        ENACT_PR_R2_BUCKET: ${{ (github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository && github.head_ref != github.event.repository.default_branch) && (secrets.R2_PR_BUCKET || env.R2_PR_BUCKET) || '' }}
+        ENACT_PR_R2_SECRET_ACCESS_KEY: ${{ (github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository && github.head_ref != github.event.repository.default_branch) && (secrets.R2_PR_SECRET_ACCESS_KEY || env.R2_PR_SECRET_ACCESS_KEY) || '' }}
         ENACT_PR_REACH_SEED_READY: ${{ steps.pr-reach-seed.outcome == 'success' && steps.pr-reach-seed.outputs.ready == 'true' }}
         ENACT_R2_BUCKET: ${{ secrets.R2_BUCKET || env.R2_BUCKET }}
         ENACT_RECORD: ${{ (github.event_name == 'workflow_dispatch' && inputs.warm_reach == 'true' && inputs.control_pin_required != 'true' && github.ref_name == github.event.repository.default_branch) && 'every' || (github.event_name == 'push' && github.ref_name == github.event.repository.default_branch || github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository && github.head_ref != github.event.repository.default_branch) && 'auto' || 'off' }}
-        ENACT_SAME_REPO_PR: ${{ github.event.pull_request.head.repo.full_name == github.repository }}
+        ENACT_SAME_REPO_PR: ${{ github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository && github.head_ref != github.event.repository.default_branch }}
         GH_TOKEN: ${{ github.token }}
         GITHUB_HEAD_REF: ${{ github.head_ref }}
         GITHUB_HEAD_SHA: ${{ github.event.pull_request.head.sha || steps.control_restore.outputs.head_sha }}
@@ -895,10 +958,10 @@ jobs:
       run: |
         set -euo pipefail
         case "$(uname -m)" in
-          aarch64|arm64) P=linux-aarch64; S_enact="15480ffc5a14f15b8ab84cbf7614606f2668d3cfe83a8bd6ab49080dbb721da1"; S_enve="9dbb6bac081c80b786738bc586142969dfbca34e7d073487386f75ff862dcf1e"; S_loader="ba17c2d08868bc4256616527682add83da3db340347f3470feb7ebfdcb88a84e" ;;
-          *) P=linux-x86_64; S_enact="0c36c1293d0bc17775e5154d356fe634796f7ac8faa115e77e66cf30b745fe3a"; S_enve="485f6451b6ebdeed4fc5fb977aba43df036553cb8581bdac00072f9493a2bfb4"; S_loader="6784247a455d1480798371ec1eea8356059b068aa7bf3b70829a9608b9caaaee" ;;
+          aarch64|arm64) P=linux-aarch64; S_enact="0d47feff81f5c70d0c93d332cea704a40bcda346609f96b1387361c9c7c6b0f9"; S_enve="9dbb6bac081c80b786738bc586142969dfbca34e7d073487386f75ff862dcf1e"; S_loader="c89152f36a0e9e833c62c08652507bb74d101bd9b8263634582f639bc50d4e72" ;;
+          *) P=linux-x86_64; S_enact="f515d77d1fb32cea3669e91f0340c21fec5675ba4776287ebd0e3c62d2429b18"; S_enve="485f6451b6ebdeed4fc5fb977aba43df036553cb8581bdac00072f9493a2bfb4"; S_loader="22f306bf43bb7fff665ba4f95273a9ffaf062096603cf19c2116c25359f6c4d6" ;;
         esac
-        tag="enact-bin-c2da2eb249e9c948-cb-e21ae1a1dc65"
+        tag="enact-bin-5b9cc424cbf8965f-cb-e21ae1a1dc65"
         base="https://github.com/tonky/grafana/releases/download/$tag"
         dest="${ENACT_BINARIES_DIR:?}/$P"
         mkdir -p "$dest"
@@ -1281,14 +1344,14 @@ jobs:
         fi
         echo "enact-gate: all required stages passed"
       env:
-        ENACT_GATE_BINARY_DIGESTS_JSON: "{\"aarch64-linux\":\"sha256:15480ffc5a14f15b8ab84cbf7614606f2668d3cfe83a8bd6ab49080dbb721da1\",\"x86_64-linux\":\"sha256:0c36c1293d0bc17775e5154d356fe634796f7ac8faa115e77e66cf30b745fe3a\"}"
+        ENACT_GATE_BINARY_DIGESTS_JSON: "{\"aarch64-linux\":\"sha256:0d47feff81f5c70d0c93d332cea704a40bcda346609f96b1387361c9c7c6b0f9\",\"x86_64-linux\":\"sha256:f515d77d1fb32cea3669e91f0340c21fec5675ba4776287ebd0e3c62d2429b18\"}"
         ENACT_GATE_DETECT_RESULT: ${{ needs.detect.result }}
         ENACT_GATE_EMPTY_PLAN: ${{ needs.detect.outputs.empty_plan }}
         ENACT_GATE_EXPECTED: ${{ needs.detect.outputs.gate_expected }}
         ENACT_GATE_EXPECTED_RECORDERS: "[\"enact-trace\"]"
         ENACT_GATE_HEAD_REPOSITORY_ID: ${{ github.event.pull_request.head.repo.id || github.repository_id }}
         ENACT_GATE_HEAD_SHA: ${{ github.event.pull_request.head.sha || github.sha }}
-        ENACT_GATE_NON_RECORDING_SCOPES: "[\"backend-codegen\",\"backend-lint\",\"base-lint\",\"e2e\",\"frontend-lint\",\"frontend-typecheck\",\"go-root\",\"grafana-alerting-lint\",\"grafana-alerting-typecheck\",\"grafana-api-clients-lint\",\"grafana-api-clients-typecheck\",\"grafana-data-lint\",\"grafana-data-typecheck\",\"grafana-e2e-selectors-lint\",\"grafana-e2e-selectors-typecheck\",\"grafana-eslint-plugin-lint\",\"grafana-eslint-plugin-typecheck\",\"grafana-flamegraph-lint\",\"grafana-flamegraph-typecheck\",\"grafana-i18n-lint\",\"grafana-i18n-typecheck\",\"grafana-o11y-ds-frontend-lint\",\"grafana-o11y-ds-frontend-typecheck\",\"grafana-openapi-lint\",\"grafana-plugin-compat-lint\",\"grafana-plugin-compat-typecheck\",\"grafana-plugin-configs\",\"grafana-plugins-grafana-azure-monitor-datasource-lint\",\"grafana-plugins-grafana-azure-monitor-datasource-typecheck\",\"grafana-plugins-grafana-testdata-datasource-lint\",\"grafana-plugins-grafana-testdata-datasource-typecheck\",\"grafana-plugins-graphite-lint\",\"grafana-plugins-graphite-typecheck\",\"grafana-runtime-lint\",\"grafana-runtime-typecheck\",\"grafana-schema\",\"grafana-sql-lint\",\"grafana-sql-typecheck\",\"grafana-test-utils-lint\",\"grafana-test-utils-typecheck\",\"grafana-ui-lint\",\"grafana-ui-typecheck\",\"js-lint-config\",\"js-root\",\"repository\"]"
+        ENACT_GATE_NON_RECORDING_SCOPES: "[\"backend-codegen\",\"backend-lint\",\"base-lint\",\"e2e\",\"feature-toggles\",\"frontend-lint\",\"frontend-typecheck\",\"go-lint-config\",\"go-root\",\"grafana-alerting-lint\",\"grafana-alerting-typecheck\",\"grafana-api-clients-lint\",\"grafana-api-clients-typecheck\",\"grafana-data-lint\",\"grafana-data-typecheck\",\"grafana-e2e-selectors-lint\",\"grafana-e2e-selectors-typecheck\",\"grafana-eslint-plugin-lint\",\"grafana-eslint-plugin-typecheck\",\"grafana-flamegraph-lint\",\"grafana-flamegraph-typecheck\",\"grafana-i18n-lint\",\"grafana-i18n-typecheck\",\"grafana-o11y-ds-frontend-lint\",\"grafana-o11y-ds-frontend-typecheck\",\"grafana-openapi-lint\",\"grafana-plugin-compat-lint\",\"grafana-plugin-compat-typecheck\",\"grafana-plugin-configs\",\"grafana-plugins-grafana-azure-monitor-datasource-lint\",\"grafana-plugins-grafana-azure-monitor-datasource-typecheck\",\"grafana-plugins-grafana-testdata-datasource-lint\",\"grafana-plugins-grafana-testdata-datasource-typecheck\",\"grafana-plugins-graphite-lint\",\"grafana-plugins-graphite-typecheck\",\"grafana-runtime-lint\",\"grafana-runtime-typecheck\",\"grafana-schema\",\"grafana-sql-lint\",\"grafana-sql-typecheck\",\"grafana-test-utils-lint\",\"grafana-test-utils-typecheck\",\"grafana-ui-lint\",\"grafana-ui-typecheck\",\"js-lint-config\",\"js-root\",\"npm-packaging\",\"openapi-codegen\",\"repository\",\"themes-codegen\"]"
         ENACT_GATE_PACKED_MEMBERS: ${{ needs.detect.outputs.gate_packed_members }}
         ENACT_GATE_REPOSITORY_ID: ${{ github.repository_id }}
         ENACT_GATE_REQUIRE_FOOTPRINTS: ${{ (github.event_name == 'push' && github.ref_name == github.event.repository.default_branch || github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository && github.head_ref != github.event.repository.default_branch || github.event_name == 'workflow_dispatch' && inputs.warm_reach == 'true' && inputs.control_pin_required != 'true' && github.ref_name == github.event.repository.default_branch) && 'true' || 'false' }}
@@ -1331,7 +1394,7 @@ jobs:
     needs:
     - detect
     if: ${{ !(github.event_name == 'workflow_dispatch' && inputs.seed_caches == 'true') && (needs.detect.outputs.stage_work == '' || fromJson(needs.detect.outputs.stage_work)['preflight'].has_work != false) }}
-    runs-on: ${{ needs.detect.outputs.stage_work != '' && fromJson(needs.detect.outputs.stage_work)['preflight'].runs_on || fromJson('["self-hosted","Linux","tonky-ci","tonky-ci-c6m10g"]') }}
+    runs-on: ${{ needs.detect.outputs.stage_work != '' && fromJson(needs.detect.outputs.stage_work)['preflight'].runs_on || fromJson('["self-hosted","Linux","tonky-ci","tonky-ci-c6m9g"]') }}
     timeout-minutes: 90
     steps:
     - name: Probe Runner Caches
@@ -1356,10 +1419,10 @@ jobs:
       run: |
         set -euo pipefail
         case "$(uname -m)" in
-          aarch64|arm64) P=linux-aarch64; S_enact="15480ffc5a14f15b8ab84cbf7614606f2668d3cfe83a8bd6ab49080dbb721da1"; S_enve="9dbb6bac081c80b786738bc586142969dfbca34e7d073487386f75ff862dcf1e"; S_loader="ba17c2d08868bc4256616527682add83da3db340347f3470feb7ebfdcb88a84e" ;;
-          *) P=linux-x86_64; S_enact="0c36c1293d0bc17775e5154d356fe634796f7ac8faa115e77e66cf30b745fe3a"; S_enve="485f6451b6ebdeed4fc5fb977aba43df036553cb8581bdac00072f9493a2bfb4"; S_loader="6784247a455d1480798371ec1eea8356059b068aa7bf3b70829a9608b9caaaee" ;;
+          aarch64|arm64) P=linux-aarch64; S_enact="0d47feff81f5c70d0c93d332cea704a40bcda346609f96b1387361c9c7c6b0f9"; S_enve="9dbb6bac081c80b786738bc586142969dfbca34e7d073487386f75ff862dcf1e"; S_loader="c89152f36a0e9e833c62c08652507bb74d101bd9b8263634582f639bc50d4e72" ;;
+          *) P=linux-x86_64; S_enact="f515d77d1fb32cea3669e91f0340c21fec5675ba4776287ebd0e3c62d2429b18"; S_enve="485f6451b6ebdeed4fc5fb977aba43df036553cb8581bdac00072f9493a2bfb4"; S_loader="22f306bf43bb7fff665ba4f95273a9ffaf062096603cf19c2116c25359f6c4d6" ;;
         esac
-        tag="enact-bin-c2da2eb249e9c948-cb-e21ae1a1dc65"
+        tag="enact-bin-5b9cc424cbf8965f-cb-e21ae1a1dc65"
         base="https://github.com/tonky/grafana/releases/download/$tag"
         dest="${ENACT_BINARIES_DIR:?}/$P"
         mkdir -p "$dest"
@@ -1490,7 +1553,7 @@ jobs:
         ENACT_BASE_REF: ${{ inputs.base_ref || github.base_ref || github.event.pull_request.base.ref }}
         ENACT_BASE_SHA: ${{ github.event.pull_request.base.sha }}
         ENACT_CACHE_OUTCOMES_FILE: ${{ runner.temp }}/enact-cache-outcomes.jsonl
-        ENACT_CACHE_WRITE: read_only
+        ENACT_CACHE_S3_ENDPOINT: ${{ secrets.R2_ENDPOINT || env.R2_ENDPOINT }}
         ENACT_CONTROL_PIN_REQUIRED: ${{ inputs.control_pin_required }}
         ENACT_DEFAULT_BRANCH: ${{ github.event.repository.default_branch || 'master' }}
         ENACT_DETECT_STAGE_CAP_SRC: ${{ needs.detect.outputs.stage_work != '' && fromJson(needs.detect.outputs.stage_work)['preflight'].cap_src || '' }}
@@ -1512,9 +1575,13 @@ jobs:
         ENACT_PIN_HISTORY_SHA256: ${{ inputs.pin_history_sha256 }}
         ENACT_PIN_REACH_AGE_SHA256: ${{ inputs.pin_reach_age_sha256 }}
         ENACT_PIN_REACH_MAP_SHA256: ${{ inputs.pin_reach_map_sha256 }}
+        ENACT_PR_NUMBER: ${{ github.event.pull_request.number || '' }}
+        ENACT_PR_R2_ACCESS_KEY_ID: ${{ (github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository && github.head_ref != github.event.repository.default_branch) && (secrets.R2_PR_ACCESS_KEY_ID || env.R2_PR_ACCESS_KEY_ID) || '' }}
+        ENACT_PR_R2_BUCKET: ${{ (github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository && github.head_ref != github.event.repository.default_branch) && (secrets.R2_PR_BUCKET || env.R2_PR_BUCKET) || '' }}
+        ENACT_PR_R2_SECRET_ACCESS_KEY: ${{ (github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository && github.head_ref != github.event.repository.default_branch) && (secrets.R2_PR_SECRET_ACCESS_KEY || env.R2_PR_SECRET_ACCESS_KEY) || '' }}
         ENACT_R2_BUCKET: ${{ secrets.R2_BUCKET || env.R2_BUCKET }}
         ENACT_REACH_PULLED: "1"
-        ENACT_RUNNER_ALLOCATION: ${{ needs.detect.outputs.stage_work != '' && fromJson(needs.detect.outputs.stage_work)['preflight'].runner_allocation && toJson(fromJson(needs.detect.outputs.stage_work)['preflight'].runner_allocation) || '{"cpus":6.0,"memory_mb":10240,"runtime_reserve_mb":1024}' }}
+        ENACT_RUNNER_ALLOCATION: ${{ needs.detect.outputs.stage_work != '' && fromJson(needs.detect.outputs.stage_work)['preflight'].runner_allocation && toJson(fromJson(needs.detect.outputs.stage_work)['preflight'].runner_allocation) || '{"cpus":6.0,"memory_mb":9216,"runtime_reserve_mb":1024}' }}
         ENACT_SAME_REPO_PR: ${{ github.event.pull_request.head.repo.full_name == github.repository }}
         GITHUB_HEAD_REF: ${{ github.head_ref }}
         GITHUB_HEAD_SHA: ${{ github.event.pull_request.head.sha }}
@@ -1548,11 +1615,15 @@ jobs:
         AWS_ACCESS_KEY_ID: ${{ secrets.R2_READ_ACCESS_KEY_ID || env.R2_READ_ACCESS_KEY_ID }}
         AWS_REGION: auto
         AWS_SECRET_ACCESS_KEY: ${{ secrets.R2_READ_SECRET_ACCESS_KEY || env.R2_READ_SECRET_ACCESS_KEY }}
-        ENACT_CACHE_WRITE: read_only
+        ENACT_CACHE_S3_ENDPOINT: ${{ secrets.R2_ENDPOINT || env.R2_ENDPOINT }}
         ENACT_ENVIRONMENT_DIRS: ${{ needs.detect.outputs.stage_work != '' && fromJson(needs.detect.outputs.stage_work)['preflight'].environment_dirs != null && toJson(fromJson(needs.detect.outputs.stage_work)['preflight'].environment_dirs) || '[]' }}
         ENACT_ENVIRONMENT_FILES: ${{ needs.detect.outputs.stage_work != '' && fromJson(needs.detect.outputs.stage_work)['preflight'].environment_files != null && toJson(fromJson(needs.detect.outputs.stage_work)['preflight'].environment_files) || '[".enact/env/e2e/enve.cue",".enact/env/go/enve.cue",".enact/env/js/enve.cue"]' }}
         ENACT_JOB_SERVICES: ""
         ENACT_PREPARE_ENVIRONMENT_FILES: ${{ needs.detect.outputs.stage_work != '' && fromJson(needs.detect.outputs.stage_work)['preflight'].prepare_environment_files != null && toJson(fromJson(needs.detect.outputs.stage_work)['preflight'].prepare_environment_files) || '[".enact/env/js/enve.cue"]' }}
+        ENACT_PR_NUMBER: ${{ github.event.pull_request.number || '' }}
+        ENACT_PR_R2_ACCESS_KEY_ID: ${{ (github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository && github.head_ref != github.event.repository.default_branch) && (secrets.R2_PR_ACCESS_KEY_ID || env.R2_PR_ACCESS_KEY_ID) || '' }}
+        ENACT_PR_R2_BUCKET: ${{ (github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository && github.head_ref != github.event.repository.default_branch) && (secrets.R2_PR_BUCKET || env.R2_PR_BUCKET) || '' }}
+        ENACT_PR_R2_SECRET_ACCESS_KEY: ${{ (github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository && github.head_ref != github.event.repository.default_branch) && (secrets.R2_PR_SECRET_ACCESS_KEY || env.R2_PR_SECRET_ACCESS_KEY) || '' }}
         ENACT_R2_BUCKET: ${{ secrets.R2_BUCKET || env.R2_BUCKET }}
         ENVE_CACHE_CONCURRENCY: "16"
     - name: Check enve Stores into the Host Cache
@@ -1577,12 +1648,14 @@ jobs:
         ENACT_BASE_REF: ${{ inputs.base_ref || github.base_ref || github.event.pull_request.base.ref }}
         ENACT_BASE_SHA: ${{ github.event.pull_request.base.sha }}
         ENACT_CACHE_OUTCOMES_FILE: ${{ runner.temp }}/enact-cache-outcomes.jsonl
-        ENACT_CACHE_WRITE: read_only
+        ENACT_CACHE_S3_ENDPOINT: ${{ secrets.R2_ENDPOINT || env.R2_ENDPOINT }}
+        ENACT_CACHE_WRITE: ${{ (github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository && github.head_ref != github.event.repository.default_branch) && 'pr_only' || '' }}
         ENACT_CONTROL_PIN_REQUIRED: ${{ inputs.control_pin_required }}
         ENACT_DEFAULT_BRANCH: ${{ github.event.repository.default_branch || 'master' }}
         ENACT_EVENT_BEFORE: ${{ github.event.before }}
         ENACT_FORCE_NO_CACHE: ${{ inputs.no_cache == 'true' || vars.ENACT_NO_CACHE == 'true' || contains(github.event.pull_request.title, '[no-cache]') || contains(github.event.pull_request.body, '[no-cache]') || contains(github.event.pull_request.labels.*.name, 'no-cache') }}
         ENACT_FORCE_RERUN: ${{ contains(github.event.pull_request.title, '[rerun]') || contains(github.event.pull_request.body, '[rerun]') || contains(github.event.pull_request.labels.*.name, 'rerun') || contains(github.event.pull_request.labels.*.name, 'showcase') || startsWith(github.head_ref, 'showcase/') || startsWith(github.ref_name, 'showcase/') }}
+        ENACT_GATE_WORKFLOW_CLOSURE_SHA256: ${{ needs.detect.outputs.workflow_closure_sha256 }}
         ENACT_INPUT_ALL: ${{ inputs.all }}
         ENACT_INPUT_FILES: ${{ inputs.files }}
         ENACT_INPUT_UPDATED: ${{ inputs.updated }}
@@ -1591,10 +1664,17 @@ jobs:
         ENACT_PIN_HISTORY_SHA256: ${{ inputs.pin_history_sha256 }}
         ENACT_PIN_REACH_AGE_SHA256: ${{ inputs.pin_reach_age_sha256 }}
         ENACT_PIN_REACH_MAP_SHA256: ${{ inputs.pin_reach_map_sha256 }}
+        ENACT_PR_NUMBER: ${{ github.event.pull_request.number || '' }}
+        ENACT_PR_R2_ACCESS_KEY_ID: ${{ (github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository && github.head_ref != github.event.repository.default_branch) && (secrets.R2_PR_ACCESS_KEY_ID || env.R2_PR_ACCESS_KEY_ID) || '' }}
+        ENACT_PR_R2_BUCKET: ${{ (github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository && github.head_ref != github.event.repository.default_branch) && (secrets.R2_PR_BUCKET || env.R2_PR_BUCKET) || '' }}
+        ENACT_PR_R2_SECRET_ACCESS_KEY: ${{ (github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository && github.head_ref != github.event.repository.default_branch) && (secrets.R2_PR_SECRET_ACCESS_KEY || env.R2_PR_SECRET_ACCESS_KEY) || '' }}
+        ENACT_PR_RECEIPTS_OUT: ${{ runner.temp }}/enact-pr-receipts-stage-preflight.json
+        ENACT_PR_RECEIPT_JOB_ID: ${{ job.check_run_id }}
+        ENACT_PR_RECEIPT_SCOPE: stage-preflight
         ENACT_R2_BUCKET: ${{ secrets.R2_BUCKET || env.R2_BUCKET }}
         ENACT_REACH_PULLED: "1"
-        ENACT_RUNNER_ALLOCATION: ${{ needs.detect.outputs.stage_work != '' && fromJson(needs.detect.outputs.stage_work)['preflight'].runner_allocation && toJson(fromJson(needs.detect.outputs.stage_work)['preflight'].runner_allocation) || '{"cpus":6.0,"memory_mb":10240,"runtime_reserve_mb":1024}' }}
-        ENACT_SAME_REPO_PR: ${{ github.event.pull_request.head.repo.full_name == github.repository }}
+        ENACT_RUNNER_ALLOCATION: ${{ needs.detect.outputs.stage_work != '' && fromJson(needs.detect.outputs.stage_work)['preflight'].runner_allocation && toJson(fromJson(needs.detect.outputs.stage_work)['preflight'].runner_allocation) || '{"cpus":6.0,"memory_mb":9216,"runtime_reserve_mb":1024}' }}
+        ENACT_SAME_REPO_PR: ${{ github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository && github.head_ref != github.event.repository.default_branch }}
         GITHUB_HEAD_REF: ${{ github.head_ref }}
         GITHUB_HEAD_SHA: ${{ github.event.pull_request.head.sha }}
     - name: Diagnose Cgroup OOM on Failure
@@ -1667,6 +1747,15 @@ jobs:
           .enact/state/diagnostics/grafana-e2e/*/results/**
           .enact/state/diagnostics/grafana-e2e/*/grafana-server.log
         retention-days: "1"
+    - name: Upload PR Result Receipts
+      if: ${{ success() && github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository && github.head_ref != github.event.repository.default_branch }}
+      continue-on-error: true
+      uses: actions/upload-artifact@v7
+      with:
+        if-no-files-found: ignore
+        name: enact-pr-receipts-a${{ github.run_attempt }}-stage-preflight
+        path: ${{ runner.temp }}/enact-pr-receipts-stage-preflight.json
+        retention-days: "1"
   publish:
     name: Publish Reach & Outputs
     permissions:
@@ -1685,10 +1774,10 @@ jobs:
       run: |
         set -euo pipefail
         case "$(uname -m)" in
-          aarch64|arm64) P=linux-aarch64; S_enact="15480ffc5a14f15b8ab84cbf7614606f2668d3cfe83a8bd6ab49080dbb721da1"; S_enve="9dbb6bac081c80b786738bc586142969dfbca34e7d073487386f75ff862dcf1e"; S_loader="ba17c2d08868bc4256616527682add83da3db340347f3470feb7ebfdcb88a84e" ;;
-          *) P=linux-x86_64; S_enact="0c36c1293d0bc17775e5154d356fe634796f7ac8faa115e77e66cf30b745fe3a"; S_enve="485f6451b6ebdeed4fc5fb977aba43df036553cb8581bdac00072f9493a2bfb4"; S_loader="6784247a455d1480798371ec1eea8356059b068aa7bf3b70829a9608b9caaaee" ;;
+          aarch64|arm64) P=linux-aarch64; S_enact="0d47feff81f5c70d0c93d332cea704a40bcda346609f96b1387361c9c7c6b0f9"; S_enve="9dbb6bac081c80b786738bc586142969dfbca34e7d073487386f75ff862dcf1e"; S_loader="c89152f36a0e9e833c62c08652507bb74d101bd9b8263634582f639bc50d4e72" ;;
+          *) P=linux-x86_64; S_enact="f515d77d1fb32cea3669e91f0340c21fec5675ba4776287ebd0e3c62d2429b18"; S_enve="485f6451b6ebdeed4fc5fb977aba43df036553cb8581bdac00072f9493a2bfb4"; S_loader="22f306bf43bb7fff665ba4f95273a9ffaf062096603cf19c2116c25359f6c4d6" ;;
         esac
-        tag="enact-bin-c2da2eb249e9c948-cb-e21ae1a1dc65"
+        tag="enact-bin-5b9cc424cbf8965f-cb-e21ae1a1dc65"
         base="https://github.com/tonky/grafana/releases/download/$tag"
         dest="${ENACT_BINARIES_DIR:?}/$P"
         mkdir -p "$dest"
@@ -1747,6 +1836,7 @@ jobs:
         AWS_ACCESS_KEY_ID: ${{ secrets.R2_ACCESS_KEY_ID || env.R2_ACCESS_KEY_ID }}
         AWS_REGION: auto
         AWS_SECRET_ACCESS_KEY: ${{ secrets.R2_SECRET_ACCESS_KEY || env.R2_SECRET_ACCESS_KEY }}
+        ENACT_CACHE_S3_ENDPOINT: ${{ secrets.R2_ENDPOINT || env.R2_ENDPOINT }}
         ENACT_EXPECTED_PUBLISH_OUTPUTS: ${{ needs.detect.outputs.expected_publish_outputs || '[]' }}
         ENACT_EXPECTED_RUN_ATTEMPT: ${{ github.run_attempt }}
         ENACT_EXPECTED_SOURCE_REVISION: ${{ github.sha }}
@@ -1783,6 +1873,7 @@ jobs:
         AWS_ACCESS_KEY_ID: ${{ secrets.R2_ACCESS_KEY_ID || env.R2_ACCESS_KEY_ID }}
         AWS_REGION: auto
         AWS_SECRET_ACCESS_KEY: ${{ secrets.R2_SECRET_ACCESS_KEY || env.R2_SECRET_ACCESS_KEY }}
+        ENACT_CACHE_S3_ENDPOINT: ${{ secrets.R2_ENDPOINT || env.R2_ENDPOINT }}
         ENACT_DEFAULT_BRANCH: ${{ github.event.repository.default_branch }}
         ENACT_EXPECTED_REACH_SUITES: ${{ needs.detect.outputs.expected_reach_suites || '[]' }}
         ENACT_R2_BUCKET: ${{ secrets.R2_BUCKET || env.R2_BUCKET }}
@@ -1833,10 +1924,10 @@ jobs:
       run: |
         set -euo pipefail
         case "$(uname -m)" in
-          aarch64|arm64) P=linux-aarch64; S_enact="15480ffc5a14f15b8ab84cbf7614606f2668d3cfe83a8bd6ab49080dbb721da1"; S_enve="9dbb6bac081c80b786738bc586142969dfbca34e7d073487386f75ff862dcf1e"; S_loader="ba17c2d08868bc4256616527682add83da3db340347f3470feb7ebfdcb88a84e" ;;
-          *) P=linux-x86_64; S_enact="0c36c1293d0bc17775e5154d356fe634796f7ac8faa115e77e66cf30b745fe3a"; S_enve="485f6451b6ebdeed4fc5fb977aba43df036553cb8581bdac00072f9493a2bfb4"; S_loader="6784247a455d1480798371ec1eea8356059b068aa7bf3b70829a9608b9caaaee" ;;
+          aarch64|arm64) P=linux-aarch64; S_enact="0d47feff81f5c70d0c93d332cea704a40bcda346609f96b1387361c9c7c6b0f9"; S_enve="9dbb6bac081c80b786738bc586142969dfbca34e7d073487386f75ff862dcf1e"; S_loader="c89152f36a0e9e833c62c08652507bb74d101bd9b8263634582f639bc50d4e72" ;;
+          *) P=linux-x86_64; S_enact="f515d77d1fb32cea3669e91f0340c21fec5675ba4776287ebd0e3c62d2429b18"; S_enve="485f6451b6ebdeed4fc5fb977aba43df036553cb8581bdac00072f9493a2bfb4"; S_loader="22f306bf43bb7fff665ba4f95273a9ffaf062096603cf19c2116c25359f6c4d6" ;;
         esac
-        tag="enact-bin-c2da2eb249e9c948-cb-e21ae1a1dc65"
+        tag="enact-bin-5b9cc424cbf8965f-cb-e21ae1a1dc65"
         base="https://github.com/tonky/grafana/releases/download/$tag"
         dest="${ENACT_BINARIES_DIR:?}/$P"
         mkdir -p "$dest"
@@ -1992,6 +2083,7 @@ jobs:
       recording_reach_ready: ${{ needs.detect.outputs.recording_reach_ready }}
       shard_manifest_artifact_id: ${{ needs.detect.outputs.shard_manifest_artifact_id }}
       warm_reach: ${{ inputs.warm_reach }}
+      workflow_closure_sha256: ${{ needs.detect.outputs.workflow_closure_sha256 }}
     secrets: inherit
   test-built:
     permissions:
@@ -2018,6 +2110,7 @@ jobs:
       recording_reach_ready: ${{ needs.detect.outputs.recording_reach_ready }}
       shard_manifest_artifact_id: ${{ needs.detect.outputs.shard_manifest_artifact_id }}
       warm_reach: ${{ inputs.warm_reach }}
+      workflow_closure_sha256: ${{ needs.detect.outputs.workflow_closure_sha256 }}
     secrets: inherit
   warm-hosted-caches:
     name: Warm Hosted L1 Caches
@@ -2077,10 +2170,10 @@ jobs:
       run: |
         set -euo pipefail
         case "$(uname -m)" in
-          aarch64|arm64) P=linux-aarch64; S_enact="15480ffc5a14f15b8ab84cbf7614606f2668d3cfe83a8bd6ab49080dbb721da1"; S_enve="9dbb6bac081c80b786738bc586142969dfbca34e7d073487386f75ff862dcf1e"; S_loader="ba17c2d08868bc4256616527682add83da3db340347f3470feb7ebfdcb88a84e" ;;
-          *) P=linux-x86_64; S_enact="0c36c1293d0bc17775e5154d356fe634796f7ac8faa115e77e66cf30b745fe3a"; S_enve="485f6451b6ebdeed4fc5fb977aba43df036553cb8581bdac00072f9493a2bfb4"; S_loader="6784247a455d1480798371ec1eea8356059b068aa7bf3b70829a9608b9caaaee" ;;
+          aarch64|arm64) P=linux-aarch64; S_enact="0d47feff81f5c70d0c93d332cea704a40bcda346609f96b1387361c9c7c6b0f9"; S_enve="9dbb6bac081c80b786738bc586142969dfbca34e7d073487386f75ff862dcf1e"; S_loader="c89152f36a0e9e833c62c08652507bb74d101bd9b8263634582f639bc50d4e72" ;;
+          *) P=linux-x86_64; S_enact="f515d77d1fb32cea3669e91f0340c21fec5675ba4776287ebd0e3c62d2429b18"; S_enve="485f6451b6ebdeed4fc5fb977aba43df036553cb8581bdac00072f9493a2bfb4"; S_loader="22f306bf43bb7fff665ba4f95273a9ffaf062096603cf19c2116c25359f6c4d6" ;;
         esac
-        tag="enact-bin-c2da2eb249e9c948-cb-e21ae1a1dc65"
+        tag="enact-bin-5b9cc424cbf8965f-cb-e21ae1a1dc65"
         base="https://github.com/tonky/grafana/releases/download/$tag"
         dest="${ENACT_BINARIES_DIR:?}/$P"
         mkdir -p "$dest"
@@ -2203,11 +2296,15 @@ jobs:
         AWS_ACCESS_KEY_ID: ${{ secrets.R2_READ_ACCESS_KEY_ID || env.R2_READ_ACCESS_KEY_ID }}
         AWS_REGION: auto
         AWS_SECRET_ACCESS_KEY: ${{ secrets.R2_READ_SECRET_ACCESS_KEY || env.R2_READ_SECRET_ACCESS_KEY }}
-        ENACT_CACHE_WRITE: read_only
+        ENACT_CACHE_S3_ENDPOINT: ${{ secrets.R2_ENDPOINT || env.R2_ENDPOINT }}
         ENACT_ENVIRONMENT_DIRS: "[]"
         ENACT_ENVIRONMENT_FILES: "[\".enact/env/e2e/enve.cue\",\".enact/env/go-js/enve.cue\",\".enact/env/go/enve.cue\",\".enact/env/js/enve.cue\",\".enact/env/mysql/enve.cue\",\".enact/env/pg/enve.cue\"]"
         ENACT_JOB_SERVICES: mysql,postgres
         ENACT_PREPARE_ENVIRONMENT_FILES: "[\".enact/env/js/enve.cue\"]"
+        ENACT_PR_NUMBER: ${{ github.event.pull_request.number || '' }}
+        ENACT_PR_R2_ACCESS_KEY_ID: ${{ (github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository && github.head_ref != github.event.repository.default_branch) && (secrets.R2_PR_ACCESS_KEY_ID || env.R2_PR_ACCESS_KEY_ID) || '' }}
+        ENACT_PR_R2_BUCKET: ${{ (github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository && github.head_ref != github.event.repository.default_branch) && (secrets.R2_PR_BUCKET || env.R2_PR_BUCKET) || '' }}
+        ENACT_PR_R2_SECRET_ACCESS_KEY: ${{ (github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository && github.head_ref != github.event.repository.default_branch) && (secrets.R2_PR_SECRET_ACCESS_KEY || env.R2_PR_SECRET_ACCESS_KEY) || '' }}
         ENACT_R2_BUCKET: ${{ secrets.R2_BUCKET || env.R2_BUCKET }}
         ENVE_CACHE_CONCURRENCY: "16"
     - name: Check enve Stores into the Host Cache
