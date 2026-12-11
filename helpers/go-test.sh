@@ -296,6 +296,10 @@ go_json_flag=()
 case "${suite}" in
     base | backend)
         extra=()
+        # TestFeatureToggleFiles rewrites tracked pkg/services/featuremgmt/toggles_gen.json
+        # without a trailing LF, unsettling recorded backend footprints (272-codex/273-opus).
+        # It already runs in backend:codegen (feature-toggles) with a restore trap.
+        [[ "${suite}" == backend ]] && extra+=(-skip '^TestFeatureToggleFiles$')
         [[ -n "${ENACT_FOOTPRINT_DIR:-}" || "${has_named}" -eq 1 ]] && extra+=(-count=1)
         # The recall harness reads each test's own outcome (`--- PASS: TestX`).
         [[ -n "${ENACT_TEST_VERBOSE:-}" ]] && extra+=(-v)
