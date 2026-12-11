@@ -533,10 +533,10 @@ pipeline: {
 			watch_paths:      backendSources
 			depends_on:       ["go-root", "base"]
 			workspace_scope:  include: backendTrees
-			resources:        {cpus: 2, memory_mb: 4096}
+			resources:        {cpus: 4, memory_mb: 5120}
 			shards:           8
 			recorder:         "trace"
-			record_resources: {cpus: 1.5, memory_mb: 3072}
+			record_resources: {cpus: 4, memory_mb: 5120}
 			jobs: lint: (goLint & {
 				_exclude: [for m in baseModules {"\(m)/**"}]
 			}).out & {parallel_safe: true}
