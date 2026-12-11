@@ -47,13 +47,12 @@ jobs:
         uses: actions/checkout@v7
         with:
           fetch-depth: 1
-      - name: Warm Go Caches (${{ matrix.host }})
+      - name: Setup enact, enve & host cache env
         env:
           GH_TOKEN: ${{ github.token }}
-          HOST_LABEL: ${{ matrix.host }}
         run: |
           set -euo pipefail
-          cache_root="${ENACT_HOST_CACHE:-/cache}"
+          host="${ENACT_HOST_CACHE:-/cache}"
           case "$(uname -m)" in
             aarch64|arm64) plat="linux-aarch64" ;;
             x86_64|amd64)  plat="linux-x86_64" ;;
@@ -61,25 +60,34 @@ jobs:
           esac
           tag="$(awk -F'"' '/^[[:space:]]*tag="enact-bin-/ {print $2; exit}' .enact/ci_binaries.cue)"
           [ -n "${tag}" ] || { echo "::error::failed to parse enact-bin tag from .enact/ci_binaries.cue" >&2; exit 1; }
-          enve_bin="${cache_root}/shared/enact-bin/${tag}/${plat}/enve"
-          if [ ! -x "${enve_bin}" ]; then
-            mkdir -p "${RUNNER_TEMP}/enact-bin"
-            gh release download "${tag}" -R "${GITHUB_REPOSITORY}" -p "enve-${plat}" -O "${RUNNER_TEMP}/enact-bin/enve"
-            chmod +x "${RUNNER_TEMP}/enact-bin/enve"
-            enve_bin="${RUNNER_TEMP}/enact-bin/enve"
+          bin_dir="${host}/shared/enact-bin/${tag}"
+          if [ ! -x "${bin_dir}/${plat}/enact" ] || [ ! -x "${bin_dir}/${plat}/enve" ]; then
+            bin_dir="${RUNNER_TEMP}/enact-bin"
+            mkdir -p "${bin_dir}/${plat}"
+            gh release download "${tag}" -R "${GITHUB_REPOSITORY}" -p "enact-${plat}" -O "${bin_dir}/${plat}/enact"
+            gh release download "${tag}" -R "${GITHUB_REPOSITORY}" -p "enve-${plat}" -O "${bin_dir}/${plat}/enve"
+            chmod +x "${bin_dir}/${plat}/enact" "${bin_dir}/${plat}/enve"
           fi
+          "${bin_dir}/${plat}/enact" ci install-binaries --dir "${bin_dir}"
+          "${bin_dir}/${plat}/enact" ci cache-env
+      - name: Pull Go Dependencies via enve
+        run: enact ci deps pull --component --remote signed
+        env:
+          ENACT_COMPONENT_DIR: "."
+          ENACT_ENVIRONMENT_FILE: ".enact/env/go/enve.cue"
+          ENVE_CACHE_CONCURRENCY: "16"
+      - name: Warm Go Caches (${{ matrix.host }})
+        env:
+          HOST_LABEL: ${{ matrix.host }}
+        run: |
+          set -euo pipefail
+          mkdir -p "${GOMODCACHE}" "${GOCACHE}"
 
-          export ENVE_STORE_DIR="${cache_root}/repo/enve-store"
-          export ENVE_MIRROR="${cache_root}/shared/enve-nar"
-          export GOMODCACHE="${cache_root}/repo/go/mod"
-          export GOCACHE="${cache_root}/repo/go/build"
-          mkdir -p "${ENVE_STORE_DIR}" "${ENVE_MIRROR}" "${GOMODCACHE}" "${GOCACHE}"
-
-          echo "🔥 Warming Go caches on ${HOST_LABEL} (hostname=$(hostname -s), ENVE_STORE_DIR=${ENVE_STORE_DIR}, GOMODCACHE=${GOMODCACHE}, GOCACHE=${GOCACHE})"
+          echo "🔥 Warming Go caches on ${HOST_LABEL} (hostname=$(hostname -s), ENVE_STORE_DIR=${ENVE_STORE_DIR:-}, GOMODCACHE=${GOMODCACHE}, GOCACHE=${GOCACHE})"
           du -sh "${GOMODCACHE}" "${GOCACHE}" 2>/dev/null || true
           t0="$(date +%s)"
 
-          "${enve_bin}" run --locked -f .enact/env/go -- bash -euo pipefail -c '
+          enve run --locked --isolation host -f .enact/env/go -- bash -euo pipefail -c '
             _sum_files=()
             for _sf in go.work.sum go.sum; do [[ -f "${_sf}" ]] && _sum_files+=("${_sf}"); done
             _mod_hash="$(sha256sum "${_sum_files[@]}" 2>/dev/null | sha256sum | awk "{print \$1}")"
