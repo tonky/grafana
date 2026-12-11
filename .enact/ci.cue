@@ -96,7 +96,8 @@ pipeline: schema.#Pipeline & {
 				tier:            "dedicated"
 				available:       1
 				cost_per_min:    0.010
-				throughput:      1.6
+				// Calibrated from #168 integration-postgres (8/8 concurrent c2m4g shards saturated mac1 at 12-13m vs l7 6.5-7.5m under 1.6x).
+				throughput:      1.25
 				timeout_minutes: 90
 				pool: {
 					cpus:      16
