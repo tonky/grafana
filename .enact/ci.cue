@@ -106,8 +106,8 @@ pipeline: schema.#Pipeline & {
 				tier:            "dedicated"
 				available:       1
 				cost_per_min:    0.010
-				// Calibrated from #168 integration-postgres (8/8 concurrent c2m4g shards saturated mac1 at 12-13m vs l7 6.5-7.5m under 1.6x).
-				throughput:      1.25
+				// Calibrated from #168-#208 fleet runs (balanced self-hosted vs hosted overflow).
+				throughput:      1.0
 				timeout_minutes: 90
 				pool: {
 					cpus:      16
@@ -129,6 +129,7 @@ pipeline: schema.#Pipeline & {
 				tier:            "dedicated"
 				available:       1
 				cost_per_min:    0.010
+				throughput:      0.6
 				timeout_minutes: 90
 				pool: {
 					cpus:      14
@@ -147,9 +148,9 @@ pipeline: schema.#Pipeline & {
 			l7: {
 				// A second X64 host (16t, ~13 GiB free), up to 8c/8G allocations when idle.
 				// A gate lane holding l7 drains its dispatcher to zero.
-				labels: ["self-hosted", "Linux", "X64", "tonky-ci"], host_id: "l7", tier: "dedicated", available: 1, cost_per_min: 0.006, throughput: 1.35, timeout_minutes: 90
+				labels: ["self-hosted", "Linux", "X64", "tonky-ci"], host_id: "l7", tier: "dedicated", available: 1, cost_per_min: 0.006, throughput: 1.0, timeout_minutes: 90
 				pool: {
-					cpus: 16, memory_mb: 13312
+					cpus: 16, memory_mb: 12288
 					quantization: {
 						label_prefix:       "tonky-ci"
 						cpu_step:           1
