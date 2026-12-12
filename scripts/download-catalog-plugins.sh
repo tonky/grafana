@@ -104,7 +104,7 @@ fetch_resolved_meta() {
   os_arch_key="$(echo "${os}" | tr '[:upper:]' '[:lower:]')-${arch}"
 
   local url="${GRAFANA_CATALOG_API}/${plugin_id}/versions"
-  local hdrs=(-fSL)
+  local hdrs=(-fSL --retry 3 --retry-delay 2 --retry-all-errors --connect-timeout 15 --speed-time 30 --speed-limit 1024)
   if [[ -n "${grafana_ver}" ]]; then
     hdrs+=(-H "grafana-version: ${grafana_ver}" -H "User-Agent: grafana ${grafana_ver}")
   fi
@@ -145,7 +145,7 @@ download_plugin_archive() {
 
   local dl_url="${GRAFANA_CATALOG_API}/${plugin_id}/versions/${resolved_version}/download"
   # pkg/build/daggerbuild/plugins.DownloadPlugins curl (zip fetch), not repo.Client User-Agent.
-  local hdrs=(-fSL -H "User-Agent: grafana-build")
+  local hdrs=(-fSL --retry 3 --retry-delay 2 --retry-all-errors --connect-timeout 15 --speed-time 30 --speed-limit 10240 -H "User-Agent: grafana-build")
   if [[ -n "${grafana_ver}" ]]; then
     hdrs+=(-H "grafana-version: ${grafana_ver}")
   fi

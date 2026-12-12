@@ -12,6 +12,7 @@ import (
 	claims "github.com/grafana/authlib/types"
 
 	dashboardV1 "github.com/grafana/grafana/apps/dashboard/pkg/apis/dashboard/v1"
+	"github.com/grafana/grafana/pkg/services/accesscontrol"
 	authzextv1 "github.com/grafana/grafana/pkg/services/authz/proto/v1"
 	"github.com/grafana/grafana/pkg/services/authz/zanzana"
 )
@@ -44,6 +45,11 @@ func newResourceReconciler(name string, legacy legacyTupleCollector, zanzanaColl
 		// prefix for dashboards will be `resource:dashboard.grafana.app/dashboards/`
 		r.orphanObjectPrefix = fmt.Sprintf("%s/", zanzana.NewObjectEntry(zanzana.TypeResource, dashboardV1.APIGroup, dashboardV1.DASHBOARD_RESOURCE, "", ""))
 		r.orphanRelations = append([]string{}, zanzana.RelationsResouce...)
+	case "role permissions":
+		// folder:general is exclusively owned by role permissions; clean up orphaned
+		// folder:general tuples when all root role grants have been revoked.
+		r.orphanObjectPrefix = zanzana.NewObjectEntry(zanzana.TypeFolder, "", "", "", accesscontrol.GeneralFolderUID)
+		r.orphanRelations = append([]string{}, zanzana.RelationsFolder...)
 	}
 
 	return r
@@ -201,6 +207,16 @@ func (r resourceReconciler) collectOrphanDeletes(
 		}
 		// only cleanup the particular object types we are interested in (either dashboards or folders)
 		if !strings.HasPrefix(tuple.Key.Object, r.orphanObjectPrefix) {
+			continue
+		}
+		// folder:general is owned by rolePermissionsCollector (basic/fixed roles), never by
+		// managed folder permissions (r.name LIKE 'managed:%').
+		if r.name == "managed folder permissions" &&
+			tuple.Key.Object == zanzana.NewObjectEntry(zanzana.TypeFolder, "", "", "", accesscontrol.GeneralFolderUID) {
+			continue
+		}
+		// For role permissions, orphan cleanup is strictly scoped to exact folder:general.
+		if r.name == "role permissions" && tuple.Key.Object != r.orphanObjectPrefix {
 			continue
 		}
 		// if legacy returned this object, it's not orphaned
