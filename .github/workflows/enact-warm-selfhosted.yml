@@ -39,6 +39,7 @@ jobs:
       - self-hosted
       - Linux
       - ${{ matrix.gh_arch }}
+      - ${{ matrix.host }}
       - tonky-ci
       - tonky-ci-c4m8g
     timeout-minutes: 45
@@ -50,8 +51,13 @@ jobs:
       - name: Setup enact, enve & host cache env
         env:
           GH_TOKEN: ${{ github.token }}
+          HOST_LABEL: ${{ matrix.host }}
         run: |
           set -euo pipefail
+          echo "🎯 Intended host=${HOST_LABEL}, actual RUNNER_NAME=${RUNNER_NAME:-unknown}, hostname=$(hostname -s), arch=$(uname -m)"
+          if [ -n "${RUNNER_NAME:-}" ] && [[ "${RUNNER_NAME}" != "${HOST_LABEL}-"* ]]; then
+            echo "::warning::warm-go intended ${HOST_LABEL} but landed on runner ${RUNNER_NAME}"
+          fi
           host="${ENACT_HOST_CACHE:-/cache}"
           case "$(uname -m)" in
             aarch64|arm64) plat="linux-aarch64" ;;
@@ -60,16 +66,25 @@ jobs:
           esac
           tag="$(awk -F'"' '/^[[:space:]]*tag="enact-bin-/ {print $2; exit}' .enact/ci_binaries.cue)"
           [ -n "${tag}" ] || { echo "::error::failed to parse enact-bin tag from .enact/ci_binaries.cue" >&2; exit 1; }
+          arch_line="$(grep -F "P=${plat};" .enact/ci_binaries.cue | head -n 1)"
+          s_enact="$(printf '%s\n' "${arch_line}" | sed -n 's/.*S_enact="\([0-9a-f]\{64\}\)".*/\1/p')"
+          s_enve="$(printf '%s\n' "${arch_line}" | sed -n 's/.*S_enve="\([0-9a-f]\{64\}\)".*/\1/p')"
+          [ -n "${s_enact}" ] && [ -n "${s_enve}" ] || { echo "::error::failed to parse S_enact/S_enve for ${plat} from .enact/ci_binaries.cue" >&2; exit 1; }
+          verify_bins() {
+            printf '%s  %s\n%s  %s\n' "${s_enact}" "$1/enact" "${s_enve}" "$1/enve" | sha256sum -c --quiet -
+          }
           bin_dir="${host}/shared/enact-bin/${tag}"
-          if [ ! -x "${bin_dir}/${plat}/enact" ] || [ ! -x "${bin_dir}/${plat}/enve" ]; then
+          if [ ! -x "${bin_dir}/${plat}/enact" ] || [ ! -x "${bin_dir}/${plat}/enve" ] || ! verify_bins "${bin_dir}/${plat}"; then
             bin_dir="${RUNNER_TEMP}/enact-bin"
             mkdir -p "${bin_dir}/${plat}"
             gh release download "${tag}" -R "${GITHUB_REPOSITORY}" -p "enact-${plat}" -O "${bin_dir}/${plat}/enact"
             gh release download "${tag}" -R "${GITHUB_REPOSITORY}" -p "enve-${plat}" -O "${bin_dir}/${plat}/enve"
             chmod +x "${bin_dir}/${plat}/enact" "${bin_dir}/${plat}/enve"
+            verify_bins "${bin_dir}/${plat}"
           fi
           "${bin_dir}/${plat}/enact" ci install-binaries --dir "${bin_dir}"
           "${bin_dir}/${plat}/enact" ci setup-host-cache
+          "${bin_dir}/${plat}/enact" ci setup-runner
       - name: Pull Go Dependencies via enve
         run: enact ci deps pull --component --remote signed
         env:
