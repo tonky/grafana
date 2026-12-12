@@ -2050,6 +2050,7 @@ jobs:
       env:
         ENACT_DETECT_CONTEXT_VERIFIED: ${{ needs.detect.outputs.matrix != '' }}
         ENACT_DETECT_RESULT: ${{ needs.detect.result }}
+        ENACT_HISTORY_HOST_SAMPLES: ${{ vars.ENACT_HISTORY_HOST_SAMPLES }}
         ENACT_HISTORY_PIPELINE: .enact
     - name: Upload Attempt CI History
       if: ${{ always() && steps.history_export.outputs.exported == 'true' }}
