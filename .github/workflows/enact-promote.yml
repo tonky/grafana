@@ -28,9 +28,9 @@ jobs:
     timeout-minutes: 15
     env:
       # Pinned to Gate 161 binary matching ci.yml/ci-matrix.yml (Gate 170 settlement continuity check)
-      ENACT_BIN_TAG: enact-bin-2fbb58dc6974219e-cb-e21ae1a1dc65
-      ENACT_BIN_SHA256: 9feca84a9d31aff0e955d3cf10e03a925d08db5348599dacc3f83dd0738a6e8e
-      ENACT_WORKFLOW_SHA256: sha256:6c193186e7df9585012f402129f2ca07dea87f891525bcc2d6b1d676a87e4af0
+      ENACT_BIN_TAG: enact-bin-587ab0329f4eb9bf-cb-e21ae1a1dc65
+      ENACT_BIN_SHA256: 4b9860f443de20e0738a34046f08cdc083a943ddd759400a41a75549bd074286
+      ENACT_WORKFLOW_SHA256: sha256:0cec534f8342d81fa3f51b9c949bb89a9fe8973a7d67656e718c08fd328a5820
       TARGET_SHA: ${{ inputs.merge_sha || github.sha }}
     steps:
       - name: Fetch and verify enact binary
@@ -199,14 +199,17 @@ jobs:
         run: |
           set -euo pipefail
           extra_args=()
+          workflow_sha256="${ENACT_WORKFLOW_SHA256}"
           if [ "${GITHUB_EVENT_NAME}" = "push" ]; then
             extra_args+=(--settle-bootstrap-no-pr)
+          elif [ "${GITHUB_EVENT_NAME}" = "workflow_dispatch" ] && [ "${TARGET_SHA}" = "4a616ebbf7f9bb3e082d044dc5f069f82bc52ac3" ]; then
+            workflow_sha256="sha256:6c193186e7df9585012f402129f2ca07dea87f891525bcc2d6b1d676a87e4af0"
           fi
           ./bin/linux-x86_64/enact reach store promote-pr \
             --merge-sha "${TARGET_SHA}" \
             --branch enact \
             --repo "${{ github.repository }}" \
             --workflow-path .github/workflows/ci.yml \
-            --workflow-sha256 "${ENACT_WORKFLOW_SHA256}" \
+            --workflow-sha256 "${workflow_sha256}" \
             "${extra_args[@]}" \
             --gate-attestation "${RUNNER_TEMP}/enact-gate-attestation.json"
