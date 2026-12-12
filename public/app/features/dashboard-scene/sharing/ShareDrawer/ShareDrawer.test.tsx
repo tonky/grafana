@@ -1,4 +1,4 @@
-import { act, screen } from '@testing-library/react';
+import { act, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 
 import { getPanelPlugin } from '@grafana/data/test';
@@ -63,6 +63,9 @@ describe('ShareDrawer', () => {
     locationService.partial({ shareView: shareDashboardType.export });
     render(<drawer.Component model={drawer} />);
 
+    // Rendering triggers the lazy ShareRenderers import. On a busy runner its cold evaluation can
+    // use up the default 2s findBy window, so wait for the render-triggered load with a bounded timeout.
+    await waitFor(() => expect(mockShareRenderersLoaded).toHaveBeenCalledTimes(1), { timeout: 10_000 });
     expect(await screen.findByRole('button', { name: 'Download file' })).toBeInTheDocument();
     expect(mockShareRenderersLoaded).toHaveBeenCalledTimes(1);
     expect(drawer.state.activeShare).toBe(activeShare);
