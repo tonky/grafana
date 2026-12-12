@@ -104,6 +104,23 @@ cleanup() {
 }
 trap cleanup EXIT
 
+# An outer step timeout kills the helper with a signal: bash would then run the EXIT trap
+# with status 0 and drop the diagnostics. Print the server log tail and exit non-zero, so
+# cleanup preserves it.
+on_signal() {
+    local signal="$1" code="$2"
+    trap - INT TERM HUP
+    echo "playwright.sh: received SIG${signal}" >&2
+    if [[ -f "${work}/grafana-server.log" ]]; then
+        echo "playwright.sh: last 100 lines of grafana-server.log:" >&2
+        tail -n 100 "${work}/grafana-server.log" >&2 || true
+    fi
+    exit "${code}"
+}
+trap 'on_signal INT 130' INT
+trap 'on_signal TERM 143' TERM
+trap 'on_signal HUP 129' HUP
+
 allocate_port() {
     node -e '
         const s = require("net").createServer();
@@ -171,8 +188,26 @@ ensure_server() {
         GF_SERVER_ROOT_URL="http://127.0.0.1:${port}/" \
         RUNDIR="${rundir}" ./scripts/grafana-server/start-server >"${work}/grafana-server.log" 2>&1 &
     server_pid=$!
-    for _ in $(seq 1 60); do
-        if curl -fsS "http://127.0.0.1:${port}/api/health" >/dev/null 2>&1; then
+    local server_status ready_timeout="${ENACT_GRAFANA_READY_TIMEOUT_S:-90}"
+    if [[ ! "${ready_timeout}" =~ ^[0-9]+$ ]]; then
+        echo "playwright.sh: invalid ENACT_GRAFANA_READY_TIMEOUT_S=${ready_timeout}" >&2
+        return 2
+    fi
+    # One overall deadline, and a bounded probe: a server that accepts the connection but
+    # holds the response must not block the early-exit check or the timeout.
+    local deadline=$((server_start + ready_timeout))
+    while [[ "$(date +%s)" -lt "${deadline}" ]]; do
+        if ! kill -0 "${server_pid}" 2>/dev/null; then
+            server_status=0
+            wait "${server_pid}" || server_status=$?
+            server_pid=""
+            server_end="$(date +%s)"
+            log_phase server_ready exited "port=${port} status=${server_status} duration_s=$((server_end - server_start))"
+            cat "${work}/grafana-server.log" >&2 || true
+            echo "playwright.sh: grafana-server exited with status ${server_status} before readiness on port ${port}" >&2
+            return 1
+        fi
+        if curl -fsS --connect-timeout 2 --max-time 2 "http://127.0.0.1:${port}/api/health" >/dev/null 2>&1; then
             server_end="$(date +%s)"
             log_phase server_ready done "port=${port} duration_s=$((server_end - server_start))"
             export GRAFANA_URL="http://127.0.0.1:${port}"
@@ -181,7 +216,7 @@ ensure_server() {
         sleep 1
     done
     server_end="$(date +%s)"
-    log_phase server_ready timeout "port=${port} duration_s=$((server_end - server_start))"
+    log_phase server_ready timeout "port=${port} timeout_s=${ready_timeout} duration_s=$((server_end - server_start))"
     cat "${work}/grafana-server.log" >&2 || true
     echo "playwright.sh: timed out waiting for grafana-server on port ${port}" >&2
     return 1

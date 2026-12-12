@@ -34,6 +34,32 @@ if [[ -z "${GOMEMLIMIT:-}" && -r /sys/fs/cgroup/memory.max ]]; then
     fi
 fi
 
+# Opt-in R2-backed GOCACHEPROG for GitHub-hosted runners only (never self-hosted, where
+# /cache/repo/go/build is already local & warmed; gated off by default until canary-proven).
+if [[ -z "${ENACT_HOST_CACHE:-}" && "${ENACT_GO_CACHEPROG_ENABLED:-0}" == "1" ]] && command -v enact >/dev/null 2>&1; then
+    export GOCACHEPROG="enact ci go-cacheprog"
+fi
+
+# Single-flight Go module download per host when GOMODCACHE is shared across concurrent
+# containers (prevents 3+ cold shards on one host from duplicating hundreds of downloads).
+if [[ -n "${GOMODCACHE:-}" && -w "${GOMODCACHE}" ]] && command -v flock >/dev/null 2>&1; then
+    _sum_files=()
+    for _sf in go.work.sum go.sum; do [[ -f "${_sf}" ]] && _sum_files+=("${_sf}"); done
+    if [[ ${#_sum_files[@]} -gt 0 ]]; then
+        _mod_hash="$(sha256sum "${_sum_files[@]}" 2>/dev/null | sha256sum | awk '{print $1}')"
+        _mod_marker="${GOMODCACHE}/.enact-mod-warm-${_mod_hash}"
+        if [[ -n "${_mod_hash}" && ! -f "${_mod_marker}" ]]; then
+            (
+                flock -x 8
+                if [[ ! -f "${_mod_marker}" ]]; then
+                    echo "📦 go-test.sh: warming shared GOMODCACHE (single-flight lock)..." >&2
+                    go mod download && touch "${_mod_marker}" || true
+                fi
+            ) 8>"${GOMODCACHE}/.enact-mod-download.lock"
+        fi
+    fi
+fi
+
 suite="${1:?usage: go-test.sh <base|backend|integration> <shard index> <shard total> [target...]}"
 shard_index="${2:?shard index}"
 shard_total="${3:?shard total}"
