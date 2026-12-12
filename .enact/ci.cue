@@ -54,6 +54,7 @@ pipeline: schema.#Pipeline & {
 	toolchain: node: package_manager: "pnpm"
 	ci: {
 		gate:                true
+		dev_mode:            true
 		publish_environment: "enact-publisher"
 		soft_placement: {fallback_seconds: 15, ranked_fallback: true, weight_by_planned_host: true}
 		scheduler: {makespan_tolerance: 1.05, default_task_sec: 180, max_matrix_size: 128}
@@ -79,7 +80,8 @@ pipeline: schema.#Pipeline & {
 			branch:     "enact"
 			// Hosted Go jobs read the Go build cache keyless through public_url; only the
 			// protected warm-go-r2 writer (publish_environment) gets write credentials.
-			go_cacheprog: true
+			// Kept off in Step 1 (dev-mode bootstrap); enabled in Step 2 (hosted Go cacheprog).
+			go_cacheprog: false
 			pr: {
 				secrets: {
 					bucket:            "R2_PR_BUCKET"

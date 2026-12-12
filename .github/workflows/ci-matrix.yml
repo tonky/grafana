@@ -124,10 +124,10 @@ jobs:
       run: |
         set -euo pipefail
         case "$(uname -m)" in
-          aarch64|arm64) P=linux-aarch64; S_enact="c2fdf8e9f49e3a51823b384385630a100bf7636716ec48323237b1d52442ed55"; S_enve="ff69a7cda4c0a1556ece20cff3620d755409d639a6a624c7691b8e0c7c58fc04"; S_loader="6cd2f050b984f7fccb5ea432806a35d6f403856ebc13ab9c74107c0a64291e09" ;;
-          *) P=linux-x86_64; S_enact="577b07eb4b094ee91c922c33954e5d840e02c052883c2b4de843c1c90290870f"; S_enve="7d0a340510538d9119551ab8a7257dc3584c8ce6b017e1133ca880aa1bcd346d"; S_loader="c3f66e9ac446426359f16f4d0b49e14951fc45a96ce359a48d697fa93bea2382" ;;
+          aarch64|arm64) P=linux-aarch64; S_enact="f87e3ce19e44e27f4f68c2cd1550f6baa2b42687c0296079200a7f6196f1b720"; S_enve="ff69a7cda4c0a1556ece20cff3620d755409d639a6a624c7691b8e0c7c58fc04"; S_loader="a9efc92660f9cd2ab485aec9be9006fc7dbc301ab01715223ce36962dbbf402a" ;;
+          *) P=linux-x86_64; S_enact="5d6022f54daae2c65f564e5aa300a7f0d353bd276403c897166b8d3d78f6dbac"; S_enve="7d0a340510538d9119551ab8a7257dc3584c8ce6b017e1133ca880aa1bcd346d"; S_loader="6b09aed32755ea9e29b2ec83c61333f7b74f12d765b1907af57d45d75517cdd9" ;;
         esac
-        tag="enact-bin-6d43a1fd98314156-cb-e21ae1a1dc65"
+        tag="enact-bin-710cfbdb19d0a262-cb-e21ae1a1dc65"
         base="https://github.com/tonky/grafana/releases/download/$tag"
         dest="${ENACT_BINARIES_DIR:?}/$P"
         mkdir -p "$dest"
@@ -261,18 +261,6 @@ jobs:
       env:
         ENACT_OUTPUTS_KEY: enact-outputs-${{ matrix.output_slug }}-${{ runner.os }}-${{ runner.arch }}-${{ matrix.output_key }}
         ENACT_OUTPUTS_PATHS: ${{ matrix.output_paths }}
-    - name: Probe the R2 Go Build Cache Pointer
-      id: go_cacheprog_probe
-      if: ${{ (contains(matrix.technology, 'go') && runner.environment == 'github-hosted' && matrix.environment_file == '.enact/env/go/enve.cue' && runner.arch == 'X64') && !steps.skip.outputs.hit && steps.outputs-host-recover.outputs.cache-hit != 'true' }}
-      continue-on-error: true
-      run: |-
-        set -eu
-        "$(command -v enact)" ci go-cache-ready probe --env-file "$ENACT_ENVIRONMENT_FILE" --index-out "$ENACT_GO_CACHE_INDEX"
-      env:
-        ENACT_ENVIRONMENT_FILE: ${{ matrix.environment_file || '' }}
-        ENACT_GO_CACHE_INDEX: ${{ runner.temp }}/enact-go-cache-index.bin
-        ENACT_GO_CACHE_PUBLIC_URL: https://grafana-cache.tonky.dev
-        ENACT_GO_CACHE_STATS_FILE: ${{ runner.temp }}/enact-go-cacheprog-stats.jsonl
     - name: Restore history Handoff
       id: history-host
       if: ${{ (env.ENACT_HOST_CACHE != '') && !steps.skip.outputs.hit && steps.outputs-host-recover.outputs.cache-hit != 'true' }}
@@ -374,7 +362,7 @@ jobs:
             ${{ runner.os }}-${{ runner.arch }}-go-mod-
       - name: Restore Go build cache
         id: go_l1_cache
-        if: ${{ (contains(matrix.technology, 'go') && steps.runner_caches.outputs.host == '' && !(steps.go_cacheprog_probe.outputs.pointer == 'true') && hashFiles('**/go.mod', '**/go.sum') != '') && !steps.skip.outputs.hit && steps.outputs-host-recover.outputs.cache-hit != 'true' }}
+        if: ${{ (contains(matrix.technology, 'go') && steps.runner_caches.outputs.host == '' && hashFiles('**/go.mod', '**/go.sum') != '') && !steps.skip.outputs.hit && steps.outputs-host-recover.outputs.cache-hit != 'true' }}
         continue-on-error: true
         uses: actions/cache/restore@v6
         with:
@@ -494,54 +482,6 @@ jobs:
           python_l1_cache=${{ steps.python_l1_cache.outputs.cache-hit }}
           node_l1_cache=${{ steps.node_l1_cache.outputs.cache-hit }}
         ENACT_CACHE_OUTCOMES_FILE: ${{ runner.temp }}/enact-cache-outcomes.jsonl
-    - name: Validate the Go Toolchain Against the Pointer
-      id: go_cacheprog_verify
-      if: ${{ (contains(matrix.technology, 'go') && runner.environment == 'github-hosted' && steps.go_cacheprog_probe.outputs.pointer == 'true') && !steps.skip.outputs.hit && steps.outputs-host-recover.outputs.cache-hit != 'true' }}
-      continue-on-error: true
-      run: |-
-        set -eu
-        enact_bin="$(command -v enact)"
-        go_env_json="$RUNNER_TEMP/enact-go-env.json"
-        if ! enve run --locked -f "$ENACT_ENVIRONMENT_FILE" -- sh -c 'unset GOCACHEPROG; exec go env -json "$@"' go-env GOVERSION GOOS GOARCH GOFLAGS CGO_ENABLED GOAMD64 GOARM64 GOEXPERIMENT GOTOOLCHAIN > "$go_env_json"; then
-          : > "$go_env_json"
-        fi
-        "$enact_bin" ci go-cache-ready verify --index "$ENACT_GO_CACHE_INDEX" --go-env-json "$go_env_json"
-      env:
-        ENACT_ENVIRONMENT_FILE: ${{ matrix.environment_file || '' }}
-        ENACT_GO_CACHE_INDEX: ${{ runner.temp }}/enact-go-cache-index.bin
-        ENACT_GO_CACHE_PUBLIC_URL: https://grafana-cache.tonky.dev
-    - name: Restore Go build cache
-      id: go_l1_cache_late
-      if: ${{ (contains(matrix.technology, 'go') && steps.runner_caches.outputs.host == '' && hashFiles('**/go.mod', '**/go.sum') != '' && steps.go_cacheprog_probe.outputs.pointer == 'true' && !(steps.go_cacheprog_verify.outputs.ready == 'true')) && !steps.skip.outputs.hit && steps.outputs-host-recover.outputs.cache-hit != 'true' }}
-      continue-on-error: true
-      uses: actions/cache/restore@v6
-      with:
-        key: ${{ runner.os }}-go-${{ hashFiles('**/go.mod', '**/go.sum') }}-${{ github.sha }}
-        path: /tmp/go-build
-        restore-keys: |-
-          ${{ runner.os }}-${{ runner.arch }}-go-seed-${{ hashFiles('go.mod', 'go.sum', 'go.work', 'go.work.sum', 'enve.lock') }}-
-          ${{ runner.os }}-${{ runner.arch }}-go-seed-
-          ${{ runner.os }}-go-${{ hashFiles('**/go.mod', '**/go.sum') }}-
-          ${{ runner.os }}-go-
-    - name: Enable the Go Cache Helper (GOCACHEPROG)
-      id: go_cacheprog
-      if: ${{ (contains(matrix.technology, 'go') && runner.environment == 'github-hosted' && steps.go_cacheprog_verify.outputs.ready == 'true') && !steps.skip.outputs.hit && steps.outputs-host-recover.outputs.cache-hit != 'true' }}
-      run: |-
-        set -eu
-        enact_bin="$(command -v enact)"
-        GOCACHEPROG="$enact_bin ci go-cacheprog"
-        export GOCACHEPROG
-        echo "GOCACHEPROG=$GOCACHEPROG"
-        {
-          printf 'GOCACHEPROG=%s\n' "$GOCACHEPROG"
-          printf 'ENACT_GO_CACHE_PUBLIC_URL=%s\n' "$ENACT_GO_CACHE_PUBLIC_URL"
-          printf 'ENACT_GO_CACHE_STATS_FILE=%s\n' "$ENACT_GO_CACHE_STATS_FILE"
-          printf 'ENACT_GO_CACHE_INDEX=%s\n' "$ENACT_GO_CACHE_INDEX"
-        } >> "$GITHUB_ENV"
-      env:
-        ENACT_GO_CACHE_INDEX: ${{ runner.temp }}/enact-go-cache-index.bin
-        ENACT_GO_CACHE_PUBLIC_URL: https://grafana-cache.tonky.dev
-        ENACT_GO_CACHE_STATS_FILE: ${{ runner.temp }}/enact-go-cacheprog-stats.jsonl
     - name: Verify Shard Manifest Artifact ID
       id: shard-manifest-check
       if: ${{ (matrix.shard_manifest_digest != '') && !steps.skip.outputs.hit && steps.outputs-host-recover.outputs.cache-hit != 'true' }}
@@ -762,13 +702,22 @@ jobs:
             "$nr"|"$nr"-*) exit 0 ;;
           esac
         done
+        d=".enact/state/cache/trace-reach.d"
+        if [ -d "$d" ] && [ -n "$(find "$d" -type f -name '*.bin' -size +0c 2>/dev/null | head -n 1)" ]; then
+          exit 0
+        fi
+        if [ -d "$d" ] && [ -n "$(find "$d" -type f -name '*.deferred.json' 2>/dev/null | head -n 1)" ]; then
+          echo "::error::recording shard '$scope' left only deferred-target sidecar(s) (*.deferred.json) in .enact/state/cache/trace-reach.d/ without a non-empty native footprint *.bin; protected promotion rejects sidecar-only artifacts" >&2
+          exit 1
+        fi
+        if [ -d "$d" ] && [ -n "$(find "$d" -mindepth 1 ! -type d 2>/dev/null | head -n 1)" ]; then
+          echo "::error::recording shard '$scope' left files in .enact/state/cache/trace-reach.d/ without a non-empty native footprint *.bin; the uploaded footprint artifact would be rejected (no-delta needs an empty footprint directory)" >&2
+          exit 1
+        fi
         if [ -s "${RUNNER_TEMP:-}/enact-no-delta.json" ]; then
           exit 0
         fi
-        if [ -d ".enact/state/cache/trace-reach.d" ] && [ -n "$(find ".enact/state/cache/trace-reach.d" -type f -size +0c 2>/dev/null | head -n 1)" ]; then
-          exit 0
-        fi
-        echo "::error::recording shard '$scope' succeeded but emitted neither a non-empty footprint in .enact/state/cache/trace-reach.d/ nor ${RUNNER_TEMP:-}/enact-no-delta.json" >&2
+        echo "::error::recording shard '$scope' succeeded but emitted neither a non-empty native footprint *.bin in .enact/state/cache/trace-reach.d/ nor ${RUNNER_TEMP:-}/enact-no-delta.json" >&2
         exit 1
       env:
         ENACT_GATE_NON_RECORDING_SCOPES: backend-codegen backend-lint base-lint e2e feature-toggles frontend-lint frontend-typecheck go-lint-config go-root grafana-alerting-lint grafana-alerting-typecheck grafana-api-clients-lint grafana-api-clients-typecheck grafana-data-lint grafana-data-typecheck grafana-e2e-selectors-lint grafana-e2e-selectors-typecheck grafana-eslint-plugin-lint grafana-eslint-plugin-typecheck grafana-flamegraph-lint grafana-flamegraph-typecheck grafana-i18n-lint grafana-i18n-typecheck grafana-o11y-ds-frontend-lint grafana-o11y-ds-frontend-typecheck grafana-openapi-lint grafana-plugin-compat-lint grafana-plugin-compat-typecheck grafana-plugin-configs grafana-plugins-grafana-azure-monitor-datasource-lint grafana-plugins-grafana-azure-monitor-datasource-typecheck grafana-plugins-grafana-testdata-datasource-lint grafana-plugins-grafana-testdata-datasource-typecheck grafana-plugins-graphite-lint grafana-plugins-graphite-typecheck grafana-runtime-lint grafana-runtime-typecheck grafana-schema grafana-sql-lint grafana-sql-typecheck grafana-test-utils-lint grafana-test-utils-typecheck grafana-ui-lint grafana-ui-typecheck js-lint-config js-root npm-packaging openapi-codegen repository themes-codegen
@@ -885,15 +834,6 @@ jobs:
         name: enact-pr-receipts-a${{ github.run_attempt }}-${{ matrix.task_id }}
         path: ${{ runner.temp }}/enact-pr-receipts-${{ matrix.task_id }}.json
         retention-days: "1"
-    - name: Upload Go Cache Helper Stats [go-cacheprog-stats-${{ matrix.task_id }}]
-      if: ${{ (always() && contains(matrix.technology, 'go') && runner.environment == 'github-hosted' && steps.go_cacheprog_verify.outputs.ready == 'true') && !steps.skip.outputs.hit && steps.outputs-host-recover.outputs.cache-hit != 'true' }}
-      continue-on-error: true
-      uses: actions/upload-artifact@v7
-      with:
-        if-no-files-found: ignore
-        name: go-cacheprog-stats-${{ matrix.task_id }}
-        path: ${{ runner.temp }}/enact-go-cacheprog-stats.jsonl
-        retention-days: "1"
     - name: Check Package Caches for New Entries
       id: cache_delta
       if: ${{ (!cancelled() && (steps.runner_caches.outputs.host == '' && steps.python_l1_cache.outputs.cache-hit != 'true' || steps.runner_caches.outputs.host == '' && steps.node_l1_cache.outputs.cache-hit != 'true') && env.ENACT_SAVE_EVENT == 'true' && (matrix.shard_index == '' || matrix.shard_index == 1 || matrix.shard_index == '1') && (github.event_name == 'schedule' || (github.event_name == 'push' || github.event_name == 'workflow_dispatch') && github.ref_type == 'branch' && (github.ref_name == github.event.repository.default_branch || github.ref_name == 'enact' || github.ref_name == 'opt/components'))) && !steps.skip.outputs.hit && steps.outputs-host-recover.outputs.cache-hit != 'true' }}
@@ -921,7 +861,7 @@ jobs:
           /tmp/.cache/pip
     - parallel:
       - name: Save Go build cache
-        if: ${{ (((env.ENACT_SAVE_EVENT == 'true' && contains(matrix.technology, 'go') && steps.runner_caches.outputs.host == '' && !(steps.go_cacheprog_probe.outputs.pointer == 'true') && hashFiles('**/go.mod', '**/go.sum') != '' && (matrix.shard_index == '' || matrix.shard_index == 1 || matrix.shard_index == '1')) && (github.event_name == 'schedule' || (github.event_name == 'push' || github.event_name == 'workflow_dispatch') && github.ref_type == 'branch' && github.ref_name == github.event.repository.default_branch || !startsWith(steps.go_l1_cache.outputs.cache-matched-key, format('{0}-go-{1}-', runner.os, hashFiles('**/go.mod', '**/go.sum'))))) && (github.event_name == 'schedule' || (github.event_name == 'push' || github.event_name == 'workflow_dispatch') && github.ref_type == 'branch' && (github.ref_name == github.event.repository.default_branch || github.ref_name == 'enact' || github.ref_name == 'opt/components')) && steps.go_l1_cache.outputs.cache-hit != 'true') && !steps.skip.outputs.hit && steps.outputs-host-recover.outputs.cache-hit != 'true' }}
+        if: ${{ (((env.ENACT_SAVE_EVENT == 'true' && contains(matrix.technology, 'go') && steps.runner_caches.outputs.host == '' && hashFiles('**/go.mod', '**/go.sum') != '' && (matrix.shard_index == '' || matrix.shard_index == 1 || matrix.shard_index == '1')) && (github.event_name == 'schedule' || (github.event_name == 'push' || github.event_name == 'workflow_dispatch') && github.ref_type == 'branch' && github.ref_name == github.event.repository.default_branch || !startsWith(steps.go_l1_cache.outputs.cache-matched-key, format('{0}-go-{1}-', runner.os, hashFiles('**/go.mod', '**/go.sum'))))) && (github.event_name == 'schedule' || (github.event_name == 'push' || github.event_name == 'workflow_dispatch') && github.ref_type == 'branch' && (github.ref_name == github.event.repository.default_branch || github.ref_name == 'enact' || github.ref_name == 'opt/components')) && steps.go_l1_cache.outputs.cache-hit != 'true') && !steps.skip.outputs.hit && steps.outputs-host-recover.outputs.cache-hit != 'true' }}
         continue-on-error: true
         uses: actions/cache/save@v6
         with:
