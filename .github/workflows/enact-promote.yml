@@ -4,6 +4,13 @@ on:
   push:
     branches:
       - enact
+  workflow_dispatch:
+    inputs:
+      merge_sha:
+        description: "Optional historical merge commit SHA on enact to promote (defaults to github.sha)"
+        required: false
+        default: ""
+        type: string
 
 concurrency:
   group: enact-promote-${{ github.ref }}
@@ -24,6 +31,7 @@ jobs:
       ENACT_BIN_TAG: enact-bin-ff716035244911d7-cb-e21ae1a1dc65
       ENACT_BIN_SHA256: 5f29a168b678003dc9c7011dd3a108a8e25b37551ee56f6cf1acce63424265ae
       ENACT_WORKFLOW_SHA256: sha256:56bd3a9ef17e3dba51c602653a4857fa2e6259f4eee4a4b613085f368a7142cb
+      TARGET_SHA: ${{ inputs.merge_sha || github.sha }}
     steps:
       - name: Fetch and verify enact binary
         timeout-minutes: 5
@@ -69,15 +77,42 @@ jobs:
               attempt=$((attempt + 1))
             done
           }
+          case "${TARGET_SHA}" in
+            ""|*[!0-9a-fA-F]*)
+              echo "::error::enact-promote: TARGET_SHA must be a 40-char hex commit SHA (got '${TARGET_SHA}')" >&2
+              exit 1
+              ;;
+          esac
+          if [ "${#TARGET_SHA}" -ne 40 ]; then
+            echo "::error::enact-promote: TARGET_SHA must be a 40-char hex commit SHA (got '${TARGET_SHA}')" >&2
+            exit 1
+          fi
+          if [ "${GITHUB_EVENT_NAME}" = "workflow_dispatch" ]; then
+            if [ "${GITHUB_REF}" != "refs/heads/enact" ]; then
+              echo "::error::enact-promote: workflow_dispatch requires refs/heads/enact (got '${GITHUB_REF}')" >&2
+              exit 1
+            fi
+            cmp_status=$(gh_api_retry "repos/${GITHUB_REPOSITORY}/compare/${TARGET_SHA}...refs/heads/enact" --jq '.status // empty')
+            if [ "$cmp_status" != "ahead" ] && [ "$cmp_status" != "identical" ]; then
+              echo "::error::enact-promote: TARGET_SHA ${TARGET_SHA} is not on enact history (compare status='${cmp_status}')" >&2
+              exit 1
+            fi
+            matched_pr_head=$(gh_api_retry "repos/${GITHUB_REPOSITORY}/commits/${TARGET_SHA}/pulls" \
+              | jq -r --arg sha "${TARGET_SHA}" '[.[] | select(.merged_at != null and .base.ref == "enact" and .merge_commit_sha == $sha)] | first | .head.sha // empty')
+            if [ -z "$matched_pr_head" ]; then
+              echo "::error::enact-promote: TARGET_SHA ${TARGET_SHA} has no merged PR targeting enact with matching merge_commit_sha" >&2
+              exit 1
+            fi
+          fi
           attestation_path="${RUNNER_TEMP}/enact-gate-attestation.json"
-          commit_json=$(gh_api_retry "repos/${GITHUB_REPOSITORY}/commits/${GITHUB_SHA}")
+          commit_json=$(gh_api_retry "repos/${GITHUB_REPOSITORY}/commits/${TARGET_SHA}")
           pr_head_sha=$(printf '%s' "$commit_json" | jq -r '.parents[1].sha // empty')
           if [ -z "$pr_head_sha" ]; then
-            pr_head_sha=$(gh_api_retry "repos/${GITHUB_REPOSITORY}/commits/${GITHUB_SHA}/pulls" \
+            pr_head_sha=$(gh_api_retry "repos/${GITHUB_REPOSITORY}/commits/${TARGET_SHA}/pulls" \
               --jq '[.[] | select(.merged_at != null)] | first | .head.sha // empty')
           fi
           if [ -z "$pr_head_sha" ]; then
-            echo "enact-promote: no merged PR head SHA for ${GITHUB_SHA}; deferring bootstrap disposition check to promote-pr --settle-bootstrap-no-pr"
+            echo "enact-promote: no merged PR head SHA for ${TARGET_SHA}; deferring bootstrap disposition check to promote-pr --settle-bootstrap-no-pr"
             exit 0
           fi
 
@@ -163,11 +198,15 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           set -euo pipefail
+          extra_args=()
+          if [ "${GITHUB_EVENT_NAME}" = "push" ]; then
+            extra_args+=(--settle-bootstrap-no-pr)
+          fi
           ./bin/linux-x86_64/enact reach store promote-pr \
-            --merge-sha "${{ github.sha }}" \
+            --merge-sha "${TARGET_SHA}" \
             --branch enact \
             --repo "${{ github.repository }}" \
             --workflow-path .github/workflows/ci.yml \
             --workflow-sha256 "${ENACT_WORKFLOW_SHA256}" \
-            --settle-bootstrap-no-pr \
+            "${extra_args[@]}" \
             --gate-attestation "${RUNNER_TEMP}/enact-gate-attestation.json"
