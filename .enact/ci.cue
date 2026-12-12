@@ -80,8 +80,7 @@ pipeline: schema.#Pipeline & {
 			branch:     "enact"
 			// Hosted Go jobs read the Go build cache keyless through public_url; only the
 			// protected warm-go-r2 writer (publish_environment) gets write credentials.
-			// Kept off in Step 1 (dev-mode bootstrap); enabled in Step 2 (hosted Go cacheprog).
-			go_cacheprog: false
+			go_cacheprog: true
 			pr: {
 				secrets: {
 					bucket:            "R2_PR_BUCKET"
