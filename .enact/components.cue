@@ -507,10 +507,10 @@ pipeline: {
 			environment_file: ".enact/env/go/enve.cue"
 			watch_paths: [for m in baseModules {"\(m)/**"}]
 			depends_on:  ["go-root"]
-			resources:        {cpus: 4, memory_mb: 1024}
+			resources:        {cpus: 2, memory_mb: 2048}
 			shards:           2
 			recorder:         "trace"
-			record_resources: {cpus: 2, memory_mb: 1024}
+			record_resources: {cpus: 2, memory_mb: 2048}
 			jobs: lint: (goLint & {
 				_more: [
 					(goWorkspaceVerify & {_include: [for m in baseModules {"\(m)/go.{mod,sum}"}]}).out,
