@@ -64,7 +64,7 @@ jobs:
             x86_64|amd64)  plat="linux-x86_64" ;;
             *) echo "::error::unsupported arch: $(uname -m)" >&2; exit 1 ;;
           esac
-          tag="$(awk -F'"' '/^[[:space:]]*tag="enact-bin-/ {print $2; exit}' .enact/ci_binaries.cue)"
+          tag="$(awk -F'"' '/^[[:space:]]*tag="/ {print $2; exit}' .enact/ci_binaries.cue)"
           [ -n "${tag}" ] || { echo "::error::failed to parse enact-bin tag from .enact/ci_binaries.cue" >&2; exit 1; }
           arch_line="$(grep -F "P=${plat};" .enact/ci_binaries.cue | head -n 1)"
           s_enact="$(printf '%s\n' "${arch_line}" | sed -n 's/.*S_enact="\([0-9a-f]\{64\}\)".*/\1/p')"
