@@ -1303,7 +1303,7 @@ jobs:
           gh cache delete "$id" >/dev/null 2>&1 || gh api -X DELETE "repos/${GITHUB_REPOSITORY}/actions/caches/$id" >/dev/null 2>&1 || true
         done
       env:
-        ENACT_GO_SEED_KEEP_COUNT: "2"
+        ENACT_GO_SEED_KEEP_COUNT: "1"
         ENACT_GO_SEED_KEEP_KEY: ${{ steps.go_l1_cache.outputs.cache-primary-key }}
         ENACT_GO_SEED_PREFIX: ${{ runner.os }}-${{ runner.arch }}-go-seed-
         GH_TOKEN: ${{ github.token }}
