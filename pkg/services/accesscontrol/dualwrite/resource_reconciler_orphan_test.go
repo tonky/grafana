@@ -113,3 +113,99 @@ func TestResourceReconciler_OrphanedManagedDashboardTuplesAreDeleted(t *testing.
 	require.Equal(t, relAllowed, del.Relation)
 	require.Equal(t, objAllowed, del.Object)
 }
+
+func TestResourceReconciler_ManagedFolderOrphanCleanupPreservesGeneralFolder(t *testing.T) {
+	legacy := func(ctx context.Context, orgID int64) (map[string]map[string]*openfgav1.TupleKey, error) {
+		return map[string]map[string]*openfgav1.TupleKey{}, nil
+	}
+	zCollector := func(ctx context.Context, client zanzana.Client, object string, namespace string) (map[string]*openfgav1.TupleKey, error) {
+		return map[string]*openfgav1.TupleKey{}, nil
+	}
+
+	fake := &fakeZanzanaClient{}
+	r := newResourceReconciler("managed folder permissions", legacy, zCollector, fake)
+
+	require.Equal(t, "folder:", r.orphanObjectPrefix)
+	require.NotEmpty(t, r.orphanRelations)
+
+	relAllowed := r.orphanRelations[0]
+	fake.readTuples = []*authzextv1.Tuple{
+		// root role-owned tuple (owned by rolePermissionsCollector, not managed folder permissions) - must stay
+		{
+			Key: &authzextv1.TupleKey{
+				User:     "role:basic_editor#assignee",
+				Relation: relAllowed,
+				Object:   "folder:general",
+			},
+		},
+		// real orphaned managed folder tuple - must be deleted
+		{
+			Key: &authzextv1.TupleKey{
+				User:     "user:1",
+				Relation: relAllowed,
+				Object:   "folder:orphan-folder-uid",
+			},
+		},
+	}
+
+	err := r.reconcile(context.Background(), authlib.OrgNamespaceFormatter(1))
+	require.NoError(t, err)
+
+	require.Len(t, fake.writeReqs, 1)
+	wr := fake.writeReqs[0]
+	require.NotNil(t, wr.Deletes)
+	require.Nil(t, wr.Writes)
+	require.Len(t, wr.Deletes.TupleKeys, 1)
+	del := wr.Deletes.TupleKeys[0]
+	require.Equal(t, "user:1", del.User)
+	require.Equal(t, relAllowed, del.Relation)
+	require.Equal(t, "folder:orphan-folder-uid", del.Object)
+}
+
+func TestResourceReconciler_RolePermissionsRemovesRevokedGeneralFolderGrant(t *testing.T) {
+	relAllowed := zanzana.RelationsFolder[0]
+
+	// Match real rolePermissionsCollector behavior: when zero grants survive on folder:general,
+	// the collector emits an empty map (no "folder:general" key).
+	legacy := func(ctx context.Context, orgID int64) (map[string]map[string]*openfgav1.TupleKey, error) {
+		return map[string]map[string]*openfgav1.TupleKey{}, nil
+	}
+	zCollector := func(ctx context.Context, client zanzana.Client, object string, namespace string) (map[string]*openfgav1.TupleKey, error) {
+		return map[string]*openfgav1.TupleKey{}, nil
+	}
+
+	fake := &fakeZanzanaClient{
+		readTuples: []*authzextv1.Tuple{
+			// last revoked root grant on folder:general - must be deleted
+			{
+				Key: &authzextv1.TupleKey{
+					User:     "role:basic_editor#assignee",
+					Relation: relAllowed,
+					Object:   "folder:general",
+				},
+			},
+			// other folder sharing the "folder:general" string prefix - must stay untouched
+			{
+				Key: &authzextv1.TupleKey{
+					User:     "user:1",
+					Relation: relAllowed,
+					Object:   "folder:general-custom",
+				},
+			},
+		},
+	}
+	r := newResourceReconciler("role permissions", legacy, zCollector, fake)
+
+	err := r.reconcile(context.Background(), authlib.OrgNamespaceFormatter(1))
+	require.NoError(t, err)
+
+	require.Len(t, fake.writeReqs, 1)
+	wr := fake.writeReqs[0]
+	require.NotNil(t, wr.Deletes)
+	require.Nil(t, wr.Writes)
+	require.Len(t, wr.Deletes.TupleKeys, 1)
+	del := wr.Deletes.TupleKeys[0]
+	require.Equal(t, "role:basic_editor#assignee", del.User)
+	require.Equal(t, relAllowed, del.Relation)
+	require.Equal(t, "folder:general", del.Object)
+}

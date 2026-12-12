@@ -274,7 +274,11 @@ fi
 pw_workers="${PLAYWRIGHT_WORKERS:-}"
 if [[ -z "${pw_workers}" ]]; then
     if [[ "${pw_effective_cpus}" -le 4 ]]; then
-        pw_workers=2
+        if [[ -n "${ENACT_HOST_CACHE:-}" || "${RUNNER_ENVIRONMENT:-}" == "self-hosted" ]]; then
+            pw_workers=1
+        else
+            pw_workers=2
+        fi
     fi
 fi
 
