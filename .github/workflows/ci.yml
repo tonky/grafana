@@ -838,7 +838,7 @@ jobs:
         ENACT_EVENT_BEFORE: ${{ github.event.before }}
         ENACT_FORCE_NO_CACHE: ${{ inputs.no_cache == 'true' || vars.ENACT_NO_CACHE == 'true' || contains(github.event.pull_request.title, '[no-cache]') || contains(github.event.pull_request.body, '[no-cache]') || contains(github.event.pull_request.labels.*.name, 'no-cache') }}
         ENACT_FORCE_RERUN: ${{ contains(github.event.pull_request.title, '[rerun]') || contains(github.event.pull_request.body, '[rerun]') || contains(github.event.pull_request.labels.*.name, 'rerun') || contains(github.event.pull_request.labels.*.name, 'showcase') || startsWith(github.head_ref, 'showcase/') || startsWith(github.ref_name, 'showcase/') }}
-        ENACT_GATE_BINARY_DIGESTS_JSON: "{\"aarch64-linux\":\"sha256:9d20c43c11561e3a4915cbc36466d6923d22c7e1035d6e3a0a64fe233f1dde3d\",\"x86_64-linux\":\"sha256:5f29a168b678003dc9c7011dd3a108a8e25b37551ee56f6cf1acce63424265ae\"}"
+        ENACT_GATE_BINARY_DIGESTS_JSON: "{\"aarch64-linux\":\"sha256:40bcdbb64abb085017950cdf70d2f0af05cdc0f2db51ac872940b558c1751c51\",\"x86_64-linux\":\"sha256:9feca84a9d31aff0e955d3cf10e03a925d08db5348599dacc3f83dd0738a6e8e\"}"
         ENACT_GATE_HEAD_REPOSITORY_ID: ${{ github.event.pull_request.head.repo.id || github.repository_id }}
         ENACT_GATE_REPOSITORY_ID: ${{ github.repository_id }}
         ENACT_INPUT_ALL: ${{ inputs.all }}
@@ -1344,7 +1344,7 @@ jobs:
         fi
         echo "enact-gate: all required stages passed"
       env:
-        ENACT_GATE_BINARY_DIGESTS_JSON: "{\"aarch64-linux\":\"sha256:9d20c43c11561e3a4915cbc36466d6923d22c7e1035d6e3a0a64fe233f1dde3d\",\"x86_64-linux\":\"sha256:5f29a168b678003dc9c7011dd3a108a8e25b37551ee56f6cf1acce63424265ae\"}"
+        ENACT_GATE_BINARY_DIGESTS_JSON: "{\"aarch64-linux\":\"sha256:40bcdbb64abb085017950cdf70d2f0af05cdc0f2db51ac872940b558c1751c51\",\"x86_64-linux\":\"sha256:9feca84a9d31aff0e955d3cf10e03a925d08db5348599dacc3f83dd0738a6e8e\"}"
         ENACT_GATE_DETECT_RESULT: ${{ needs.detect.result }}
         ENACT_GATE_EMPTY_PLAN: ${{ needs.detect.outputs.empty_plan }}
         ENACT_GATE_EXPECTED: ${{ needs.detect.outputs.gate_expected }}
