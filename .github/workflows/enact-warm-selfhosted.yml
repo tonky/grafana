@@ -94,11 +94,12 @@ jobs:
       - name: Warm Go Caches (${{ matrix.host }})
         env:
           HOST_LABEL: ${{ matrix.host }}
+          GOMAXPROCS: "4"
         run: |
           set -euo pipefail
           mkdir -p "${GOMODCACHE}" "${GOCACHE}"
 
-          echo "🔥 Warming Go caches on ${HOST_LABEL} (hostname=$(hostname -s), ENVE_STORE_DIR=${ENVE_STORE_DIR:-}, GOMODCACHE=${GOMODCACHE}, GOCACHE=${GOCACHE})"
+          echo "🔥 Warming Go caches on ${HOST_LABEL} (hostname=$(hostname -s), ENVE_STORE_DIR=${ENVE_STORE_DIR:-}, GOMODCACHE=${GOMODCACHE}, GOCACHE=${GOCACHE}, GOMAXPROCS=${GOMAXPROCS})"
           du -sh "${GOMODCACHE}" "${GOCACHE}" 2>/dev/null || true
           t0="$(date +%s)"
 
@@ -117,12 +118,15 @@ jobs:
               fi
             ) 8>"${GOMODCACHE}/.enact-mod-download.lock"
 
-            echo ">>> Pre-compiling backend Go test binaries into GOCACHE (go test -vet=off -short -exec=true)..."
+            echo ">>> Pre-compiling backend Go packages & tests into GOCACHE (go list -export -deps -test -p=4, compile-only, no linking)..."
             pkgs="$(helpers/go-packages.sh backend)"
             echo ">>> Backend packages: $(printf "%s\n" "${pkgs}" | wc -l | tr -d " ")"
-            printf "%s\n" "${pkgs}" | xargs -n 128 go test -vet=off -short -exec=true
+            printf "%s\n" "${pkgs}" | xargs -n 128 go list -export -deps -test -p=4 > /dev/null
           '
 
           t1="$(date +%s)"
           echo "✅ Go cache warm on ${HOST_LABEL} complete in $((t1 - t0))s"
           du -sh "${GOMODCACHE}" "${GOCACHE}" 2>/dev/null || true
+          if [ -r /sys/fs/cgroup/memory.peak ] && [ -r /sys/fs/cgroup/memory.max ]; then
+            echo "📊 cgroup: peak=$(cat /sys/fs/cgroup/memory.peak) max=$(cat /sys/fs/cgroup/memory.max) events=$(tr '\n' ' ' < /sys/fs/cgroup/memory.events 2>/dev/null || true) psi=$(tr '\n' ' ' < /sys/fs/cgroup/memory.pressure 2>/dev/null || echo unavailable)"
+          fi
