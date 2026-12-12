@@ -411,6 +411,11 @@ package schema
 	// Dedicated ephemeral PR-only remote cache bucket (isolated from the protected primary
 	// bucket) for same-repo PR result reuse and local dev read-only pre-push reuse.
 	pr?: #PrRemoteCache
+	// Hosted (`runner.environment == 'github-hosted'`) Go jobs read the Go build cache through
+	// `enact ci go-cacheprog` (`GOCACHEPROG`, keyless via `public_url`) instead of restoring the
+	// `actions/cache` seed; `enact-warm.yml` gains a protected `warm-go-r2` writer job under
+	// `ci.publish_environment`. Needs `public_url` and `secrets.endpoint`.
+	go_cacheprog?: bool
 }
 
 // Dedicated ephemeral PR-only remote cache bucket configuration (`ci.remote_cache.pr`).

@@ -165,6 +165,12 @@ describe('JsonModelEditView.validateEditedResource', () => {
 });
 
 describe('JsonModelEditView settings redesign', () => {
+  // The view lazy-loads SettingsRenderers. Load it once up front so the first case's
+  // findByRole does not race a cold import of the renderer (and its editor) on a busy runner.
+  beforeAll(async () => {
+    await import('./SettingsRenderers');
+  }, 30_000);
+
   afterEach(() => {
     cleanup();
     setTestFlags({});

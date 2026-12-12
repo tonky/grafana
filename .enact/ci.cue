@@ -77,6 +77,9 @@ pipeline: schema.#Pipeline & {
 			public_key: "enve-r2-1:ckHPTeWVef6mba+1AwWHjKYCsUWKPfP9IXPm5YXNoHg="
 			repo:       "tonky/grafana"
 			branch:     "enact"
+			// Hosted Go jobs read the Go build cache keyless through public_url; only the
+			// protected warm-go-r2 writer (publish_environment) gets write credentials.
+			go_cacheprog: true
 			pr: {
 				secrets: {
 					bucket:            "R2_PR_BUCKET"

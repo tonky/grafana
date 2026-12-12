@@ -589,8 +589,8 @@ pipeline: {
 				watch_paths:     list.Concat([backendSources, databaseSetup[db]])
 				depends_on:      list.Concat([["go-root", "base"], databaseDeps[db]])
 				workspace_scope: include: backendTrees
-				// Measured nonreclaim peak: postgres 1.49-2.19 GiB (3072M -> c2m4g); mysql peaked at 2.87 GiB nonreclaim / 4.00 GiB total (151k memory.max events on c2m4g in #160 -> 4608M); keep sqlite at 5120M / record 6144M (c2m7g).
-				resources:       {cpus: 2, memory_mb: [if db == "sqlite" {5120}, if db == "mysql" {4608}, 3072][0]}
+				// Measured nonreclaim peak: postgres 1.49-2.19 GiB, but #211 PG p95 4,233 MiB (5120M + 1024M runtime reserve -> c2m6g); mysql peaked at 2.87 GiB nonreclaim / 4.00 GiB total (151k memory.max events on c2m4g in #160 -> 4608M); keep sqlite at 5120M / record 6144M (c2m7g).
+				resources:       {cpus: 2, memory_mb: [if db == "sqlite" {5120}, if db == "mysql" {4608}, 5120][0]}
 				shards:          [if db == "sqlite" {12}, 14][0]
 				if db == "sqlite" {
 					max_shards:       12

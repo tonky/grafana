@@ -15,7 +15,10 @@ const server = setupMockServer();
 function createStore() {
   return configureStore({
     reducer: { [convertAPI.reducerPath]: convertAPI.reducer },
-    middleware: (getDefaultMiddleware) => getDefaultMiddleware().concat(convertAPI.middleware),
+    // Keep mutation detection, but raise its 32ms timing warning: on a loaded CI runner the
+    // setup dispatch can exceed it and jest-fail-on-console fails the test on the warning.
+    middleware: (getDefaultMiddleware) =>
+      getDefaultMiddleware({ immutableCheck: { warnAfter: 256 } }).concat(convertAPI.middleware),
   });
 }
 
