@@ -404,20 +404,9 @@ case "${suite}" in
         exec 9>>"${locks}/${db}-tests-${port}.flock"
         flock 9
         # Held by this script alone: a process the tests leave running doesn't keep it.
-        # Run 2-3 parallel DB streams against isolated per-worker databases (grafanatest_1..3 /
-        # grafana_tests_1..3 created by postgres-setup.sh / mysql-setup.sh) on the single DB server.
-        db_workers="${ENACT_DB_WORKERS:-}"
-        if [[ -z "${db_workers}" ]]; then
-            _db_cpus="$(nproc 2>/dev/null || sysctl -n hw.ncpu 2>/dev/null || echo 2)"
-            if (( _db_cpus >= 4 )); then
-                db_workers=3
-            elif (( _db_cpus >= 2 )); then
-                db_workers=2
-            else
-                db_workers=1
-            fi
-        fi
-        (( db_workers > 3 )) && db_workers=3
+        # Run N = max(2, effective_cpus - 1) parallel DB streams against isolated per-worker
+        # databases (grafanatest_1..N / grafana_tests_1..N created by postgres-setup.sh / mysql-setup.sh).
+        db_workers="$(detect_db_workers)"
         if [[ "${no_arg_whole}" -eq 1 && -n "${ENACT_EXECUTED_TARGETS_FILE:-}" ]]; then
             db_workers=1
         fi

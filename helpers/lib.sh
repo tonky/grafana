@@ -140,3 +140,35 @@ go_foreign_modules() {
             $0 != "" && !($0 in in_ws)' | tr '\n' ' '
 }
 
+# Dynamic isolated DB worker count for Postgres/MySQL integration shards:
+# N = max(2, effective_cpus - 1) on >= 2 vCPU (leaves 1 core for DB + infra on 4c+),
+# 1 on 1 vCPU. Respects cgroup v2 cpu.max and ENACT_WORKER_CPUS; overridable via ENACT_DB_WORKERS.
+detect_db_workers() {
+    if [[ -n "${ENACT_DB_WORKERS:-}" && "${ENACT_DB_WORKERS}" =~ ^[0-9]+$ && "${ENACT_DB_WORKERS}" -ge 1 ]]; then
+        echo "${ENACT_DB_WORKERS}"
+        return 0
+    fi
+    local host_cpus cg_cpus quota period env_cpus n
+    host_cpus="$(nproc 2>/dev/null || sysctl -n hw.ncpu 2>/dev/null || echo 2)"
+    cg_cpus="${host_cpus}"
+    if [[ -r /sys/fs/cgroup/cpu.max ]]; then
+        read -r quota period < /sys/fs/cgroup/cpu.max 2>/dev/null || true
+        if [[ "${quota:-}" =~ ^[0-9]+$ && "${period:-}" =~ ^[0-9]+$ && "${period}" -gt 0 ]]; then
+            cg_cpus=$(( (quota + period - 1) / period ))
+            (( cg_cpus < 1 )) && cg_cpus=1
+            (( cg_cpus > host_cpus )) && cg_cpus="${host_cpus}"
+        fi
+    fi
+    if [[ -n "${ENACT_WORKER_CPUS:-}" && "${ENACT_WORKER_CPUS}" =~ ^[0-9]+(\.[0-9]+)?$ ]]; then
+        env_cpus="${ENACT_WORKER_CPUS%%.*}"
+        (( env_cpus >= 1 && env_cpus < cg_cpus )) && cg_cpus="${env_cpus}"
+    fi
+    if (( cg_cpus <= 1 )); then
+        echo 1
+    else
+        n=$(( cg_cpus - 1 ))
+        (( n < 2 )) && n=2
+        echo "${n}"
+    fi
+}
+
