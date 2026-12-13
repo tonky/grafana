@@ -82,6 +82,7 @@ pipeline: schema.#Pipeline & {
 			// protected warm-go-r2 writer (publish_environment) gets write credentials.
 			go_cacheprog:             true
 			go_cacheprog_canary_only: true
+			go_cacheprog_packs:       true
 			pr: {
 				secrets: {
 					bucket:            "R2_PR_BUCKET"
