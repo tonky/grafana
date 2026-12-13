@@ -432,6 +432,13 @@ package schema
 	// counting verified prefetches as journal evidence. Otherwise a cold full warm. Off by
 	// default; off generates byte-identical workflows.
 	go_cacheprog_writer_prefetch?: bool
+	// Experimental, with `go_cacheprog: true`: base-only zstd packfiles. `enact-warm.yml`
+	// gains a dispatch-only `pack-go-r2` job importing a named v1 generation
+	// (`go_cache_pack_source`) into a named v2 pack pointer (`go_cache_pack_pointer`), and a
+	// `ci.yml` dispatch with `go_cache_prefetch: pack:<name>` restores that generation into
+	// the helper's L1 before Go runs (per-object path on any refusal; no new `ci.yml` input).
+	// Off by default; off generates byte-identical workflows.
+	go_cacheprog_packs?: bool
 }
 
 // Dedicated ephemeral PR-only remote cache bucket configuration (`ci.remote_cache.pr`).
