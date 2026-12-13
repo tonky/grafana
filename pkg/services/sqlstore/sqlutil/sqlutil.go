@@ -141,7 +141,11 @@ func mySQLTestDB() (*TestDB, error) {
 	if port == "" {
 		port = "3306"
 	}
-	conn_str := fmt.Sprintf("grafana:password@tcp(%s:%s)/grafana_tests?collation=utf8mb4_unicode_ci&sql_mode=ANSI_QUOTES&parseTime=true", host, port)
+	dbName := os.Getenv("MYSQL_DB")
+	if dbName == "" {
+		dbName = "grafana_tests"
+	}
+	conn_str := fmt.Sprintf("grafana:password@tcp(%s:%s)/%s?collation=utf8mb4_unicode_ci&sql_mode=ANSI_QUOTES&parseTime=true", host, port, dbName)
 	return &TestDB{
 		DriverName: "mysql",
 		ConnStr:    conn_str,
@@ -149,7 +153,7 @@ func mySQLTestDB() (*TestDB, error) {
 		Port:       port,
 		User:       "grafana",
 		Password:   "password",
-		Database:   "grafana_tests",
+		Database:   dbName,
 		Cleanup:    func() {},
 	}, nil
 }
@@ -163,7 +167,11 @@ func postgresTestDB() (*TestDB, error) {
 	if port == "" {
 		port = "5432"
 	}
-	connStr := fmt.Sprintf("user=grafanatest password=grafanatest host=%s port=%s dbname=grafanatest sslmode=disable", host, port)
+	dbName := os.Getenv("POSTGRES_DB")
+	if dbName == "" {
+		dbName = "grafanatest"
+	}
+	connStr := fmt.Sprintf("user=grafanatest password=grafanatest host=%s port=%s dbname=%s sslmode=disable", host, port, dbName)
 	return &TestDB{
 		DriverName: "postgres",
 		ConnStr:    connStr,
@@ -171,7 +179,7 @@ func postgresTestDB() (*TestDB, error) {
 		Port:       port,
 		User:       "grafanatest",
 		Password:   "grafanatest",
-		Database:   "grafanatest",
+		Database:   dbName,
 		Cleanup:    func() {},
 	}, nil
 }

@@ -16,10 +16,22 @@ SELECT 'CREATE DATABASE grafanadstest OWNER grafanatest'
 WHERE NOT EXISTS (SELECT FROM pg_database WHERE datname = 'grafanadstest')\gexec
 SELECT 'CREATE DATABASE grafana_vectors OWNER grafanatest'
 WHERE NOT EXISTS (SELECT FROM pg_database WHERE datname = 'grafana_vectors')\gexec
+SELECT 'CREATE DATABASE grafanatest_1 OWNER grafanatest'
+WHERE NOT EXISTS (SELECT FROM pg_database WHERE datname = 'grafanatest_1')\gexec
+SELECT 'CREATE DATABASE grafanatest_2 OWNER grafanatest'
+WHERE NOT EXISTS (SELECT FROM pg_database WHERE datname = 'grafanatest_2')\gexec
+SELECT 'CREATE DATABASE grafanatest_3 OWNER grafanatest'
+WHERE NOT EXISTS (SELECT FROM pg_database WHERE datname = 'grafanatest_3')\gexec
+SELECT 'CREATE DATABASE grafana_vectors_1 OWNER grafanatest'
+WHERE NOT EXISTS (SELECT FROM pg_database WHERE datname = 'grafana_vectors_1')\gexec
+SELECT 'CREATE DATABASE grafana_vectors_2 OWNER grafanatest'
+WHERE NOT EXISTS (SELECT FROM pg_database WHERE datname = 'grafana_vectors_2')\gexec
+SELECT 'CREATE DATABASE grafana_vectors_3 OWNER grafanatest'
+WHERE NOT EXISTS (SELECT FROM pg_database WHERE datname = 'grafana_vectors_3')\gexec
 REVOKE CONNECT ON DATABASE grafanadstest FROM PUBLIC;
 GRANT CONNECT ON DATABASE grafanadstest TO grafanatest;
 SQL
-psql -h 127.0.0.1 -p "${port}" -U postgres -d grafanatest -v ON_ERROR_STOP=1 -q \
-	-c 'CREATE EXTENSION IF NOT EXISTS vector;'
-psql -h 127.0.0.1 -p "${port}" -U postgres -d grafana_vectors -v ON_ERROR_STOP=1 -q \
-	-c 'CREATE EXTENSION IF NOT EXISTS vector;'
+for db in grafanatest grafana_vectors grafanatest_1 grafanatest_2 grafanatest_3 grafana_vectors_1 grafana_vectors_2 grafana_vectors_3; do
+	psql -h 127.0.0.1 -p "${port}" -U postgres -d "${db}" -v ON_ERROR_STOP=1 -q \
+		-c 'CREATE EXTENSION IF NOT EXISTS vector;'
+done

@@ -3,6 +3,7 @@ package migrations
 import (
 	"errors"
 	"fmt"
+	"os"
 	"strings"
 	"sync"
 	"sync/atomic"
@@ -397,7 +398,11 @@ func replaceDBName(t *testing.T, connStr, dbType string) string {
 		cfg.DBName = "grafana_ds_tests"
 		return cfg.FormatDSN()
 	case "postgres":
-		return strings.Replace(connStr, "dbname=grafanatest", "dbname=grafanadstest", 1)
+		pgDB := os.Getenv("POSTGRES_DB")
+		if pgDB == "" {
+			pgDB = "grafanatest"
+		}
+		return strings.Replace(connStr, "dbname="+pgDB, "dbname=grafanadstest", 1)
 	default:
 		return connStr
 	}

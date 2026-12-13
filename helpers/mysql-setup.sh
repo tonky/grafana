@@ -15,8 +15,14 @@ ALTER USER 'root'@'localhost' IDENTIFIED BY 'rootpass';
 CREATE USER IF NOT EXISTS 'root'@'%' IDENTIFIED BY 'rootpass';
 GRANT ALL PRIVILEGES ON *.* TO 'root'@'%' WITH GRANT OPTION;
 CREATE DATABASE IF NOT EXISTS grafana_tests;
+CREATE DATABASE IF NOT EXISTS grafana_tests_1;
+CREATE DATABASE IF NOT EXISTS grafana_tests_2;
+CREATE DATABASE IF NOT EXISTS grafana_tests_3;
 CREATE DATABASE IF NOT EXISTS grafana_ds_tests;
 CREATE USER IF NOT EXISTS 'grafana'@'%' IDENTIFIED BY 'password';
 GRANT ALL PRIVILEGES ON grafana_tests.* TO 'grafana'@'%';
+GRANT ALL PRIVILEGES ON grafana_tests_1.* TO 'grafana'@'%';
+GRANT ALL PRIVILEGES ON grafana_tests_2.* TO 'grafana'@'%';
+GRANT ALL PRIVILEGES ON grafana_tests_3.* TO 'grafana'@'%';
 GRANT ALL PRIVILEGES ON grafana_ds_tests.* TO 'grafana'@'%';
 SQL
