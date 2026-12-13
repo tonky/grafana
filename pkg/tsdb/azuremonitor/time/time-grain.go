@@ -1,3 +1,4 @@
+// Package time provides Azure Monitor time-grain parsing and formatting helpers.
 package time
 
 import (
