@@ -404,9 +404,9 @@ case "${suite}" in
         exec 9>>"${locks}/${db}-tests-${port}.flock"
         flock 9
         # Held by this script alone: a process the tests leave running doesn't keep it.
-        # Run N = max(2, effective_cpus - 1) parallel DB streams against isolated per-worker
-        # databases (grafanatest_1..N / grafana_tests_1..N created by postgres-setup.sh / mysql-setup.sh).
-        db_workers="$(detect_db_workers)"
+        # Run DB-aware parallel streams (2w on 2c, 4w PG / 3w MySQL on 4c+) against isolated
+        # per-worker databases using a dynamic flock work queue ordered heaviest-first (LPT).
+        db_workers="$(detect_db_workers "${db}")"
         if [[ "${no_arg_whole}" -eq 1 && -n "${ENACT_EXECUTED_TARGETS_FILE:-}" ]]; then
             db_workers=1
         fi
@@ -420,43 +420,69 @@ case "${suite}" in
             run_integration "9" -p=1
             exit $?
         fi
-        echo "go-test.sh: running ${db} integration suite across ${db_workers} parallel isolated DB worker(s) (${_total_units} unit(s))" >&2
+        echo "go-test.sh: running ${db} integration suite across ${db_workers} dynamic-queue DB worker(s) (${_total_units} unit(s))" >&2
         multi_tmp="$(mktemp -d "${TMPDIR:-/tmp}/enact-db-workers.XXXXXX")"
         trap 'rm -rf "${multi_tmp}"' EXIT
+        # Order known heaviest packages first (LPT) so they launch at t=0 instead of at the tail.
+        _unit_prio() {
+            case "$1" in
+                *pkg/tests/apis/iam/user*) echo 0 ;;
+                *pkg/tests/apis/dashboard/integration*) echo 1 ;;
+                *pkg/storage/unified/testing*) echo 2 ;;
+                *pkg/storage/unified/resource*) echo 3 ;;
+                *pkg/tests/api/alerting*|*pkg/tests/apis/alerting*) echo 4 ;;
+                *pkg/services/ngalert*) echo 5 ;;
+                *pkg/api|*pkg/api/*) echo 6 ;;
+                *) echo 9 ;;
+            esac
+        }
+        : >"${multi_tmp}/queue.raw"
+        if [[ "${has_named}" -eq 1 ]]; then
+            for item in "${whole[@]}"; do printf '%s\tW\t%s\n' "$(_unit_prio "${item}")" "${item}" >>"${multi_tmp}/queue.raw"; done
+            for item in "${partial[@]}"; do printf '%s\tP\t%s\n' "$(_unit_prio "${item}")" "${item}" >>"${multi_tmp}/queue.raw"; done
+        else
+            for item in "${packages[@]}"; do printf '%s\tW\t%s\n' "$(_unit_prio "${item}")" "${item}" >>"${multi_tmp}/queue.raw"; done
+        fi
+        LC_ALL=C sort -s -t $'\t' -k1,1n "${multi_tmp}/queue.raw" | cut -f2- >"${multi_tmp}/queue.txt"
+        echo 0 >"${multi_tmp}/queue.idx"
         w_pids=()
         for (( w = 1; w <= db_workers; w++ )); do
-            w_whole=()
-            w_partial=()
-            if [[ "${has_named}" -eq 1 ]]; then
-                for (( i = 0; i < ${#whole[@]}; i++ )); do
-                    (( i % db_workers == w - 1 )) && w_whole+=("${whole[i]}")
-                done
-                for (( i = 0; i < ${#partial[@]}; i++ )); do
-                    (( (i + ${#whole[@]}) % db_workers == w - 1 )) && w_partial+=("${partial[i]}")
-                done
-            else
-                for (( i = 0; i < ${#packages[@]}; i++ )); do
-                    (( i % db_workers == w - 1 )) && w_whole+=("${packages[i]}")
-                done
-            fi
             (
                 w_start="$(date +%s)"
+                w_count=0
                 if [[ "${db}" == postgres ]]; then
                     export POSTGRES_DB="grafanatest_${w}"
                     export PGVECTOR_TEST_DB="host=${POSTGRES_HOST:-127.0.0.1} port=${POSTGRES_PORT} dbname=grafana_vectors_${w} user=grafanatest password=grafanatest sslmode=disable"
                 else
                     export MYSQL_DB="grafana_tests_${w}"
                 fi
-                echo "[db-worker ${w}/${db_workers}] start (${#w_whole[@]} whole, ${#w_partial[@]} partial)" >&2
                 w_rc=0
-                if [[ ${#w_whole[@]} -gt 0 ]]; then
-                    go test -vet=off -count=1 -p=1 ${go_json_flag[@]+"${go_json_flag[@]}"} ${ENACT_TEST_VERBOSE:+-v} -timeout=12m -run '^TestIntegration' -skip "${skip}" "${w_whole[@]}" 9>&- || w_rc=$?
-                fi
-                if [[ ${#w_partial[@]} -gt 0 ]]; then
-                    run_named_chunks "9" go test -vet=off -count=1 -p=1 ${go_json_flag[@]+"${go_json_flag[@]}"} ${ENACT_TEST_VERBOSE:+-v} -timeout=12m -skip "${skip}" -- "${w_partial[@]}" || w_rc=$?
-                fi
+                while true; do
+                    line="$(
+                        exec 8>>"${multi_tmp}/queue.lock"
+                        flock 8
+                        idx="$(cat "${multi_tmp}/queue.idx")"
+                        next=$((idx + 1))
+                        echo "${next}" >"${multi_tmp}/queue.idx"
+                        sed -n "${next}p" "${multi_tmp}/queue.txt"
+                    )"
+                    [[ -n "${line}" ]] || break
+                    kind="${line%%$'\t'*}"
+                    item="${line#*$'\t'}"
+                    u_start="$(date +%s)"
+                    u_rc=0
+                    if [[ "${kind}" == W ]]; then
+                        go test -vet=off -count=1 -p=1 ${go_json_flag[@]+"${go_json_flag[@]}"} ${ENACT_TEST_VERBOSE:+-v} -timeout=12m -run '^TestIntegration' -skip "${skip}" "${item}" 9>&- || u_rc=$?
+                    else
+                        run_named_chunks "9" go test -vet=off -count=1 -p=1 ${go_json_flag[@]+"${go_json_flag[@]}"} ${ENACT_TEST_VERBOSE:+-v} -timeout=12m -skip "${skip}" -- "${item}" || u_rc=$?
+                    fi
+                    u_end="$(date +%s)"
+                    w_count=$((w_count + 1))
+                    (( u_rc != 0 )) && w_rc="${u_rc}"
+                    echo "[db-worker ${w}/${db_workers}] unit=${item} rc=${u_rc} dur=$((u_end - u_start))s" >&2
+                done
                 w_end="$(date +%s)"
-                echo "[db-worker ${w}/${db_workers}] done (rc=${w_rc}, $((w_end - w_start))s)" >&2
+                echo "[db-worker ${w}/${db_workers}] done (units=${w_count}, rc=${w_rc}, $((w_end - w_start))s)" >&2
                 exit "${w_rc}"
             ) >"${multi_tmp}/w${w}.out" &
             w_pids+=("$!")
