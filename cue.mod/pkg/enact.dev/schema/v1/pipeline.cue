@@ -458,6 +458,15 @@ package schema
 	// protected default-branch pushes update this pointer automatically unless
 	// `vars.ENACT_GO_CACHE_PACKS_WRITER_DISABLE == 'true'`.
 	go_cacheprog_pack_default?: string
+	// Experimental: opt-in R2 streaming packfile cache for Go modules (`enact ci cache-pack`).
+	// Off by default; off generates byte-identical workflows. Requires `ci.publish_environment`,
+	// `ci.remote_cache.secrets.endpoint`, `ci.remote_cache.public_url`, and an eligible
+	// GitHub-hosted Linux Go worker. Publishes to the keyless `public_url` endpoint — enable
+	// ONLY for public Go module dependencies.
+	go_mod_pack?: bool
+	// With `go_mod_pack: true`, selects whether to pack `$GOMODCACHE/cache/download` only
+	// (`"download"`, default) or full `$GOMODCACHE` (`"full"`) for live canary A/B testing.
+	go_mod_pack_mode?: "download" | "full"
 }
 
 // Dedicated ephemeral PR-only remote cache bucket configuration (`ci.remote_cache.pr`).

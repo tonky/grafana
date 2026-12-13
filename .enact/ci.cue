@@ -85,6 +85,8 @@ pipeline: schema.#Pipeline & {
 			go_cacheprog_packs:        true
 			go_cacheprog_pack_base:    true
 			go_cacheprog_pack_default: "protected-v2-clean"
+			go_mod_pack:               true
+			go_mod_pack_mode:          "download"
 			go_cacheprog_pack_env_aliases: {
 				".enact/env/pg/enve.cue":    ".enact/env/go/enve.cue"
 				".enact/env/mysql/enve.cue": ".enact/env/go/enve.cue"
