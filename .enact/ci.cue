@@ -37,7 +37,7 @@ pipeline: schema.#Pipeline & {
 		include: [".enact", "cue.mod", "enve.cue", "enve.lock", "helpers"]
 		// Per-revision generated integration test inventory: excluded from component change
 		// matching so parent->child inventory diffs never trigger `root` in Detect.
-		ignore: [".enact/go_integration_inventory.cue"]
+		ignore: [".enact/go_integration_inventory.cue", "helpers/warm-go-cache.sh"]
 	}
 	services: grafana.services
 	caches: "catalog-plugins-data": {
@@ -47,7 +47,7 @@ pipeline: schema.#Pipeline & {
 		version: "1"
 		used_by: {
 			components: ["e2e"]
-			jobs:       [J.build]
+			jobs:       ["build-catalog-plugins"]
 		}
 	}
 	// CI's matrix jobs install the pnpm workspace (pnpm-lock.yaml) before the frontend's tasks.

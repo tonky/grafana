@@ -47,7 +47,7 @@ profiles: dev: schema.#Profile & {
 			package: pkgs.postgresql_17
 			extensions: [{pname: "pgvector", attr: "postgresql17Packages.pgvector"}]
 			port:    5442
-			command: "postgres -D \"$DATA_DIR\" -k \"$SOCKET_DIR\" -p $PORT -c max_connections=200 -c fsync=off -c full_page_writes=off -c synchronous_commit=off"
+			command: "postgres -D \"$DATA_DIR\" -k \"$SOCKET_DIR\" -p $PORT -c max_connections=200 -c fsync=off -c full_page_writes=off -c synchronous_commit=off -c autovacuum=off -c shared_buffers=256MB -c wal_level=minimal -c max_wal_senders=0"
 			lifecycle: postStart: "helpers/postgres-setup.sh $PORT"
 		}
 		// devenv/docker/blocks/mysql_tests; shared tablespace + nosync avoids per-table DDL fsyncs.
@@ -57,7 +57,7 @@ profiles: dev: schema.#Profile & {
 		// --innodb-redo-log-capacity=256M eliminates MY-014084/MY-014089 log_checkpointer stalls (2-4x faster integration packages).
 		mysql: {
 			port:    3316
-			command: "mysqld --no-defaults --datadir=\"$DATA_DIR\" --port=$PORT --socket=\"$SOCKET_DIR/mysql.sock\" --pid-file=\"$DATA_DIR/mysqld.pid\" --mysqlx=OFF --bind-address=127.0.0.1 --max-connections=500 --performance-schema=OFF --table-open-cache=256 --innodb-redo-log-capacity=256M --innodb-flush-log-at-trx-commit=0 --innodb-doublewrite=0 --innodb-flush-method=nosync --innodb-file-per-table=0 --skip-log-bin"
+			command: "mysqld --no-defaults --datadir=\"$DATA_DIR\" --port=$PORT --socket=\"$SOCKET_DIR/mysql.sock\" --pid-file=\"$DATA_DIR/mysqld.pid\" --mysqlx=OFF --bind-address=127.0.0.1 --skip-name-resolve --max-connections=500 --performance-schema=OFF --table-open-cache=256 --innodb-buffer-pool-size=512M --innodb-redo-log-capacity=256M --innodb-flush-log-at-trx-commit=0 --innodb-doublewrite=0 --innodb-flush-method=nosync --innodb-file-per-table=0 --skip-log-bin"
 			lifecycle: postStart: "helpers/mysql-setup.sh $PORT"
 		}
 	}
