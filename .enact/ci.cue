@@ -84,6 +84,10 @@ pipeline: schema.#Pipeline & {
 			go_cacheprog_canary_only: true
 			go_cacheprog_packs:       true
 			go_cacheprog_pack_base:   true
+			go_cacheprog_pack_env_aliases: {
+				".enact/env/pg/enve.cue":    ".enact/env/go/enve.cue"
+				".enact/env/mysql/enve.cue": ".enact/env/go/enve.cue"
+			}
 			pr: {
 				secrets: {
 					bucket:            "R2_PR_BUCKET"
