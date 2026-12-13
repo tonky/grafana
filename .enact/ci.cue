@@ -83,6 +83,7 @@ pipeline: schema.#Pipeline & {
 			go_cacheprog:             true
 			go_cacheprog_canary_only: true
 			go_cacheprog_packs:       true
+			go_cacheprog_pack_base:   true
 			pr: {
 				secrets: {
 					bucket:            "R2_PR_BUCKET"
