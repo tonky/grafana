@@ -1,4 +1,4 @@
-import { act, render, screen } from '@testing-library/react';
+import { act, render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 
 import {
@@ -167,7 +167,9 @@ describe('DataSourceDropdown', () => {
 
       await user.keyboard('foobarbaz'); //Search for a DS that should not exist
 
-      expect(await screen.findByText('No data sources found')).toBeInTheDocument();
+      // The visible empty state is a <p>; SearchStatus repeats the text in a live region 500ms after the last change.
+      expect(await screen.findByText('No data sources found', { selector: 'p' })).toBeInTheDocument();
+      await waitFor(() => expect(screen.getByRole('status')).toHaveTextContent('No data sources found'));
     });
 
     it('should call the onChange handler with the correct datasource', async () => {
@@ -234,6 +236,8 @@ describe('DataSourceDropdown with virtualized list', () => {
 
     await user.keyboard('nonexistent-datasource-xyz');
 
-    expect(await screen.findByText('No data sources found')).toBeInTheDocument();
+    // The visible empty state is a <p>; SearchStatus repeats the text in a live region 500ms after the last change.
+    expect(await screen.findByText('No data sources found', { selector: 'p' })).toBeInTheDocument();
+    await waitFor(() => expect(screen.getByRole('status')).toHaveTextContent('No data sources found'));
   });
 });
