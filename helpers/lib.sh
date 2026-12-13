@@ -141,14 +141,18 @@ go_foreign_modules() {
 }
 
 # Dynamic isolated DB worker count for Postgres/MySQL integration shards:
-# N = max(2, effective_cpus - 1) on >= 2 vCPU (leaves 1 core for DB + infra on 4c+),
-# 1 on 1 vCPU. Respects cgroup v2 cpu.max and ENACT_WORKER_CPUS; overridable via ENACT_DB_WORKERS.
+# - 1 vCPU: 1 worker
+# - 2 vCPU (self-hosted c2m6g): 2 workers (Postgres & MySQL)
+# - 4+ vCPU (e.g. hosted ubuntu-26.04): 4 workers for Postgres (5w doubles PG RSS & spikes conns),
+#   3 workers for MySQL (mysqld hits single-server lock/CPU ceiling above 3w).
+# Respects cgroup v2 cpu.max and ENACT_WORKER_CPUS; overridable via ENACT_DB_WORKERS.
 detect_db_workers() {
+    local db="${1:-}"
     if [[ -n "${ENACT_DB_WORKERS:-}" && "${ENACT_DB_WORKERS}" =~ ^[0-9]+$ && "${ENACT_DB_WORKERS}" -ge 1 ]]; then
         echo "${ENACT_DB_WORKERS}"
         return 0
     fi
-    local host_cpus cg_cpus quota period env_cpus n
+    local host_cpus cg_cpus quota period env_cpus n max_w
     host_cpus="$(nproc 2>/dev/null || sysctl -n hw.ncpu 2>/dev/null || echo 2)"
     cg_cpus="${host_cpus}"
     if [[ -r /sys/fs/cgroup/cpu.max ]]; then
@@ -165,10 +169,17 @@ detect_db_workers() {
     fi
     if (( cg_cpus <= 1 )); then
         echo 1
-    else
-        n=$(( cg_cpus - 1 ))
-        (( n < 2 )) && n=2
-        echo "${n}"
+        return 0
     fi
+    if [[ "${db}" == mysql ]]; then
+        max_w=3
+        n=$(( cg_cpus - 1 ))
+    else
+        max_w=4
+        n="${cg_cpus}"
+    fi
+    (( n < 2 )) && n=2
+    (( n > max_w )) && n="${max_w}"
+    echo "${n}"
 }
 
