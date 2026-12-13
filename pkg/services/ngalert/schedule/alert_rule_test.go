@@ -111,51 +111,69 @@ func TestAlertRule(t *testing.T) {
 			}
 		})
 		t.Run("eval should drop any concurrent sending to evalCh", func(t *testing.T) {
-			ruleSpec := gen.GenerateRef()
-			r := blankRuleForTests(context.Background(), ruleSpec.GetKeyWithGroup())
-			time1 := time.UnixMilli(rand.Int63n(math.MaxInt64))
-			time2 := time.UnixMilli(rand.Int63n(math.MaxInt64))
-			resultCh1 := make(chan evalResponse)
-			resultCh2 := make(chan evalResponse)
-			data := &Evaluation{
-				scheduledAt: time1,
-				rule:        ruleSpec,
-				folderTitle: util.GenerateShortUID(),
-			}
-			data2 := &Evaluation{
-				scheduledAt: time2,
-				rule:        data.rule,
-				folderTitle: data.folderTitle,
-			}
-			wg := sync.WaitGroup{}
-			wg.Add(1)
-			go func() {
-				wg.Done()
-				result, dropped := r.Eval(data)
-				wg.Done()
-				resultCh1 <- evalResponse{result, dropped}
-			}()
-			wg.Wait()
-			wg.Add(2) // one when time1 is sent, another when go-routine for time2 has started
-			go func() {
-				wg.Done()
-				result, dropped := r.Eval(data2)
-				resultCh2 <- evalResponse{result, dropped}
-			}()
-			wg.Wait() // at this point tick 1 has already been dropped
-			select {
-			case ctx := <-r.evalCh:
-				require.Equal(t, time2, ctx.scheduledAt)
-				result := <-resultCh1
+			// Run inside a synctest bubble so that the second Eval starts only after the first one is durably
+			// blocked sending to evalCh. With plain goroutines both Eval calls could pass the non-blocking drain
+			// before either parked to send, and the test deadlocked waiting for Eval 1 to return.
+			synctest.Test(t, func(t *testing.T) {
+				ruleSpec := gen.GenerateRef()
+				r := blankRuleForTests(t.Context(), ruleSpec.GetKeyWithGroup())
+				t.Cleanup(func() { r.Stop(nil) })
+				time1 := time.UnixMilli(rand.Int63n(math.MaxInt64))
+				time2 := time.UnixMilli(rand.Int63n(math.MaxInt64))
+				// Buffered so the evaluator goroutines never block on reporting and always exit on cleanup.
+				resultCh1 := make(chan evalResponse, 1)
+				resultCh2 := make(chan evalResponse, 1)
+				data := &Evaluation{
+					scheduledAt: time1,
+					rule:        ruleSpec,
+					folderTitle: util.GenerateShortUID(),
+				}
+				data2 := &Evaluation{
+					scheduledAt: time2,
+					rule:        data.rule,
+					folderTitle: data.folderTitle,
+				}
+				go func() {
+					result, dropped := r.Eval(data)
+					resultCh1 <- evalResponse{result, dropped}
+				}()
+				synctest.Wait() // Eval 1 is blocked sending time1 to evalCh
+				select {
+				case <-resultCh1:
+					t.Fatal("Eval 1 returned before anything received from evalCh")
+				default:
+				}
+				go func() {
+					result, dropped := r.Eval(data2)
+					resultCh2 <- evalResponse{result, dropped}
+				}()
+				synctest.Wait() // Eval 2 drained time1 (releasing Eval 1) and is blocked sending time2
+
+				var result evalResponse
+				select {
+				case result = <-resultCh1:
+				default:
+					t.Fatal("Eval 1 did not return after Eval 2 drained its message")
+				}
 				require.True(t, result.success)
 				require.Nilf(t, result.droppedEval, "expected no dropped evaluations but got one")
-				result = <-resultCh2
+
+				select {
+				case ctx := <-r.evalCh:
+					require.Equal(t, time2, ctx.scheduledAt)
+				default:
+					t.Fatal("No message was received on eval channel")
+				}
+				synctest.Wait()
+				select {
+				case result = <-resultCh2:
+				default:
+					t.Fatal("Eval 2 did not return after its message was received")
+				}
 				require.True(t, result.success)
-				require.NotNil(t, result.droppedEval, "expected no dropped evaluations but got one")
+				require.NotNil(t, result.droppedEval, "expected a dropped evaluation but got none")
 				require.Equal(t, time1, result.droppedEval.scheduledAt)
-			case <-time.After(5 * time.Second):
-				t.Fatal("No message was received on eval channel")
-			}
+			})
 		})
 		t.Run("eval should exit when context is cancelled", func(t *testing.T) {
 			ruleSpec := gen.GenerateRef()
