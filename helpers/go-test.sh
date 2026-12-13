@@ -380,7 +380,11 @@ case "${suite}" in
             run_whole_go_test "${lock_fd}" -vet=off -count=1 "$@" ${ENACT_TEST_VERBOSE:+-v} -timeout=12m -run '^TestIntegration' -skip "${skip}" "${packages[@]}"
         }
         if [[ "${db}" == sqlite ]]; then
-            run_integration ""
+            # Cap package parallelism to max(1, nproc - 1) to reduce CPU/IO contention
+            # and SQLITE_BUSY races during concurrent Grafana test server migrations.
+            sqlite_cpus="$(nproc 2>/dev/null || sysctl -n hw.ncpu 2>/dev/null || echo 2)"
+            sqlite_p=$(( sqlite_cpus > 1 ? sqlite_cpus - 1 : 1 ))
+            run_integration "" "-p=${sqlite_p}"
             exit $?
         fi
         # Compile first, as upstream does, so the turn at the database is the tests' alone.

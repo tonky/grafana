@@ -560,6 +560,19 @@ pipeline: {
 					{name: "k8s-codegen", command: "helpers/k8s-codegen.sh {changed_files}", filter: {include: ["pkg/apis/**", "pkg/apimachinery/apis/**", "pkg/generated/**", "apps/*/pkg/{apis,generated}/**", "apps/alerting/*/pkg/{apis,generated}/**", "apps/*/kinds/**", "apps/alerting/*/kinds/**"], on_empty: "skip"}, timeout: "15m"},
 				]
 			}
+			jobs: build: {
+				worker:      "github"
+				arch:        "x86_64"
+				arch_reason: "share x86_64 bin/grafana across hosted e2e:test shards without cross-arch cache misses"
+				services:    false
+				resources:   {cpus: 4, memory_mb: 6144}
+				outputs: {
+					paths:   ["bin/grafana"]
+					key:     ["go.mod", "go.sum", "go.work", "go.work.sum", "Makefile", "embed.go", "apps/**", "cue.mod/**", "kinds/**", "pkg/**", "public/app/plugins/gen.go", "public/app/plugins/**/plugin.json"]
+					exclude: ["**/*_test.go"]
+				}
+				tasks: [{command: "make build-go", timeout: "30m"}]
+			}
 			jobs: test: {pr_pass_reuse: true, tasks: [{command: "helpers/go-test.sh backend {shard_index} {shard_total} @{targets_file}", timeout: "45m"}]}
 			target_scope: {
 				fallback:           "none"
@@ -739,6 +752,7 @@ pipeline: {
 				"scripts/tests/**",
 				"apps/shorturl/plugin/src/**",
 				"helpers/frontend-typecheck.sh",
+				"helpers/e2e-build-frontend.sh",
 			]
 			depends_on: ["js-root", "@grafana/alerting", "@grafana/api-clients", "@grafana/data", "@grafana/e2e-selectors", "@grafana/flamegraph", "@grafana/i18n", "@grafana/o11y-ds-frontend", "@grafana/runtime", "@grafana/schema", "@grafana/sql", "@grafana/ui", "@grafana/test-utils"]
 			workspace_scope: include: list.Concat([eslintLintIncludes, [
@@ -767,6 +781,19 @@ pipeline: {
 					{command: "helpers/frontend-typecheck.sh", timeout: "30m"},
 					{name: "typecheck:smoke", command: "pnpm run typecheck:smoke", filter: {include: ["public/app/core/journeys/__smoke__/**/*.ts", "public/app/core/journeys/*.smoke.ts"], on_empty: "skip"}, timeout: "5m"},
 				]
+			}
+			jobs: build: {
+				worker:      "github"
+				arch:        "x86_64"
+				arch_reason: "share x86_64 frontend bundles across hosted e2e:test shards without cross-arch cache misses"
+				services:    false
+				resources:   {cpus: 4, memory_mb: 7168}
+				outputs: {
+					paths:   ["public/build", "public/build-swagger", "public/app/plugins/datasource/*/dist"]
+					key:     ["package.json", "pnpm-lock.yaml", "pnpm-workspace.yaml", "tsconfig.json", "nx.json", "project.json", ".browserslistrc", "LICENSE", "patches/**", "packages/**", "public/**", "scripts/**", "helpers/e2e-build-frontend.sh"]
+					exclude: ["**/*.test.{ts,tsx,js,jsx}", "**/*.stories.{ts,tsx}"]
+				}
+				tasks: [{command: "helpers/e2e-build-frontend.sh", timeout: "30m"}]
 			}
 			jobs: test:       {pr_pass_reuse: true, tasks: [{command: "helpers/jest.sh . {shard_index} {shard_total} \(frontendTests) -- @{targets_file}", timeout: "45m"}]}
 			recorder:         "own_linux"
@@ -825,25 +852,27 @@ pipeline: {
 		e2e: {
 			title: "End-to-end tests (Playwright)", kind: "verification", domain: "verification", root: "e2e-playwright"
 			environment_file: ".enact/env/e2e/enve.cue"
-			watch_paths: [".enact/env/e2e/**", "e2e-playwright/**", "playwright.config.ts", "playwright.storybook.config.ts", "helpers/playwright.sh", "helpers/e2e-build.sh"]
+			watch_paths: [".enact/env/e2e/**", "e2e-playwright/**", "playwright.config.ts", "playwright.storybook.config.ts", "helpers/playwright.sh", "helpers/e2e-build.sh", "helpers/e2e-build-plugins.sh"]
 			depends_on:  ["backend", "frontend", "@grafana-plugins/grafana-azure-monitor-datasource", "@grafana-plugins/grafana-testdata-datasource", "@grafana-plugins/graphite"]
 			resources:   {cpus: 4, memory_mb: 3584}
 			shards:      20
 			jobs: {
 				lint: (frontendLint & {_up: "../", _mem_mb: 1024}).out
-				build: {
+				"build-catalog-plugins": {
 					environment_file: ".enact/env/go-js/enve.cue"
+					worker:           "github"
 					arch:             "x86_64"
-					arch_reason:      "share x86_64 e2e:build outputs across ibp8/l7/github without cross-arch cache misses"
-					services:         false, resources: {cpus: 4, memory_mb: 6144}
+					arch_reason:      "share x86_64 catalog and test plugins across hosted e2e:test shards without cross-arch cache misses"
+					services:         false
+					resources:        {cpus: 4, memory_mb: 4096}
 					outputs: {
-						paths:   ["bin/grafana", "public/build", "public/build-swagger", "public/app/plugins/datasource/*/dist", "e2e-playwright/test-plugins/*/dist", "data/plugins-bundled"]
-						key:     ["package.json", "pnpm-lock.yaml", "pnpm-workspace.yaml", "go.mod", "go.sum", "go.work", "go.work.sum", "Makefile", "embed.go", "tsconfig.json", "nx.json", "project.json", ".browserslistrc", "LICENSE", "patches/**", "apps/**", "cue.mod/**", "kinds/**", "packages/**", "pkg/**", "public/**", "scripts/**", "e2e-playwright/test-plugins/**", "helpers/e2e-build.sh"]
-						exclude: ["**/*_test.go", "**/*.test.{ts,tsx,js,jsx}", "**/*.stories.{ts,tsx}"]
+						paths:   ["e2e-playwright/test-plugins/*/dist", "data/plugins-bundled"]
+						key:     ["package.json", "pnpm-lock.yaml", "pnpm-workspace.yaml", "Makefile", "scripts/download-catalog-plugins.sh", "scripts/catalog-plugins-defaults", "e2e-playwright/test-plugins/**", "helpers/e2e-build-plugins.sh"]
+						exclude: ["**/*.test.{ts,tsx,js,jsx}", "**/*.stories.{ts,tsx}"]
 					}
-					tasks: [{command: "../helpers/e2e-build.sh", timeout: "40m"}]
+					tasks: [{command: "../helpers/e2e-build-plugins.sh", timeout: "20m"}]
 				}
-				test: {technology: "typescript", worker: "github", needs: ["build"], pr_pass_reuse: true, tasks: [{command: "../helpers/playwright.sh {shard_index} {shard_total} {relative_targets}", timeout: "45m"}]}
+				test: {technology: "typescript", worker: "github", needs: ["backend:build", "frontend:build", "build-catalog-plugins"], pr_pass_reuse: true, tasks: [{command: "../helpers/playwright.sh {shard_index} {shard_total} {relative_targets}", timeout: "45m"}]}
 			}
 			workspace_scope: {
 				include:              ["e2e-playwright", "playwright.config.ts", "playwright.storybook.config.ts", "conf", "devenv", "emails", "public", "packages", "scripts", "pkg", "apps", "kinds", "embed.go", "Makefile", "go.mod", "go.sum", "go.work", "go.work.sum"]

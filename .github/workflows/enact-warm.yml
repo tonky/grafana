@@ -1847,6 +1847,7 @@ jobs:
           .enact/env/e2e
           helpers/playwright.sh
           helpers/e2e-build.sh
+          helpers/e2e-build-plugins.sh
           docs/sources/visualizations/panels-visualizations/query-transform-data/transform-data/index.md
           pkg/services/featuremgmt
           public/app
@@ -1855,6 +1856,7 @@ jobs:
           public/test
           scripts/tests
           helpers/frontend-typecheck.sh
+          helpers/e2e-build-frontend.sh
           scripts/modowners
           .golangci.yml
           pkg/ruleguard.rules.go
@@ -2243,6 +2245,7 @@ jobs:
           .enact/env/e2e
           helpers/playwright.sh
           helpers/e2e-build.sh
+          helpers/e2e-build-plugins.sh
           docs/sources/visualizations/panels-visualizations/query-transform-data/transform-data/index.md
           pkg/services/featuremgmt
           public/app
@@ -2251,6 +2254,7 @@ jobs:
           public/test
           scripts/tests
           helpers/frontend-typecheck.sh
+          helpers/e2e-build-frontend.sh
           scripts/modowners
           .golangci.yml
           pkg/ruleguard.rules.go
@@ -3155,6 +3159,7 @@ jobs:
           .enact/env/e2e
           helpers/playwright.sh
           helpers/e2e-build.sh
+          helpers/e2e-build-plugins.sh
           docs/sources/visualizations/panels-visualizations/query-transform-data/transform-data/index.md
           pkg/services/featuremgmt
           public/app
@@ -3163,6 +3168,7 @@ jobs:
           public/test
           scripts/tests
           helpers/frontend-typecheck.sh
+          helpers/e2e-build-frontend.sh
           scripts/modowners
           .golangci.yml
           pkg/ruleguard.rules.go
@@ -3533,6 +3539,7 @@ jobs:
           .enact/env/e2e
           helpers/playwright.sh
           helpers/e2e-build.sh
+          helpers/e2e-build-plugins.sh
           docs/sources/visualizations/panels-visualizations/query-transform-data/transform-data/index.md
           pkg/services/featuremgmt
           public/app
@@ -3541,6 +3548,7 @@ jobs:
           public/test
           scripts/tests
           helpers/frontend-typecheck.sh
+          helpers/e2e-build-frontend.sh
           scripts/modowners
           .golangci.yml
           pkg/ruleguard.rules.go
