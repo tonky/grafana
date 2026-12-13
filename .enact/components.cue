@@ -571,7 +571,7 @@ pipeline: {
 					key:     ["go.mod", "go.sum", "go.work", "go.work.sum", "Makefile", "embed.go", "apps/**", "cue.mod/**", "kinds/**", "pkg/**", "public/app/plugins/gen.go", "public/app/plugins/**/plugin.json"]
 					exclude: ["**/*_test.go"]
 				}
-				tasks: [{command: "make build-go", timeout: "30m"}]
+				tasks: [{command: "make build-go GO_BUILD_TRIMPATH_FLAG=", timeout: "30m"}]
 			}
 			jobs: test: {pr_pass_reuse: true, tasks: [{command: "helpers/go-test.sh backend {shard_index} {shard_total} @{targets_file}", timeout: "45m"}]}
 			target_scope: {
@@ -859,6 +859,7 @@ pipeline: {
 			jobs: {
 				lint: (frontendLint & {_up: "../", _mem_mb: 1024}).out
 				"build-catalog-plugins": {
+					technology:       "typescript"
 					environment_file: ".enact/env/go-js/enve.cue"
 					worker:           "github"
 					arch:             "x86_64"

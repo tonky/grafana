@@ -14,8 +14,12 @@ catalog_plugins_digest() {
     } | python3 -c 'import hashlib, sys; print(hashlib.sha256(sys.stdin.buffer.read()).hexdigest())'
 }
 
-goos="$(go env GOOS)"
-goarch="$(go env GOARCH)"
+goos="$(uname -s | tr '[:upper:]' '[:lower:]')"
+case "$(uname -m)" in
+    x86_64|amd64) goarch="amd64" ;;
+    aarch64|arm64) goarch="arm64" ;;
+    *) goarch="$(uname -m)" ;;
+esac
 platform_stamp="data/plugins-bundled/.platform-${goos}-${goarch}.stamp"
 digest_stamp="data/plugins-bundled/.enact-catalog-digest"
 expected_digest="$(catalog_plugins_digest "${goos}" "${goarch}")"
