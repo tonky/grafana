@@ -439,6 +439,12 @@ package schema
 	// the helper's L1 before Go runs (per-object path on any refusal; no new `ci.yml` input).
 	// Off by default; off generates byte-identical workflows.
 	go_cacheprog_packs?: bool
+	// Experimental, with `go_cacheprog_packs: true`: the protected named Base writer.
+	// `enact-warm.yml` gains a dispatch-only `pack-go-base` job (input `go_cache_pack_base`
+	// naming the v2 pointer) that runs a v2-aware no-op, restores an exact-identity parent,
+	// warms the full roster in pack-capture mode (no remote, no v1 uploads) and publishes a
+	// v2 Base directly. Off by default; off generates byte-identical workflows.
+	go_cacheprog_pack_base?: bool
 }
 
 // Dedicated ephemeral PR-only remote cache bucket configuration (`ci.remote_cache.pr`).

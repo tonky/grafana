@@ -130,10 +130,10 @@ jobs:
       run: |
         set -euo pipefail
         case "$(uname -m)" in
-          aarch64|arm64) P=linux-aarch64; S_enact="98e58997211810ec7377380160eba7c4367e30d01ac5e1420f134cb071440253"; S_enve="ff69a7cda4c0a1556ece20cff3620d755409d639a6a624c7691b8e0c7c58fc04"; S_loader="611823190b4093b951d72e8d5da616ac8201eaf754624ee44177b84836d9b620" ;;
-          *) P=linux-x86_64; S_enact="d69a45c5045e70409afb2df332480baa83c8b27c33e6ff53353947d8484cfacf"; S_enve="7d0a340510538d9119551ab8a7257dc3584c8ce6b017e1133ca880aa1bcd346d"; S_loader="0452825672641653ff073825c64785be62442ea0e92844b89e2db71226c874ef" ;;
+          aarch64|arm64) P=linux-aarch64; S_enact="39c16a638987113d9797931283ec78e983500b68354a97a68c0187839a797343"; S_enve="ff69a7cda4c0a1556ece20cff3620d755409d639a6a624c7691b8e0c7c58fc04"; S_loader="cfd682a5ea29ca8b294f0159ae42a907354a3db23cda520cf7f4cc692f94a89e" ;;
+          *) P=linux-x86_64; S_enact="4699ed2068afa0e9ae3ca1b537fe013b8a3c59edac1f8f0123d949ac9cc31b4d"; S_enve="7d0a340510538d9119551ab8a7257dc3584c8ce6b017e1133ca880aa1bcd346d"; S_loader="6f8f641c90c918c6881f93d01dfeea9d0594e0d606289837d21f90ba6efb2171" ;;
         esac
-        tag="enact-bin-26ed91b86848a75e-cb-e21ae1a1dc65"
+        tag="enact-bin-1a9caebaae51f517-cb-e21ae1a1dc65-fast"
         base="https://github.com/tonky/grafana/releases/download/$tag"
         dest="${ENACT_BINARIES_DIR:?}/$P"
         mkdir -p "$dest"
@@ -270,7 +270,7 @@ jobs:
         ENACT_OUTPUTS_PATHS: ${{ matrix.output_paths }}
     - name: Probe the R2 Go Build Cache Pointer
       id: go_cacheprog_probe
-      if: ${{ (contains(matrix.technology, 'go') && runner.environment == 'github-hosted' && matrix.environment_file == '.enact/env/go/enve.cue' && runner.arch == 'X64' && (github.event_name == 'workflow_dispatch' && inputs.go_cache_canary_pointer != '')) && !steps.skip.outputs.hit && steps.outputs-host-recover.outputs.cache-hit != 'true' }}
+      if: ${{ (contains(matrix.technology, 'go') && runner.environment == 'github-hosted' && matrix.environment_file == '.enact/env/go/enve.cue' && runner.arch == 'X64' && ((github.event_name == 'workflow_dispatch' && inputs.go_cache_canary_pointer != '') || (github.event_name == 'workflow_dispatch' && startsWith(inputs.go_cache_prefetch, 'pack:')))) && !steps.skip.outputs.hit && steps.outputs-host-recover.outputs.cache-hit != 'true' }}
       continue-on-error: true
       run: |-
         set -eu
@@ -279,6 +279,7 @@ jobs:
         ENACT_ENVIRONMENT_FILE: ${{ matrix.environment_file || '' }}
         ENACT_GO_CACHE_CANARY_ONLY: "1"
         ENACT_GO_CACHE_INDEX: ${{ runner.temp }}/enact-go-cache-index.bin
+        ENACT_GO_CACHE_PACK_POINTER: ${{ github.event_name == 'workflow_dispatch' && startsWith(inputs.go_cache_prefetch, 'pack:') && inputs.go_cache_prefetch || '' }}
         ENACT_GO_CACHE_POINTER_NAME: ${{ github.event_name == 'workflow_dispatch' && inputs.go_cache_canary_pointer || '' }}
         ENACT_GO_CACHE_PUBLIC_URL: https://grafana-cache.tonky.dev
         ENACT_GO_CACHE_STATS_FILE: ${{ runner.temp }}/enact-go-cacheprog-stats.jsonl
@@ -520,9 +521,22 @@ jobs:
         ENACT_ENVIRONMENT_FILE: ${{ matrix.environment_file || '' }}
         ENACT_GO_CACHE_INDEX: ${{ runner.temp }}/enact-go-cache-index.bin
         ENACT_GO_CACHE_PUBLIC_URL: https://grafana-cache.tonky.dev
+    - name: Restore the R2 Go Build Cache Packs
+      id: go_cacheprog_packs
+      if: ${{ (contains(matrix.technology, 'go') && runner.environment == 'github-hosted' && steps.go_cacheprog_verify.outputs.pack == 'true' && (github.event_name == 'workflow_dispatch' && startsWith(inputs.go_cache_prefetch, 'pack:'))) && !steps.skip.outputs.hit && steps.outputs-host-recover.outputs.cache-hit != 'true' }}
+      continue-on-error: true
+      run: |-
+        set -eu
+        "$(command -v enact)" ci go-cache-pack restore --env-file "$ENACT_ENVIRONMENT_FILE" --pointer "${ENACT_GO_CACHE_PACK_POINTER#pack:}" --go-env-json "$RUNNER_TEMP/enact-go-env.json"
+      env:
+        ENACT_ENVIRONMENT_FILE: ${{ matrix.environment_file || '' }}
+        ENACT_GO_CACHE_DIR: ${{ runner.temp }}/enact-go-cacheprog
+        ENACT_GO_CACHE_PACK_POINTER: ${{ github.event_name == 'workflow_dispatch' && inputs.go_cache_prefetch || '' }}
+        ENACT_GO_CACHE_PUBLIC_URL: https://grafana-cache.tonky.dev
+        ENACT_GO_CACHE_STATS_FILE: ${{ runner.temp }}/enact-go-cacheprog-stats.jsonl
     - name: Restore Go build cache
       id: go_l1_cache_late
-      if: ${{ (contains(matrix.technology, 'go') && steps.runner_caches.outputs.host == '' && hashFiles('**/go.mod', '**/go.sum') != '' && steps.go_cacheprog_probe.outputs.pointer == 'true' && !(steps.go_cacheprog_verify.outputs.ready == 'true')) && !steps.skip.outputs.hit && steps.outputs-host-recover.outputs.cache-hit != 'true' }}
+      if: ${{ (contains(matrix.technology, 'go') && steps.runner_caches.outputs.host == '' && hashFiles('**/go.mod', '**/go.sum') != '' && steps.go_cacheprog_probe.outputs.pointer == 'true' && !(steps.go_cacheprog_verify.outputs.ready == 'true') && !(steps.go_cacheprog_packs.outputs.pack_restore == 'ok')) && !steps.skip.outputs.hit && steps.outputs-host-recover.outputs.cache-hit != 'true' }}
       continue-on-error: true
       uses: actions/cache/restore@v6
       with:
@@ -535,7 +549,7 @@ jobs:
           ${{ runner.os }}-go-
     - name: Enable the Go Cache Helper (GOCACHEPROG)
       id: go_cacheprog
-      if: ${{ (contains(matrix.technology, 'go') && runner.environment == 'github-hosted' && steps.go_cacheprog_verify.outputs.ready == 'true') && !steps.skip.outputs.hit && steps.outputs-host-recover.outputs.cache-hit != 'true' }}
+      if: ${{ (contains(matrix.technology, 'go') && runner.environment == 'github-hosted' && (steps.go_cacheprog_verify.outputs.ready == 'true' || steps.go_cacheprog_packs.outputs.pack_restore == 'ok')) && !steps.skip.outputs.hit && steps.outputs-host-recover.outputs.cache-hit != 'true' }}
       run: |-
         set -eu
         enact_bin="$(command -v enact)"
@@ -544,11 +558,13 @@ jobs:
         echo "GOCACHEPROG=$GOCACHEPROG"
         {
           printf 'GOCACHEPROG=%s\n' "$GOCACHEPROG"
-          printf 'ENACT_GO_CACHE_PUBLIC_URL=%s\n' "$ENACT_GO_CACHE_PUBLIC_URL"
           printf 'ENACT_GO_CACHE_STATS_FILE=%s\n' "$ENACT_GO_CACHE_STATS_FILE"
-          printf 'ENACT_GO_CACHE_INDEX=%s\n' "$ENACT_GO_CACHE_INDEX"
-          if [ -n "${ENACT_GO_CACHE_PREFETCH:-}" ]; then
-            printf 'ENACT_GO_CACHE_PREFETCH=%s\n' "$ENACT_GO_CACHE_PREFETCH"
+          if [ "${ENACT_GO_CACHE_V1:-}" = true ]; then
+            printf 'ENACT_GO_CACHE_PUBLIC_URL=%s\n' "$ENACT_GO_CACHE_PUBLIC_URL"
+            printf 'ENACT_GO_CACHE_INDEX=%s\n' "$ENACT_GO_CACHE_INDEX"
+            if [ -n "${ENACT_GO_CACHE_PREFETCH:-}" ]; then
+              printf 'ENACT_GO_CACHE_PREFETCH=%s\n' "$ENACT_GO_CACHE_PREFETCH"
+            fi
           fi
         } >> "$GITHUB_ENV"
       env:
@@ -556,19 +572,7 @@ jobs:
         ENACT_GO_CACHE_PREFETCH: ${{ github.event_name == 'workflow_dispatch' && inputs.go_cache_canary_pointer != '' && inputs.go_cache_prefetch || '' }}
         ENACT_GO_CACHE_PUBLIC_URL: https://grafana-cache.tonky.dev
         ENACT_GO_CACHE_STATS_FILE: ${{ runner.temp }}/enact-go-cacheprog-stats.jsonl
-    - name: Restore the R2 Go Build Cache Packs
-      id: go_cacheprog_packs
-      if: ${{ (contains(matrix.technology, 'go') && runner.environment == 'github-hosted' && steps.go_cacheprog_verify.outputs.ready == 'true' && (github.event_name == 'workflow_dispatch' && startsWith(inputs.go_cache_prefetch, 'pack:'))) && !steps.skip.outputs.hit && steps.outputs-host-recover.outputs.cache-hit != 'true' }}
-      continue-on-error: true
-      run: |-
-        set -eu
-        "$(command -v enact)" ci go-cache-pack restore --env-file "$ENACT_ENVIRONMENT_FILE" --pointer "${ENACT_GO_CACHE_PACK_POINTER#pack:}" --go-env-json "$RUNNER_TEMP/enact-go-env.json"
-      env:
-        ENACT_ENVIRONMENT_FILE: ${{ matrix.environment_file || '' }}
-        ENACT_GO_CACHE_DIR: ${{ runner.temp }}/enact-go-cacheprog
-        ENACT_GO_CACHE_PACK_POINTER: ${{ github.event_name == 'workflow_dispatch' && inputs.go_cache_prefetch || '' }}
-        ENACT_GO_CACHE_PUBLIC_URL: https://grafana-cache.tonky.dev
-        ENACT_GO_CACHE_STATS_FILE: ${{ runner.temp }}/enact-go-cacheprog-stats.jsonl
+        ENACT_GO_CACHE_V1: ${{ steps.go_cacheprog_verify.outputs.ready == 'true' && steps.go_cacheprog_packs.outputs.pack_restore != 'ok' }}
     - name: Verify Shard Manifest Artifact ID
       id: shard-manifest-check
       if: ${{ (matrix.shard_manifest_digest != '') && !steps.skip.outputs.hit && steps.outputs-host-recover.outputs.cache-hit != 'true' }}
@@ -922,7 +926,7 @@ jobs:
         path: ${{ runner.temp }}/enact-pr-receipts-${{ matrix.task_id }}.json
         retention-days: "1"
     - name: Upload Go Cache Helper Stats [go-cacheprog-stats-${{ matrix.task_id }}]
-      if: ${{ (always() && contains(matrix.technology, 'go') && runner.environment == 'github-hosted' && steps.go_cacheprog_verify.outputs.ready == 'true') && !steps.skip.outputs.hit && steps.outputs-host-recover.outputs.cache-hit != 'true' }}
+      if: ${{ (always() && contains(matrix.technology, 'go') && runner.environment == 'github-hosted' && (steps.go_cacheprog_verify.outputs.ready == 'true' || steps.go_cacheprog_packs.outputs.pack_restore == 'ok')) && !steps.skip.outputs.hit && steps.outputs-host-recover.outputs.cache-hit != 'true' }}
       continue-on-error: true
       uses: actions/upload-artifact@v7
       with:
