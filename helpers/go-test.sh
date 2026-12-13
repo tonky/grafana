@@ -415,7 +415,21 @@ case "${suite}" in
         else
             _total_units="${#packages[@]}"
         fi
-        (( db_workers > _total_units )) && db_workers="${_total_units}"
+        _is_monolith_pkg() {
+            case "$1" in
+                *pkg/tests/apis/iam/user|*pkg/tests/api/alerting|*pkg/tests/apis/dashboard/integration|*pkg/services/authz/zanzana/server|*pkg/storage/unified/testing|*pkg/storage/unified/resource) return 0 ;;
+                *) return 1 ;;
+            esac
+        }
+        _has_monolith=0
+        if [[ "${has_named}" -eq 1 ]]; then
+            for _u in "${whole[@]}"; do _is_monolith_pkg "${_u}" && _has_monolith=1 && break; done
+        else
+            for _u in "${packages[@]}"; do _is_monolith_pkg "${_u}" && _has_monolith=1 && break; done
+        fi
+        if (( _has_monolith == 0 && db_workers > _total_units )); then
+            db_workers="${_total_units}"
+        fi
         if (( db_workers <= 1 )); then
             run_integration "9" -p=1
             exit $?
@@ -436,12 +450,33 @@ case "${suite}" in
                 *) echo 9 ;;
             esac
         }
+        _enqueue_whole() {
+            local item="$1" prio="$2" rel_dir slug bin_path tname count=0
+            if _is_monolith_pkg "${item}"; then
+                rel_dir="${item#github.com/grafana/grafana/}"
+                rel_dir="${rel_dir#./}"
+                slug="$(printf '%s' "${rel_dir}" | tr '/.' '__')"
+                bin_path="${multi_tmp}/${slug}.test"
+                if [[ -d "${rel_dir}" ]] && go test -vet=off -c -o "${bin_path}" "${item}" 9>&- >&2; then
+                    while IFS= read -r tname; do
+                        [[ "${tname}" == TestIntegration* ]] || continue
+                        printf '%s\tT\t%s\t%s\t%s\t%s\n' "${prio}" "${bin_path}" "${rel_dir}" "${item}" "${tname}" >>"${multi_tmp}/queue.raw"
+                        count=$((count + 1))
+                    done < <("${bin_path}" -test.list '^TestIntegration' 2>/dev/null)
+                fi
+                if (( count > 0 )); then
+                    echo "go-test.sh: split monolith ${item} into ${count} per-test queue units" >&2
+                    return 0
+                fi
+            fi
+            printf '%s\tW\t%s\n' "${prio}" "${item}" >>"${multi_tmp}/queue.raw"
+        }
         : >"${multi_tmp}/queue.raw"
         if [[ "${has_named}" -eq 1 ]]; then
-            for item in "${whole[@]}"; do printf '%s\tW\t%s\n' "$(_unit_prio "${item}")" "${item}" >>"${multi_tmp}/queue.raw"; done
+            for item in "${whole[@]}"; do _enqueue_whole "${item}" "$(_unit_prio "${item}")"; done
             for item in "${partial[@]}"; do printf '%s\tP\t%s\n' "$(_unit_prio "${item}")" "${item}" >>"${multi_tmp}/queue.raw"; done
         else
-            for item in "${packages[@]}"; do printf '%s\tW\t%s\n' "$(_unit_prio "${item}")" "${item}" >>"${multi_tmp}/queue.raw"; done
+            for item in "${packages[@]}"; do _enqueue_whole "${item}" "$(_unit_prio "${item}")"; done
         fi
         LC_ALL=C sort -s -t $'\t' -k1,1n "${multi_tmp}/queue.raw" | cut -f2- >"${multi_tmp}/queue.txt"
         echo 0 >"${multi_tmp}/queue.idx"
@@ -468,12 +503,22 @@ case "${suite}" in
                     )"
                     [[ -n "${line}" ]] || break
                     kind="${line%%$'\t'*}"
-                    item="${line#*$'\t'}"
+                    rest="${line#*$'\t'}"
                     u_start="$(date +%s)"
                     u_rc=0
-                    if [[ "${kind}" == W ]]; then
+                    if [[ "${kind}" == T ]]; then
+                        IFS=$'\t' read -r bin_path rel_dir pkg_import tname <<< "${rest}"
+                        item="${pkg_import}::${tname}"
+                        if [[ ${#go_json_flag[@]} -gt 0 ]]; then
+                            ( set -o pipefail; cd "${rel_dir}" && "${bin_path}" -test.v -test.count=1 -test.timeout=12m -test.run "^${tname}\$" -test.skip "${skip}" 9>&- 2>&1 | go tool test2json -t -p "${pkg_import}" ) || u_rc=$?
+                        else
+                            ( cd "${rel_dir}" && "${bin_path}" ${ENACT_TEST_VERBOSE:+-test.v} -test.count=1 -test.timeout=12m -test.run "^${tname}\$" -test.skip "${skip}" 9>&- ) || u_rc=$?
+                        fi
+                    elif [[ "${kind}" == W ]]; then
+                        item="${rest}"
                         go test -vet=off -count=1 -p=1 ${go_json_flag[@]+"${go_json_flag[@]}"} ${ENACT_TEST_VERBOSE:+-v} -timeout=12m -run '^TestIntegration' -skip "${skip}" "${item}" 9>&- || u_rc=$?
                     else
+                        item="${rest}"
                         run_named_chunks "9" go test -vet=off -count=1 -p=1 ${go_json_flag[@]+"${go_json_flag[@]}"} ${ENACT_TEST_VERBOSE:+-v} -timeout=12m -skip "${skip}" -- "${item}" || u_rc=$?
                     fi
                     u_end="$(date +%s)"
