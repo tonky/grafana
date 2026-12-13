@@ -6,7 +6,6 @@ on:
     - enact
   schedule:
   - cron: 0 3 * * 0
-  - cron: 30 3 * * *
   workflow_dispatch:
     inputs:
       go_cache_canary_tag:
@@ -41,7 +40,7 @@ jobs:
     name: Warm the R2 Go Build Cache (X64)
     permissions:
       contents: read
-    if: ${{ always() && (github.event_name == 'push' || github.event_name == 'workflow_dispatch' || github.event_name == 'schedule') && github.ref == format('refs/heads/{0}', github.event.repository.default_branch) && !cancelled() && !failure() && (github.event_name != 'schedule' || github.event.schedule == '30 3 * * *') }}
+    if: ${{ always() && (github.event_name == 'push' || github.event_name == 'workflow_dispatch' || github.event_name == 'schedule') && github.ref == format('refs/heads/{0}', github.event.repository.default_branch) && !cancelled() && !failure() && (github.event_name == 'workflow_dispatch' && (inputs.go_cache_canary_tag != '' || inputs.go_packages != '')) }}
     environment: enact-publisher
     runs-on: ubuntu-26.04
     timeout-minutes: 90
@@ -49,6 +48,21 @@ jobs:
       group: warm-go-r2-linux-x64
       cancel-in-progress: false
     steps:
+    - name: Require a Named Go Cache Canary
+      id: go_r2_named
+      run: |-
+        set -eu
+        named=false
+        if [ -n "$(printf '%s' "${ENACT_WARM_GO_CANARY_TAG:-}${ENACT_WARM_GO_PACKAGES:-}" | tr -d ' \t\r\n')" ]; then
+          named=true
+          echo ">>> Named Go cache canary dispatch: the R2 writer runs (canary-only mode)"
+        else
+          echo "::notice title=R2 Go cache writer skipped::canary-only mode publishes named pointers only; dispatch with go_cache_canary_tag or go_packages"
+        fi
+        echo "named=$named" >> "$GITHUB_OUTPUT"
+      env:
+        ENACT_WARM_GO_CANARY_TAG: ${{ github.event_name == 'workflow_dispatch' && inputs.go_cache_canary_tag || '' }}
+        ENACT_WARM_GO_PACKAGES: ${{ github.event_name == 'workflow_dispatch' && inputs.go_packages || '' }}
     - name: Select Warm Targets
       id: warm_select
       run: |-
@@ -131,7 +145,7 @@ jobs:
         GH_TOKEN: ${{ github.token }}
     - name: Probe Runner Caches
       id: runner_caches
-      if: ${{ steps.warm_select.outputs.go == 'true' }}
+      if: ${{ steps.go_r2_named.outputs.named == 'true' && steps.warm_select.outputs.go == 'true' }}
       run: |
         set -euo pipefail
         host="${ENACT_HOST_CACHE:-}"
@@ -149,7 +163,7 @@ jobs:
         printf 'Host cache: %s\n' "${host:-none}"
     - name: Checkout Repository (sparse) from the Host Mirror
       id: host_checkout
-      if: ${{ steps.runner_caches.outputs.host != '' && steps.warm_select.outputs.go == 'true' }}
+      if: ${{ steps.runner_caches.outputs.host != '' && steps.go_r2_named.outputs.named == 'true' && steps.warm_select.outputs.go == 'true' }}
       continue-on-error: true
       run: |
         set -euo pipefail
@@ -429,7 +443,7 @@ jobs:
           devenv/docker/blocks/postgres_tests
     - name: Checkout Repository (sparse)
       id: sparse_checkout
-      if: ${{ (steps.runner_caches.outputs.host == '' || steps.host_checkout.outcome == 'failure') && steps.warm_select.outputs.go == 'true' }}
+      if: ${{ (steps.runner_caches.outputs.host == '' || steps.host_checkout.outcome == 'failure') && steps.go_r2_named.outputs.named == 'true' && steps.warm_select.outputs.go == 'true' }}
       run: |
         set -euo pipefail
         url="$GITHUB_SERVER_URL/$GITHUB_REPOSITORY"
@@ -677,15 +691,15 @@ jobs:
           devenv/docker/blocks/mysql_tests
           devenv/docker/blocks/postgres_tests
     - name: Fetch enact & enve
-      if: ${{ steps.warm_select.outputs.go == 'true' }}
+      if: ${{ steps.go_r2_named.outputs.named == 'true' && steps.warm_select.outputs.go == 'true' }}
       timeout-minutes: 5
       run: |
         set -euo pipefail
         case "$(uname -m)" in
-          aarch64|arm64) P=linux-aarch64; S_enact="3bad4068b67b33573680e0448af47afd0d87b9fa0e285e8bd2c2d04d141e69d5"; S_enve="ff69a7cda4c0a1556ece20cff3620d755409d639a6a624c7691b8e0c7c58fc04"; S_loader="290563faa2fc993329300ec41d98a41698b591e0ae4487f95ecf5608e1c6a446" ;;
-          *) P=linux-x86_64; S_enact="bf30bca698c21e0aafc5d605749e34c4f5db2ff338682a18ab47cec61ec463f8"; S_enve="7d0a340510538d9119551ab8a7257dc3584c8ce6b017e1133ca880aa1bcd346d"; S_loader="b129a1d7b0d2c867fc39ef9882523a2f51f504019bbf75a3b070013d94979df7" ;;
+          aarch64|arm64) P=linux-aarch64; S_enact="c99903067559e03837fed1f868010d0e75187605687b3e9d4c6f256109f6a23e"; S_enve="ff69a7cda4c0a1556ece20cff3620d755409d639a6a624c7691b8e0c7c58fc04"; S_loader="0ae433cb1112ba3fd2a180bc31cc47ec8d48167c25272ccad686538f3329fc69" ;;
+          *) P=linux-x86_64; S_enact="5af60dbc26e78e423c78777dba27484ae2dc7b28230558cf937f3cba60c98a7f"; S_enve="7d0a340510538d9119551ab8a7257dc3584c8ce6b017e1133ca880aa1bcd346d"; S_loader="0a17721954c012e6d0a1a0b54a7da82bf7e9c1f14b29405fee9dd1bcdd00116e" ;;
         esac
-        tag="enact-bin-267a39aa185effbd-cb-e21ae1a1dc65"
+        tag="enact-bin-15dc966cf10345f9-cb-e21ae1a1dc65"
         base="https://github.com/tonky/grafana/releases/download/$tag"
         dest="${ENACT_BINARIES_DIR:?}/$P"
         mkdir -p "$dest"
@@ -713,7 +727,7 @@ jobs:
       env:
         ENACT_BINARIES_DIR: ${{ runner.temp }}/enact-bin
     - name: Install committed enact & enve builds
-      if: ${{ steps.warm_select.outputs.go == 'true' }}
+      if: ${{ steps.go_r2_named.outputs.named == 'true' && steps.warm_select.outputs.go == 'true' }}
       run: |
         P="$(uname -s | tr '[:upper:]' '[:lower:]' | sed 's/^darwin$/macos/')-$(uname -m | sed 's/^arm64$/aarch64/')"
         if [ -n "${ENACT_BINARIES_DIR:-}" ]; then
@@ -733,22 +747,13 @@ jobs:
         fi
       env:
         ENACT_BINARIES_DIR: ${{ runner.temp }}/enact-bin
-    - name: Check the R2 Go Build Cache Pointer Age
-      id: go_r2_fresh
-      if: ${{ steps.warm_select.outputs.go == 'true' && github.event_name == 'schedule' }}
-      continue-on-error: true
-      run: |-
-        set -eu
-        "$(command -v enact)" ci go-cache-ready fresh --env-file .enact/env/go/enve.cue --max-age-hours 36
-      env:
-        ENACT_GO_CACHE_PUBLIC_URL: https://grafana-cache.tonky.dev
     - name: Ensure enve & enact CLI on PATH
       id: setup-runner
-      if: ${{ steps.warm_select.outputs.go == 'true' && steps.go_r2_fresh.outputs.fresh != 'true' }}
+      if: ${{ steps.go_r2_named.outputs.named == 'true' && steps.warm_select.outputs.go == 'true' }}
       run: enact ci setup-runner
     - name: Restore Go module seed cache
       id: go_mod_l1_cache
-      if: ${{ hashFiles('**/go.mod', '**/go.sum', 'go.work', 'go.work.sum') != '' && steps.warm_select.outputs.go == 'true' && steps.go_r2_fresh.outputs.fresh != 'true' }}
+      if: ${{ hashFiles('**/go.mod', '**/go.sum', 'go.work', 'go.work.sum') != '' && steps.go_r2_named.outputs.named == 'true' && steps.warm_select.outputs.go == 'true' }}
       continue-on-error: true
       uses: actions/cache/restore@v6
       with:
@@ -756,7 +761,7 @@ jobs:
         path: /tmp/go/pkg/mod
         restore-keys: ${{ runner.os }}-${{ runner.arch }}-go-mod-seed-
     - name: Pull Dependencies via enve
-      if: ${{ steps.warm_select.outputs.go == 'true' && steps.go_r2_fresh.outputs.fresh != 'true' }}
+      if: ${{ steps.go_r2_named.outputs.named == 'true' && steps.warm_select.outputs.go == 'true' }}
       run: enact ci deps pull --remote signed
       env:
         AWS_ACCESS_KEY_ID: ${{ secrets.R2_READ_ACCESS_KEY_ID || env.R2_READ_ACCESS_KEY_ID }}
@@ -774,11 +779,11 @@ jobs:
         ENACT_R2_BUCKET: ${{ secrets.R2_BUCKET || env.R2_BUCKET }}
         ENVE_CACHE_CONCURRENCY: "16"
     - name: Check enve Stores into the Host Cache
-      if: ${{ steps.runner_caches.outputs.host != '' && steps.warm_select.outputs.go == 'true' && steps.go_r2_fresh.outputs.fresh != 'true' }}
+      if: ${{ steps.runner_caches.outputs.host != '' && steps.go_r2_named.outputs.named == 'true' && steps.warm_select.outputs.go == 'true' }}
       run: enact ci check-store
     - name: Warm the R2 Go Build Cache
       id: go_r2_warm
-      if: ${{ steps.warm_select.outputs.go == 'true' && steps.go_r2_fresh.outputs.fresh != 'true' }}
+      if: ${{ steps.go_r2_named.outputs.named == 'true' && steps.warm_select.outputs.go == 'true' }}
       run: |-
         set -eu
         enact_bin="$(command -v enact)"
@@ -827,6 +832,10 @@ jobs:
           unset ENACT_GO_CACHE_POINTER_NAME
         fi
         export ENACT_WARM_GO_PACKAGES
+        if [ -z "${ENACT_GO_CACHE_POINTER_NAME:-}" ]; then
+          echo "::error::canary-only Go R2 cache: set go_cache_canary_tag or go_packages; the default pointer is never published" >&2
+          exit 1
+        fi
         run_go() {
           if command -v enve >/dev/null 2>&1 && [ -f .enact/env/go/enve.cue ]; then
             printf '>>> Go warm environment: enve run --locked (%s)\n' .enact/env/go/enve.cue
@@ -936,6 +945,7 @@ jobs:
         "$enact_bin" ci go-cache-ready publish --env-file .enact/env/go/enve.cue
       env:
         ENACT_DEFAULT_BRANCH: ${{ github.event.repository.default_branch }}
+        ENACT_GO_CACHE_CANARY_ONLY: "1"
         ENACT_GO_CACHE_DIR: ${{ runner.temp }}/enact-go-cacheprog
         ENACT_GO_CACHE_PUBLIC_URL: https://grafana-cache.tonky.dev
         ENACT_GO_CACHE_R2_BUCKET: ${{ secrets.R2_BUCKET || env.R2_BUCKET }}
@@ -946,7 +956,7 @@ jobs:
         ENACT_WARM_GO_CANARY_TAG: ${{ github.event_name == 'workflow_dispatch' && inputs.go_cache_canary_tag || '' }}
         ENACT_WARM_GO_PACKAGES: ${{ github.event_name == 'workflow_dispatch' && inputs.go_packages || '' }}
     - name: Upload Go Cache Helper Stats [go-cacheprog-stats-warm-go-r2]
-      if: always() && steps.warm_select.outputs.go == 'true' && steps.go_r2_fresh.outputs.fresh != 'true'
+      if: always() && steps.go_r2_named.outputs.named == 'true' && steps.warm_select.outputs.go == 'true'
       continue-on-error: true
       uses: actions/upload-artifact@v7
       with:
@@ -959,7 +969,7 @@ jobs:
     permissions:
       actions: write
       contents: read
-    if: ${{ (github.event_name == 'schedule' || (github.event_name == 'push' || github.event_name == 'workflow_dispatch') && github.ref_type == 'branch' && (github.ref_name == github.event.repository.default_branch || github.ref_name == 'enact')) && (github.event_name == 'push' && (github.ref_name == github.event.repository.default_branch || github.ref_name == 'enact') || github.event_name == 'schedule' || github.event_name == 'workflow_dispatch' && (github.ref_name == github.event.repository.default_branch || github.ref_name == 'enact')) && (github.event_name != 'workflow_dispatch' || inputs.go_packages == '') && github.event.schedule != '30 3 * * *' }}
+    if: ${{ (github.event_name == 'schedule' || (github.event_name == 'push' || github.event_name == 'workflow_dispatch') && github.ref_type == 'branch' && (github.ref_name == github.event.repository.default_branch || github.ref_name == 'enact')) && (github.event_name == 'push' && (github.ref_name == github.event.repository.default_branch || github.ref_name == 'enact') || github.event_name == 'schedule' || github.event_name == 'workflow_dispatch' && (github.ref_name == github.event.repository.default_branch || github.ref_name == 'enact')) && (github.event_name != 'workflow_dispatch' || inputs.go_packages == '') }}
     runs-on: ubuntu-26.04
     timeout-minutes: 90
     concurrency:
@@ -1893,10 +1903,10 @@ jobs:
       run: |
         set -euo pipefail
         case "$(uname -m)" in
-          aarch64|arm64) P=linux-aarch64; S_enact="3bad4068b67b33573680e0448af47afd0d87b9fa0e285e8bd2c2d04d141e69d5"; S_enve="ff69a7cda4c0a1556ece20cff3620d755409d639a6a624c7691b8e0c7c58fc04"; S_loader="290563faa2fc993329300ec41d98a41698b591e0ae4487f95ecf5608e1c6a446" ;;
-          *) P=linux-x86_64; S_enact="bf30bca698c21e0aafc5d605749e34c4f5db2ff338682a18ab47cec61ec463f8"; S_enve="7d0a340510538d9119551ab8a7257dc3584c8ce6b017e1133ca880aa1bcd346d"; S_loader="b129a1d7b0d2c867fc39ef9882523a2f51f504019bbf75a3b070013d94979df7" ;;
+          aarch64|arm64) P=linux-aarch64; S_enact="c99903067559e03837fed1f868010d0e75187605687b3e9d4c6f256109f6a23e"; S_enve="ff69a7cda4c0a1556ece20cff3620d755409d639a6a624c7691b8e0c7c58fc04"; S_loader="0ae433cb1112ba3fd2a180bc31cc47ec8d48167c25272ccad686538f3329fc69" ;;
+          *) P=linux-x86_64; S_enact="5af60dbc26e78e423c78777dba27484ae2dc7b28230558cf937f3cba60c98a7f"; S_enve="7d0a340510538d9119551ab8a7257dc3584c8ce6b017e1133ca880aa1bcd346d"; S_loader="0a17721954c012e6d0a1a0b54a7da82bf7e9c1f14b29405fee9dd1bcdd00116e" ;;
         esac
-        tag="enact-bin-267a39aa185effbd-cb-e21ae1a1dc65"
+        tag="enact-bin-15dc966cf10345f9-cb-e21ae1a1dc65"
         base="https://github.com/tonky/grafana/releases/download/$tag"
         dest="${ENACT_BINARIES_DIR:?}/$P"
         mkdir -p "$dest"
@@ -2267,7 +2277,7 @@ jobs:
     permissions:
       actions: write
       contents: read
-    if: ${{ (github.event_name == 'schedule' || (github.event_name == 'push' || github.event_name == 'workflow_dispatch') && github.ref_type == 'branch' && (github.ref_name == github.event.repository.default_branch || github.ref_name == 'enact')) && (github.event_name == 'push' && (github.ref_name == github.event.repository.default_branch || github.ref_name == 'enact') || github.event_name == 'schedule' || github.event_name == 'workflow_dispatch' && (github.ref_name == github.event.repository.default_branch || github.ref_name == 'enact')) && (github.event_name != 'workflow_dispatch' || inputs.go_packages == '') && github.event.schedule != '30 3 * * *' }}
+    if: ${{ (github.event_name == 'schedule' || (github.event_name == 'push' || github.event_name == 'workflow_dispatch') && github.ref_type == 'branch' && (github.ref_name == github.event.repository.default_branch || github.ref_name == 'enact')) && (github.event_name == 'push' && (github.ref_name == github.event.repository.default_branch || github.ref_name == 'enact') || github.event_name == 'schedule' || github.event_name == 'workflow_dispatch' && (github.ref_name == github.event.repository.default_branch || github.ref_name == 'enact')) && (github.event_name != 'workflow_dispatch' || inputs.go_packages == '') }}
     runs-on: ubuntu-26.04
     timeout-minutes: 90
     concurrency:
@@ -3165,10 +3175,10 @@ jobs:
       run: |
         set -euo pipefail
         case "$(uname -m)" in
-          aarch64|arm64) P=linux-aarch64; S_enact="3bad4068b67b33573680e0448af47afd0d87b9fa0e285e8bd2c2d04d141e69d5"; S_enve="ff69a7cda4c0a1556ece20cff3620d755409d639a6a624c7691b8e0c7c58fc04"; S_loader="290563faa2fc993329300ec41d98a41698b591e0ae4487f95ecf5608e1c6a446" ;;
-          *) P=linux-x86_64; S_enact="bf30bca698c21e0aafc5d605749e34c4f5db2ff338682a18ab47cec61ec463f8"; S_enve="7d0a340510538d9119551ab8a7257dc3584c8ce6b017e1133ca880aa1bcd346d"; S_loader="b129a1d7b0d2c867fc39ef9882523a2f51f504019bbf75a3b070013d94979df7" ;;
+          aarch64|arm64) P=linux-aarch64; S_enact="c99903067559e03837fed1f868010d0e75187605687b3e9d4c6f256109f6a23e"; S_enve="ff69a7cda4c0a1556ece20cff3620d755409d639a6a624c7691b8e0c7c58fc04"; S_loader="0ae433cb1112ba3fd2a180bc31cc47ec8d48167c25272ccad686538f3329fc69" ;;
+          *) P=linux-x86_64; S_enact="5af60dbc26e78e423c78777dba27484ae2dc7b28230558cf937f3cba60c98a7f"; S_enve="7d0a340510538d9119551ab8a7257dc3584c8ce6b017e1133ca880aa1bcd346d"; S_loader="0a17721954c012e6d0a1a0b54a7da82bf7e9c1f14b29405fee9dd1bcdd00116e" ;;
         esac
-        tag="enact-bin-267a39aa185effbd-cb-e21ae1a1dc65"
+        tag="enact-bin-15dc966cf10345f9-cb-e21ae1a1dc65"
         base="https://github.com/tonky/grafana/releases/download/$tag"
         dest="${ENACT_BINARIES_DIR:?}/$P"
         mkdir -p "$dest"
