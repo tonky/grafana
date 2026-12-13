@@ -426,6 +426,12 @@ package schema
 	// `go_cache_canary_tag` or `go_packages` (no daily R2 tick, no push warm), and publishing
 	// the unnamed default pointer is refused. Ignored unless `go_cacheprog: true` (off wins).
 	go_cacheprog_canary_only?: bool
+	// Experimental, with `go_cacheprog: true`: `warm-go-r2` first probes its own verified
+	// parent generation (same namespace and pointer name, within the readers' age bound) and
+	// its helper sessions bulk-prefetch it when the parent's `go env` exactly matches theirs,
+	// counting verified prefetches as journal evidence. Otherwise a cold full warm. Off by
+	// default; off generates byte-identical workflows.
+	go_cacheprog_writer_prefetch?: bool
 }
 
 // Dedicated ephemeral PR-only remote cache bucket configuration (`ci.remote_cache.pr`).
