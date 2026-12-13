@@ -18,6 +18,9 @@ on:
       go_cache_canary_pointer:
         type: string
         required: false
+      go_cache_prefetch:
+        type: string
+        required: false
       history_input_artifact:
         type: string
         required: false
@@ -127,10 +130,10 @@ jobs:
       run: |
         set -euo pipefail
         case "$(uname -m)" in
-          aarch64|arm64) P=linux-aarch64; S_enact="c99903067559e03837fed1f868010d0e75187605687b3e9d4c6f256109f6a23e"; S_enve="ff69a7cda4c0a1556ece20cff3620d755409d639a6a624c7691b8e0c7c58fc04"; S_loader="0ae433cb1112ba3fd2a180bc31cc47ec8d48167c25272ccad686538f3329fc69" ;;
-          *) P=linux-x86_64; S_enact="5af60dbc26e78e423c78777dba27484ae2dc7b28230558cf937f3cba60c98a7f"; S_enve="7d0a340510538d9119551ab8a7257dc3584c8ce6b017e1133ca880aa1bcd346d"; S_loader="0a17721954c012e6d0a1a0b54a7da82bf7e9c1f14b29405fee9dd1bcdd00116e" ;;
+          aarch64|arm64) P=linux-aarch64; S_enact="0f543805f747b4fe504164af16b9b3c00c7b0b1ddbdaf0013304a1df4274dd9f"; S_enve="ff69a7cda4c0a1556ece20cff3620d755409d639a6a624c7691b8e0c7c58fc04"; S_loader="2a938a026d29f6158a1ed9b42d8bc22736cabe210ae3914ceb6bd060cf49cde1" ;;
+          *) P=linux-x86_64; S_enact="c05ae3e905ea6b1a4c848ea45674e43079484e4cd4f2ece6d72c44ec539dcf45"; S_enve="7d0a340510538d9119551ab8a7257dc3584c8ce6b017e1133ca880aa1bcd346d"; S_loader="a3724d39e154c3d0f6c880eb3df365023e533ccae6e7dbc01431e0b4d912ced6" ;;
         esac
-        tag="enact-bin-15dc966cf10345f9-cb-e21ae1a1dc65"
+        tag="enact-bin-7ecae0368530945e-cb-e21ae1a1dc65"
         base="https://github.com/tonky/grafana/releases/download/$tag"
         dest="${ENACT_BINARIES_DIR:?}/$P"
         mkdir -p "$dest"
@@ -542,9 +545,13 @@ jobs:
           printf 'ENACT_GO_CACHE_PUBLIC_URL=%s\n' "$ENACT_GO_CACHE_PUBLIC_URL"
           printf 'ENACT_GO_CACHE_STATS_FILE=%s\n' "$ENACT_GO_CACHE_STATS_FILE"
           printf 'ENACT_GO_CACHE_INDEX=%s\n' "$ENACT_GO_CACHE_INDEX"
+          if [ -n "${ENACT_GO_CACHE_PREFETCH:-}" ]; then
+            printf 'ENACT_GO_CACHE_PREFETCH=%s\n' "$ENACT_GO_CACHE_PREFETCH"
+          fi
         } >> "$GITHUB_ENV"
       env:
         ENACT_GO_CACHE_INDEX: ${{ runner.temp }}/enact-go-cache-index.bin
+        ENACT_GO_CACHE_PREFETCH: ${{ github.event_name == 'workflow_dispatch' && inputs.go_cache_canary_pointer != '' && inputs.go_cache_prefetch || '' }}
         ENACT_GO_CACHE_PUBLIC_URL: https://grafana-cache.tonky.dev
         ENACT_GO_CACHE_STATS_FILE: ${{ runner.temp }}/enact-go-cacheprog-stats.jsonl
     - name: Verify Shard Manifest Artifact ID
