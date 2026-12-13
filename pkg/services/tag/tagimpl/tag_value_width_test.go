@@ -53,9 +53,11 @@ func TestIntegrationTagValueColumnWidth(t *testing.T) {
 		ss := db.InitTestDB(t) //nolint:staticcheck // legacy shared-DB test setup
 		var width int64
 		err := ss.WithDbSession(context.Background(), func(sess *db.Session) error {
-			has, err := sess.SQL(
-				`SELECT CHARACTER_MAXIMUM_LENGTH FROM information_schema.COLUMNS WHERE table_name = 'tag' AND column_name = 'value'`,
-			).Get(&width)
+			query := `SELECT CHARACTER_MAXIMUM_LENGTH FROM information_schema.COLUMNS WHERE table_name = 'tag' AND column_name = 'value'`
+			if db.IsTestDbMySQL() {
+				query += ` AND table_schema = DATABASE()`
+			}
+			has, err := sess.SQL(query).Get(&width)
 			if !has {
 				return errors.New("tag.value column not found")
 			}
