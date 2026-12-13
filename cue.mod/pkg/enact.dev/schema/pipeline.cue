@@ -293,6 +293,10 @@ package schema
 	// Optional runner sizing and worker preference for the `detect` job.
 	detect?: #CiDetect
 	gate?:                bool | *false
+	// Temporary dev mode: an authorized same-repo PR (`Enact-Scope:` lines) or dispatch
+	// (`scope` input) runs an exact subset; the normal plan's uncovered obligations become
+	// verification debt (IMPLEMENTATION#dev-scope). Off, generated workflows are unchanged.
+	dev_mode?: bool | *false
 	collector_inventory?: bool | *false
 	boot_surface_confirmation?: {
 		command:               string
@@ -416,6 +420,12 @@ package schema
 	// `actions/cache` seed; `enact-warm.yml` gains a protected `warm-go-r2` writer job under
 	// `ci.publish_environment`. Needs `public_url` and `secrets.endpoint`.
 	go_cacheprog?: bool
+	// With `go_cacheprog: true`, keeps the R2 Go cache to named canaries while it is evaluated:
+	// hosted Go rows probe only a pointer named by `ci.yml`'s `go_cache_canary_pointer`
+	// dispatch input (otherwise they stay native), `warm-go-r2` runs only on a dispatch naming
+	// `go_cache_canary_tag` or `go_packages` (no daily R2 tick, no push warm), and publishing
+	// the unnamed default pointer is refused. Ignored unless `go_cacheprog: true` (off wins).
+	go_cacheprog_canary_only?: bool
 }
 
 // Dedicated ephemeral PR-only remote cache bucket configuration (`ci.remote_cache.pr`).
