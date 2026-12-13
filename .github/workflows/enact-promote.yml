@@ -28,9 +28,9 @@ jobs:
     timeout-minutes: 15
     env:
       # Pinned to Gate 161 binary matching ci.yml/ci-matrix.yml (Gate 170 settlement continuity check)
-      ENACT_BIN_TAG: enact-bin-dd6f487f61f8cace-cb-e21ae1a1dc65
-      ENACT_BIN_SHA256: 18c00e61b2a6f6c1eb3506beb4f4be5145a5786538774972115864974782b3fa
-      ENACT_WORKFLOW_SHA256: sha256:b67436637dbd895da536775005fcfbc91c236d5db3ab25154dade5f8a48435d0
+      ENACT_BIN_TAG: enact-bin-267a39aa185effbd-cb-e21ae1a1dc65
+      ENACT_BIN_SHA256: bf30bca698c21e0aafc5d605749e34c4f5db2ff338682a18ab47cec61ec463f8
+      ENACT_WORKFLOW_SHA256: sha256:d83df5e0ea58532a0c71f5941caa1a849e86ab0b3667db5022239483bc2fb8c1
       TARGET_SHA: ${{ inputs.merge_sha || github.sha }}
     steps:
       - name: Fetch and verify enact binary
