@@ -187,6 +187,48 @@ has_haste_cache() {
     )
 }
 
+# Writes the wanted targets the trace cap deferred as an attested DeferredTargetsManifest v1
+# (`{"version":1,"deferred_targets":[...]}`, repo-relative paths) beside the runner's deltas in
+# .enact/state/cache/trace-reach.d/, which the footprint artifact uploads whole; the promoter
+# unions every `*.deferred.json` member and refuses any entry outside the scope's attested
+# roster. CI only, like the runner's record_deferred_targets, and only once this helper's
+# traces left at least one map with a footprint (the runner turns those into the scope's .bin
+# after the task): a sidecar with no native map is an artifact promotion refuses. Node
+# serializes (any byte a path holds); the file is built outside the deltas dir and moved in,
+# so no non-.bin/.deferred.json member is ever uploaded.
+#   record_deferred_targets <traced map>... -- <deferred target>...
+record_deferred_targets() {
+    [[ -n "${ENACT_FOOTPRINT_TARGETS:-}" && -f "${ENACT_FOOTPRINT_TARGETS}" ]] || return 0
+    [[ "${CI:-}" == true || "${CI:-}" == 1 || "${GITHUB_ACTIONS:-}" == true || "${GITHUB_ACTIONS:-}" == 1 ]] || return 0
+    local maps=() deltas="${GRAFANA_ROOT}/.enact/state/cache/trace-reach.d" name tmp rc=0
+    while [[ $# -gt 0 && "$1" != "--" ]]; do maps+=("$1"); shift; done
+    [[ $# -gt 0 ]] && shift
+    [[ $# -gt 0 && ${#maps[@]} -gt 0 ]] || return 0
+    name="jest-$(printf '%s' "${ENACT_FOOTPRINT_DIR##*/}" | tr -c 'A-Za-z0-9._-' '_')-$$"
+    tmp="$(mktemp "${ENACT_FOOTPRINT_DIR}/.deferred.XXXXXX")" || return 0
+    node -e '
+        const fs = require("fs");
+        const [out, n, ...rest] = process.argv.slice(1);
+        const maps = rest.slice(0, Number(n)), deferred = rest.slice(Number(n));
+        const landed = maps.some((m) => {
+            try {
+                const t = JSON.parse(fs.readFileSync(m, "utf8")).targets;
+                return t !== null && typeof t === "object" && Object.keys(t).length > 0;
+            } catch { return false; }
+        });
+        if (!landed) process.exit(3);
+        fs.writeFileSync(out, JSON.stringify({ version: 1, deferred_targets: deferred }) + "\n");
+    ' -- "${tmp}" "${#maps[@]}" "${maps[@]}" "$@" || rc=$?
+    if [[ "${rc}" -eq 0 ]] && mkdir -p "${deltas}" && mv -f "${tmp}" "${deltas}/${name}.deferred.json"; then
+        echo "jest.sh: trace cap ${max_trace} deferred $# wanted target(s); recorded ${deltas}/${name}.deferred.json" >&2
+    elif [[ "${rc}" -eq 3 ]]; then
+        echo "jest.sh: warning: no traced map holds a footprint; not recording $# trace-cap-deferred target(s)" >&2
+    else
+        echo "jest.sh: warning: failed to record deferred targets sidecar" >&2
+    fi
+    rm -f "${tmp}"
+}
+
 if [[ ${#targets[@]} -eq 0 && -n "${ENACT_FOOTPRINT_DIR:-}" && "$(uname -s)" == Linux && "${JEST_LIST:-}" != 1 ]]; then
     list_args=("${args[@]}" "${workers}" "--shard=${shard_index}/${shard_total}")
     [[ "${shard_index}" -gt 1 ]] && list_args+=(--passWithNoTests)
@@ -217,6 +259,10 @@ if [[ ${#targets[@]} -gt 0 ]]; then
     if [[ -n "${ENACT_FOOTPRINT_DIR:-}" && "$(uname -s)" == Linux ]]; then
         wanted_targets=()
         plain_targets=()
+        # Wanted targets past the cap: still run (in the untraced batch) and, once the traced
+        # pass is admitted, reported as budget-deferred so promotion doesn't count them as
+        # unexplained omissions (the runner's record_deferred_targets sidecar, Gate 199b).
+        deferred_targets=()
         # Mirror enact-runner's TRACED_PER_SHARD=4 cap on ordinary PR runs so broad aging
         # (e.g. conf/defaults.ini) never forces 280+ cold per-file Jest boots per shard.
         # Full warm/bootstrap runs set ENACT_RECORD=every (or ENACT_JEST_MAX_TRACE=0).
@@ -240,6 +286,7 @@ if [[ ${#targets[@]} -gt 0 ]]; then
                 wanted_targets+=("${target}")
             else
                 plain_targets+=("${target}")
+                [[ "${is_wanted}" -eq 1 && -n "${ENACT_FOOTPRINT_TARGETS:-}" ]] && deferred_targets+=("${rel_target}")
             fi
         done
         status=0
@@ -260,16 +307,21 @@ if [[ ${#targets[@]} -gt 0 ]]; then
                 plain_targets+=("${wanted_targets[@]}")
             else
                 n=0
+                traced_maps=()
                 for target in "${wanted_targets[@]}"; do
                     n=$((n + 1))
                     rel_target="${target#./}"
                     [[ "${project}" == "." ]] || rel_target="${project}/${rel_target}"
+                    traced_maps+=("${ENACT_FOOTPRINT_DIR}/jest-traced-${n}.json")
                     "${ENACT_EXE:-enact}" trace run --outcomes --shared-tmpdir --no-fingerprint --node-functions \
                         --reach-file "${ENACT_FOOTPRINT_DIR}/jest-traced-${n}.json" \
                         -t "${rel_target}" -- \
                         pnpm exec jest "${args[@]}" --runInBand --reporters=default "--reporters=${GRAFANA_ROOT}/helpers/jest-attribution.cjs" \
                         --passWithNoTests --runTestsByPath "${target}" || status=1
                 done
+                if [[ ${#deferred_targets[@]} -gt 0 ]]; then
+                    record_deferred_targets "${traced_maps[@]}" -- "${deferred_targets[@]}"
+                fi
             fi
         fi
         if [[ ${#plain_targets[@]} -gt 0 ]]; then
