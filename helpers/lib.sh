@@ -163,7 +163,7 @@ detect_db_workers() {
             (( cg_cpus > host_cpus )) && cg_cpus="${host_cpus}"
         fi
     fi
-    if [[ -n "${ENACT_WORKER_CPUS:-}" && "${ENACT_WORKER_CPUS}" =~ ^[0-9]+(\.[0-9]+)?$ ]]; then
+    if [[ -n "${ENACT_HOST_CACHE:-}" && -n "${ENACT_WORKER_CPUS:-}" && "${ENACT_WORKER_CPUS}" =~ ^[0-9]+(\.[0-9]+)?$ ]]; then
         env_cpus="${ENACT_WORKER_CPUS%%.*}"
         (( env_cpus >= 1 && env_cpus < cg_cpus )) && cg_cpus="${env_cpus}"
     fi
