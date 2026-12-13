@@ -60,13 +60,14 @@ let shellcheckVerify = {
 }
 
 let goLint = {
+	_cpus:    *3 | int
 	_mem_mb:  *3072 | int
 	_exclude: *[] | [...string]
 	_more:    *[] | [...{}]
 	out: {
 		direct:        true
 		pr_pass_reuse: true
-		resources:     {cpus: 3, memory_mb: _mem_mb}
+		resources:     {cpus: _cpus, memory_mb: _mem_mb}
 		tasks:         list.Concat([[{command: "helpers/go-lint.sh {changed_files}", filter: {include: ["**/*.go"], if len(_exclude) > 0 {exclude: _exclude}, on_empty: "skip"}, timeout: "20m"}], _more])
 	}
 }
@@ -538,6 +539,8 @@ pipeline: {
 			recorder:         "trace"
 			record_resources: {cpus: 4, memory_mb: 7168}
 			jobs: lint: (goLint & {
+				_cpus:    4
+				_mem_mb:  7168
 				_exclude: [for m in baseModules {"\(m)/**"}]
 			}).out & {parallel_safe: true}
 			jobs: codegen: {
@@ -884,6 +887,9 @@ pipeline: {
 				not_run: [{
 					tests:  ["e2e-playwright/cloud-plugins-suite/azure-monitor.spec.ts", "e2e-playwright/dashboards-search-suite/dashboards-search.spec.ts", "e2e-playwright/storybook/verify.spec.ts"]
 					reason: "Specs outside playwright.config.ts or skipped by --grep-invert @cloud-plugins (cloud-plugins-suite is @cloud-plugins; storybook runs under playwright.storybook.config.ts; dashboards-search-suite has no project in playwright.config.ts)"
+				}, {
+					tests:  ["e2e-playwright/dashboard-cujs/global-setup.spec.ts", "e2e-playwright/dashboard-cujs/global-teardown.spec.ts"]
+					reason: "Project lifecycle setup/teardown specs for dashboard-cujs: global-setup.spec.ts runs automatically via Playwright dependencies: ['dashboard-cujs-setup'] whenever any dashboard-cujs spec runs, while scheduling global-teardown.spec.ts as a standalone target triggers dependencies: ['dashboard-cujs'] and re-runs all 34 dashboard-cujs tests (4.1m duplicate work) inside its shard; each shard tears down its own ephemeral grafana-server"
 				}]
 				// A change whose every file lies in a feature area runs that area's suites
 				// (impl/08); any other file, shared server plumbing included, keeps the suite
