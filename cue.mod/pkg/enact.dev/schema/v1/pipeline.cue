@@ -445,6 +445,12 @@ package schema
 	// warms the full roster in pack-capture mode (no remote, no v1 uploads) and publishes a
 	// v2 Base directly. Off by default; off generates byte-identical workflows.
 	go_cacheprog_pack_base?: bool
+	// Explicit v2 pack-reader environment-file aliases (`reader env_file -> writer env_file`).
+	// Lets a service-wrapper Go component (e.g. `.enact/env/pg/enve.cue`) read the v2 pack
+	// generation built for the Go writer env file (`.enact/env/go/enve.cue`). The row still
+	// runs `go env` verification and Execute in its own `environment_file`; the alias applies
+	// only to v2 pack lookup and requires `CGO_ENABLED=0` on both sides plus exact `GO_IDENTITY_VARS`.
+	go_cacheprog_pack_env_aliases?: [string]: string
 }
 
 // Dedicated ephemeral PR-only remote cache bucket configuration (`ci.remote_cache.pr`).
