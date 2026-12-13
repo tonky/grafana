@@ -8,7 +8,7 @@
 set -euo pipefail
 source "$(dirname "${BASH_SOURCE[0]}")/lib.sh"
 port="${1:?usage: postgres-setup.sh <port>}"
-db_workers="$(detect_db_workers)"
+db_workers="$(detect_db_workers postgres)"
 {
 cat <<'SQL'
 SELECT 'CREATE ROLE grafanatest SUPERUSER LOGIN PASSWORD ''grafanatest'''

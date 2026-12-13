@@ -7,7 +7,7 @@
 set -euo pipefail
 source "$(dirname "${BASH_SOURCE[0]}")/lib.sh"
 port="${1:?usage: mysql-setup.sh <port>}"
-db_workers="$(detect_db_workers)"
+db_workers="$(detect_db_workers mysql)"
 root=(mysql -h 127.0.0.1 -P "${port}" -u root)
 if ! "${root[@]}" -e 'SELECT 1' >/dev/null 2>&1; then
     root+=(-prootpass)
