@@ -120,11 +120,9 @@ describe('NotificationPreview', () => {
 
     render(<NotificationPreview alertQueries={[alertQuery]} customLabels={[]} condition="A" folder={folder} />);
 
-    // wait for loading to finish
-    await waitFor(async () => {
-      const matchingContactPoint = await ui.contactPointGroup.findAll();
-      expect(matchingContactPoint).toHaveLength(1);
-    });
+    // wait for loading to finish. The first case pays the cold React.lazy import of NotificationPreviewGrafanaManaged
+    // (~2s on an idle runner), so poll one synchronous query under a bounded timeout instead of nesting findAll in waitFor.
+    await waitFor(() => expect(ui.contactPointGroup.getAll()).toHaveLength(1), { timeout: 10_000 });
 
     // we expect the alert manager label to be missing as there is only one alert manager configured to receive alerts
     expect(ui.grafanaAlertManagerLabel.query()).not.toBeInTheDocument();
