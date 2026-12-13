@@ -69,5 +69,3 @@ describe('errors functions', () => {
     });
   });
 });
-
-// pr_pass_reuse proof commit 1 (3dd6ed0d18)
