@@ -404,7 +404,82 @@ case "${suite}" in
         exec 9>>"${locks}/${db}-tests-${port}.flock"
         flock 9
         # Held by this script alone: a process the tests leave running doesn't keep it.
-        run_integration "9" -p=1
+        # Run 2-3 parallel DB streams against isolated per-worker databases (grafanatest_1..3 /
+        # grafana_tests_1..3 created by postgres-setup.sh / mysql-setup.sh) on the single DB server.
+        db_workers="${ENACT_DB_WORKERS:-}"
+        if [[ -z "${db_workers}" ]]; then
+            _db_cpus="$(nproc 2>/dev/null || sysctl -n hw.ncpu 2>/dev/null || echo 2)"
+            if (( _db_cpus >= 4 )); then
+                db_workers=3
+            elif (( _db_cpus >= 2 )); then
+                db_workers=2
+            else
+                db_workers=1
+            fi
+        fi
+        (( db_workers > 3 )) && db_workers=3
+        if [[ "${no_arg_whole}" -eq 1 && -n "${ENACT_EXECUTED_TARGETS_FILE:-}" ]]; then
+            db_workers=1
+        fi
+        if [[ "${has_named}" -eq 1 ]]; then
+            _total_units=$(( ${#whole[@]} + ${#partial[@]} ))
+        else
+            _total_units="${#packages[@]}"
+        fi
+        (( db_workers > _total_units )) && db_workers="${_total_units}"
+        if (( db_workers <= 1 )); then
+            run_integration "9" -p=1
+            exit $?
+        fi
+        echo "go-test.sh: running ${db} integration suite across ${db_workers} parallel isolated DB worker(s) (${_total_units} unit(s))" >&2
+        multi_tmp="$(mktemp -d "${TMPDIR:-/tmp}/enact-db-workers.XXXXXX")"
+        trap 'rm -rf "${multi_tmp}"' EXIT
+        w_pids=()
+        for (( w = 1; w <= db_workers; w++ )); do
+            w_whole=()
+            w_partial=()
+            if [[ "${has_named}" -eq 1 ]]; then
+                for (( i = 0; i < ${#whole[@]}; i++ )); do
+                    (( i % db_workers == w - 1 )) && w_whole+=("${whole[i]}")
+                done
+                for (( i = 0; i < ${#partial[@]}; i++ )); do
+                    (( (i + ${#whole[@]}) % db_workers == w - 1 )) && w_partial+=("${partial[i]}")
+                done
+            else
+                for (( i = 0; i < ${#packages[@]}; i++ )); do
+                    (( i % db_workers == w - 1 )) && w_whole+=("${packages[i]}")
+                done
+            fi
+            (
+                w_start="$(date +%s)"
+                if [[ "${db}" == postgres ]]; then
+                    export POSTGRES_DB="grafanatest_${w}"
+                    export PGVECTOR_TEST_DB="host=${POSTGRES_HOST:-127.0.0.1} port=${POSTGRES_PORT} dbname=grafana_vectors_${w} user=grafanatest password=grafanatest sslmode=disable"
+                else
+                    export MYSQL_DB="grafana_tests_${w}"
+                fi
+                echo "[db-worker ${w}/${db_workers}] start (${#w_whole[@]} whole, ${#w_partial[@]} partial)" >&2
+                w_rc=0
+                if [[ ${#w_whole[@]} -gt 0 ]]; then
+                    go test -vet=off -count=1 -p=1 ${go_json_flag[@]+"${go_json_flag[@]}"} ${ENACT_TEST_VERBOSE:+-v} -timeout=12m -run '^TestIntegration' -skip "${skip}" "${w_whole[@]}" 9>&- || w_rc=$?
+                fi
+                if [[ ${#w_partial[@]} -gt 0 ]]; then
+                    run_named_chunks "9" go test -vet=off -count=1 -p=1 ${go_json_flag[@]+"${go_json_flag[@]}"} ${ENACT_TEST_VERBOSE:+-v} -timeout=12m -skip "${skip}" -- "${w_partial[@]}" || w_rc=$?
+                fi
+                w_end="$(date +%s)"
+                echo "[db-worker ${w}/${db_workers}] done (rc=${w_rc}, $((w_end - w_start))s)" >&2
+                exit "${w_rc}"
+            ) >"${multi_tmp}/w${w}.out" &
+            w_pids+=("$!")
+        done
+        multi_rc=0
+        for (( idx = 0; idx < ${#w_pids[@]}; idx++ )); do
+            wait "${w_pids[idx]}" || multi_rc=$?
+        done
+        for (( w = 1; w <= db_workers; w++ )); do
+            [[ -f "${multi_tmp}/w${w}.out" ]] && cat "${multi_tmp}/w${w}.out"
+        done
+        exit "${multi_rc}"
         ;;
     *)
         echo "unknown suite: ${suite}" >&2
