@@ -47,7 +47,7 @@ profiles: dev: schema.#Profile & {
 			package: pkgs.postgresql_17
 			extensions: [{pname: "pgvector", attr: "postgresql17Packages.pgvector"}]
 			port:    5442
-			command: "postgres -D \"$DATA_DIR\" -k \"$SOCKET_DIR\" -p $PORT -c max_connections=200 -c fsync=off -c full_page_writes=off -c synchronous_commit=off -c autovacuum=off -c shared_buffers=256MB -c wal_level=minimal -c max_wal_senders=0"
+			command: "postgres -D \"$DATA_DIR\" -k \"$SOCKET_DIR\" -p $PORT -c max_connections=500 -c fsync=off -c full_page_writes=off -c synchronous_commit=off -c autovacuum=off -c shared_buffers=256MB -c wal_level=minimal -c max_wal_senders=0"
 			lifecycle: postStart: "helpers/postgres-setup.sh $PORT"
 		}
 		// devenv/docker/blocks/mysql_tests; shared tablespace + nosync avoids per-table DDL fsyncs.
