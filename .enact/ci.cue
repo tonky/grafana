@@ -82,8 +82,9 @@ pipeline: schema.#Pipeline & {
 			// protected warm-go-r2 writer (publish_environment) gets write credentials.
 			go_cacheprog:             true
 			go_cacheprog_canary_only: true
-			go_cacheprog_packs:       true
-			go_cacheprog_pack_base:   true
+			go_cacheprog_packs:        true
+			go_cacheprog_pack_base:    true
+			go_cacheprog_pack_default: "protected-v2-clean"
 			go_cacheprog_pack_env_aliases: {
 				".enact/env/pg/enve.cue":    ".enact/env/go/enve.cue"
 				".enact/env/mysql/enve.cue": ".enact/env/go/enve.cue"

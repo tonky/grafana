@@ -451,6 +451,13 @@ package schema
 	// runs `go env` verification and Execute in its own `environment_file`; the alias applies
 	// only to v2 pack lookup and requires `CGO_ENABLED=0` on both sides plus exact `GO_IDENTITY_VARS`.
 	go_cacheprog_pack_env_aliases?: [string]: string
+	// Optional default v2 pack pointer name (e.g. `"protected-v2-clean"`) read automatically on
+	// `pull_request`, `push`, and `workflow_dispatch` unless disabled by
+	// `vars.ENACT_GO_CACHE_PACKS_DISABLE == 'true'` or overridden by `go_cache_prefetch: pack:<name>`.
+	// Default reads enforce `inheritance_eligible: true`; with `go_cacheprog_pack_base: true`,
+	// protected default-branch pushes update this pointer automatically unless
+	// `vars.ENACT_GO_CACHE_PACKS_WRITER_DISABLE == 'true'`.
+	go_cacheprog_pack_default?: string
 }
 
 // Dedicated ephemeral PR-only remote cache bucket configuration (`ci.remote_cache.pr`).
