@@ -589,13 +589,13 @@ pipeline: {
 				watch_paths:     list.Concat([backendSources, databaseSetup[db]])
 				depends_on:      list.Concat([["go-root", "base"], databaseDeps[db]])
 				workspace_scope: include: backendTrees
-				// Measured nonreclaim peak: postgres 1.49-2.19 GiB, but #211 PG p95 4,233 MiB (5120M + 1024M runtime reserve -> c2m6g); mysql peaked at 2.87 GiB nonreclaim / 4.00 GiB total (151k memory.max events on c2m4g in #160 -> 4608M); keep sqlite at 5120M / record 6144M (c2m7g).
-				resources:       {cpus: 2, memory_mb: [if db == "sqlite" {5120}, if db == "mysql" {4608}, 5120][0]}
-				shards:          [if db == "sqlite" {12}, 14][0]
+				// Measured nonreclaim peak: postgres 1.49-2.19 GiB, but #211 PG p95 4,233 MiB (5120M + 1024M runtime reserve -> c2m6g); mysql peaked at 2.87 GiB nonreclaim / 4.00 GiB total (151k memory.max events on c2m4g in #160 -> 4608M); sqlite peaked at 6.85 GiB nonreclaim / 63,333 memory.max events on c2m7g in #229 -> c4m8g (4c / 7168M) + 16 shards.
+				resources:       {cpus: [if db == "sqlite" {4}, 2][0], memory_mb: [if db == "sqlite" {7168}, if db == "mysql" {4608}, 5120][0]}
+				shards:          [if db == "sqlite" {16}, 14][0]
 				if db == "sqlite" {
-					max_shards:       12
+					max_shards:       16
 					recorder:         "trace"
-					record_resources: {cpus: 1.5, memory_mb: 6144}
+					record_resources: {cpus: 4, memory_mb: 7168}
 				}
 				services: dbServices
 				jobs: test: {pr_pass_reuse: true, tasks: [{command: "helpers/go-test.sh integration {shard_index} {shard_total} @{targets_file}", timeout: "60m", if db != "sqlite" {env: GRAFANA_TEST_DB: db}}]}
