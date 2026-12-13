@@ -130,10 +130,10 @@ jobs:
       run: |
         set -euo pipefail
         case "$(uname -m)" in
-          aarch64|arm64) P=linux-aarch64; S_enact="3f5d3873542e8c54dbb7f44425abbb4d71c9879f3797d692b4a2e5687e3aabd9"; S_enve="ff69a7cda4c0a1556ece20cff3620d755409d639a6a624c7691b8e0c7c58fc04"; S_loader="bb7454498f74cbb36ced7e5a04b0dab29468335874018d6dacb4f1c372c97a4c" ;;
-          *) P=linux-x86_64; S_enact="ccf92b1888771a8c81a9f2096d4ccfe33d5327fb9c368f3bd61f689d5445a776"; S_enve="7d0a340510538d9119551ab8a7257dc3584c8ce6b017e1133ca880aa1bcd346d"; S_loader="fa21d80b20f79793cffc962915a6683a7ab0dce8d7304b01d379d55bf77989e8" ;;
+          aarch64|arm64) P=linux-aarch64; S_enact="fd7cb259076aaa01cbc8875999bc03b621057311a42065e05f17b3cce2378962"; S_enve="ff69a7cda4c0a1556ece20cff3620d755409d639a6a624c7691b8e0c7c58fc04"; S_loader="1d66d7baa564faf9e90fb50d9a46d311ad604c4ce78e3f95c5e049ae5cdcbcbf" ;;
+          *) P=linux-x86_64; S_enact="2c3a10fdd769b60d945dbff1be7f93f2bae332f7ec07b1584b6c21cae4910f3f"; S_enve="7d0a340510538d9119551ab8a7257dc3584c8ce6b017e1133ca880aa1bcd346d"; S_loader="058990e4de4366eb04bdfdf5cac59302d52a41ec1f0ad3ba8defa9e7bbf745f5" ;;
         esac
-        tag="enact-bin-459fe8cba7290384-cb-e21ae1a1dc65"
+        tag="enact-bin-69390a896230fa4f-cb-e21ae1a1dc65"
         base="https://github.com/tonky/grafana/releases/download/$tag"
         dest="${ENACT_BINARIES_DIR:?}/$P"
         mkdir -p "$dest"
@@ -235,6 +235,7 @@ jobs:
         ENACT_CACHE_WRITE: read_only
         ENACT_OUTPUTS_KEY: enact-outputs-${{ matrix.output_slug }}-${{ runner.os }}-${{ runner.arch }}-${{ matrix.output_key }}
         ENACT_OUTPUTS_PATHS: ${{ matrix.output_paths }}
+        ENACT_OUTPUTS_REMOTE_PUBLIC_URL: https://grafana-cache.tonky.dev
         ENACT_PR_NUMBER: ${{ github.event.pull_request.number || '' }}
         ENACT_PR_R2_ACCESS_KEY_ID: ${{ (github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository && github.head_ref != github.event.repository.default_branch) && (secrets.R2_PR_ACCESS_KEY_ID || env.R2_PR_ACCESS_KEY_ID) || '' }}
         ENACT_PR_R2_BUCKET: ${{ (github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository && github.head_ref != github.event.repository.default_branch) && (secrets.R2_PR_BUCKET || env.R2_PR_BUCKET) || '' }}
@@ -342,6 +343,7 @@ jobs:
         ENACT_OUTPUTS_PLATFORM: ${{ runner.os }}-${{ runner.arch }}
         ENACT_OUTPUTS_PRODUCERS_FILE: ${{ runner.temp }}/enact-outputs-producers.json
         ENACT_OUTPUTS_PUBLISHER_RECORDS: ${{ vars.ENACT_OUTPUTS_PUBLISHER_RECORDS }}
+        ENACT_OUTPUTS_REMOTE_PUBLIC_URL: https://grafana-cache.tonky.dev
         ENACT_OUTPUTS_STEPS: ${{ toJson(steps) }}
         ENACT_PR_NUMBER: ${{ github.event.pull_request.number || '' }}
         ENACT_PR_R2_ACCESS_KEY_ID: ${{ (github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository && github.head_ref != github.event.repository.default_branch) && (secrets.R2_PR_ACCESS_KEY_ID || env.R2_PR_ACCESS_KEY_ID) || '' }}
@@ -1026,6 +1028,7 @@ jobs:
         ENACT_OUTPUTS_OMIT_ARTIFACT: ${{ vars.ENACT_OUTPUTS_OMIT_ARTIFACT }}
         ENACT_OUTPUTS_PATHS: ${{ matrix.output_paths }}
         ENACT_OUTPUTS_PUBLISHER_RECORDS: ${{ vars.ENACT_OUTPUTS_PUBLISHER_RECORDS }}
+        ENACT_OUTPUTS_REMOTE_PUBLIC_URL: https://grafana-cache.tonky.dev
         ENACT_OUTPUT_PLATFORM: ${{ runner.os }}-${{ runner.arch }}
         ENACT_OUTPUT_PRODUCER_SCOPE: ${{ matrix.task_id }}
         ENACT_PR_NUMBER: ${{ github.event.pull_request.number || '' }}
