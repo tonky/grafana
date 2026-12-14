@@ -860,6 +860,7 @@ pipeline: {
 			depends_on:  ["backend", "frontend", "@grafana-plugins/grafana-azure-monitor-datasource", "@grafana-plugins/grafana-testdata-datasource", "@grafana-plugins/graphite"]
 			resources:   {cpus: 4, memory_mb: 4608}
 			shards:      20
+			min_shards:  8
 			jobs: {
 				lint: (frontendLint & {_up: "../", _mem_mb: 1024}).out
 				"build-catalog-plugins": {
