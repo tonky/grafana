@@ -56,7 +56,7 @@ pipeline: schema.#Pipeline & {
 		key:     ["jest.config.js", "tsconfig.json", "pnpm-lock.yaml"]
 		version: "1"
 		used_by: {
-			components: ["frontend"]
+			components: ["frontend", "@grafana/ui", "@grafana/data"]
 			jobs:       ["test"]
 		}
 	}

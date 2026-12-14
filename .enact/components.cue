@@ -677,7 +677,7 @@ pipeline: {
 				if p.tests {
 					recorder:         "own_linux"
 					recorded_by:      ["enact-node"]
-					record_resources: _pkgJestRes
+					record_resources: [if p.heavy {{cpus: 4, memory_mb: 4096}}, _pkgJestRes][0]
 					jobs: test:       (jestTest & {_up: "../../"}).out
 					shards:           p.shards
 					target_scope:     (jestScope & {_root: "packages/\(p.dir)"}).out
@@ -769,7 +769,7 @@ pipeline: {
 				"docs/sources/visualizations/panels-visualizations/query-transform-data/transform-data/index.md",
 			]])
 			resources:  {cpus: 4, memory_mb: 5120}
-			shards:     8
+			shards:     12
 			jobs: lint: (frontendLint & {
 				_up:     ""
 				_mem_mb: 3584
@@ -812,8 +812,7 @@ pipeline: {
 			// mixed 4-traced + ordinary 3-worker Jest shards never starve on 2c (c2m6g) or OOM on 4 GiB (c4m4g).
 			record_resources: {cpus: 4, memory_mb: 5120}
 			target_scope: {
-				fallback:         "none"
-				select_in_job:    true
+				fallback:         "all"
 				incidental_reads: ["packages/**/*.test.{ts,tsx}"]
 				tests: [
 					"public/app/{api,core,extensions,features,routes,store,types}/**/*.test.{ts,tsx,js,jsx}",
@@ -828,9 +827,22 @@ pipeline: {
 				rules: [
 					{match: goldenTests, action: "ignore"},
 					{
-						match:   ["public/{app,swagger,test,vendor,lib}/**/*.{ts,tsx,js,jsx,mjs,cjs,json}", "public/{api-enterprise-spec.json,api-merged.json,openapi3.json,mockServiceWorker.js}", "scripts/tests/**/*.{ts,tsx,js,jsx,mjs,cjs,json}", "apps/shorturl/plugin/src/**"]
-						command: "helpers/jest-related.sh . \(frontendTests) -- {changed_files}"
+						match: [
+							"jest.config.*",
+							"**/setupFiles*",
+							"**/__mocks__/**",
+							"tsconfig*.json",
+							"public/test/**",
+							"public/locales/**",
+							"public/**/*.json",
+							"public/mockServiceWorker.js",
+							"public/{vendor,lib}/**",
+							"package.json",
+							"pnpm-lock.yaml",
+						]
+						action: "full_component"
 					},
+					{match: ["public/**/*.{ts,tsx,js,jsx,mjs,cjs}", "scripts/tests/**/*.{ts,tsx,js,jsx}", "apps/shorturl/plugin/src/**/*.{ts,tsx,js,jsx}"], engine: "reach"},
 					jestIgnore,
 				]
 			}
