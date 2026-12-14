@@ -866,7 +866,10 @@ pipeline: {
 			depends_on:  ["backend", "frontend", "@grafana-plugins/grafana-azure-monitor-datasource", "@grafana-plugins/grafana-testdata-datasource", "@grafana-plugins/graphite"]
 			resources:   {cpus: 4, memory_mb: 4608}
 			shards:      20
-			min_shards:  8
+			// Floor dynamic subcritical collapse at 14 shards (~16-17 specs = 2 batches of 8, <= 420s)
+			// so medium/full E2E selections never collapse to 9 shards x 708s (#22), while small
+			// e2eAreas selections (#19/#23) still adapt down to 1-3 shards before collapse runs.
+			min_shards:  14
 			jobs: {
 				lint: (frontendLint & {_up: "../", _mem_mb: 1024}).out
 				"build-catalog-plugins": {
