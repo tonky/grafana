@@ -152,10 +152,10 @@ run_jest_batch() {
         jest_tmp_targets="$(mktemp "${TMPDIR:-/tmp}/enact-grafana-jest-targets.XXXXXX")"
         printf '%s\n' "$@" > "${jest_tmp_targets}"
         JEST_TARGETS_FILE="${jest_tmp_targets}" JEST_PROJECT_ROOT="$(pwd -P)" \
-            run_jest "${args[@]}" "${workers}" 2>&1 | tee "${jest_log}"
+            run_jest "${args[@]}" "${workers}" ${reporter_args[@]+"${reporter_args[@]}"} 2>&1 | tee "${jest_log}"
         rc="${PIPESTATUS[0]}"
     else
-        run_jest "${args[@]}" "${workers}" --findRelatedTests "$@" 2>&1 | tee "${jest_log}"
+        run_jest "${args[@]}" "${workers}" ${reporter_args[@]+"${reporter_args[@]}"} --findRelatedTests "$@" 2>&1 | tee "${jest_log}"
         rc="${PIPESTATUS[0]}"
     fi
     set -e
@@ -229,6 +229,14 @@ if [[ "${project}" == "." && "${#included_rel[@]}" -eq 1 && "${#excluded_rel[@]}
     fi
 fi
 [[ "${JEST_LIST:-}" == 1 ]] && args+=(--listTests)
+# Retry-aware Jest reporter for clean_first_attempt / pr_pass_reuse (`__ENACT_JEST_REPORT__`).
+# Only enabled on execution runs (never `--listTests`) when the engine-embedded recorder exists.
+reporter_args=()
+trace_reporter="${GRAFANA_ROOT}/helpers/jest-attribution.cjs"
+if [[ "${JEST_LIST:-}" != 1 && -n "${ENACT_RECORDERS_DIR:-}" && -f "${ENACT_RECORDERS_DIR}/js/jest-attribution.cjs" ]]; then
+    trace_reporter="${ENACT_RECORDERS_DIR}/js/jest-attribution.cjs"
+    reporter_args=(--reporters=default "--reporters=${trace_reporter}")
+fi
 # jest refuses --maxWorkers beside the traced runs' --runInBand.
 # Leave 1 vCPU headroom for Jest's coordinator/GC when >=2 workers are admitted so 1000ms
 # RTL findByRole / 30s user-interaction deadlines do not flake under 100% CPU saturation.
@@ -385,19 +393,19 @@ if [[ ${#targets[@]} -gt 0 ]]; then
                 echo "jest.sh: warning: haste-map pre-warm did not populate haste-map-* in ${trace_cache_dir}; withholding recording for ${#wanted_targets[@]} target(s) and running untraced" >&2
                 plain_targets+=("${wanted_targets[@]}")
             else
-                # Concurrent eBPF trace workers (P = max(1, cpus - 1); ENACT_JEST_RECORD_SERIAL=1 forces 1).
-                # Each worker writes to its own jest-traced-<n>.json and private log file; verified
-                # 0 cross-attribution & 0 dropped eBPF events at P=3 on linux2.
+                # Concurrent eBPF trace workers (P = max(1, cpus / 2), leaving headroom for 1000ms
+                # RTL/Observable deadlines since each trace+jest pair bursts to ~1.4c;
+                # ENACT_JEST_RECORD_SERIAL=1 forces 1; ENACT_JEST_RECORD_JOBS overrides).
                 trace_jobs=1
                 if [[ "${ENACT_JEST_RECORD_SERIAL:-0}" != "1" ]]; then
                     if [[ "${ENACT_JEST_RECORD_JOBS:-}" =~ ^[0-9]+$ && "${ENACT_JEST_RECORD_JOBS}" -ge 1 ]]; then
                         trace_jobs="${ENACT_JEST_RECORD_JOBS}"
-                    elif [[ "${jest_workers}" =~ ^[0-9]+$ && "${jest_workers}" -ge 1 ]]; then
-                        trace_jobs="${jest_workers}"
+                    elif [[ "${ENACT_SHARD_WORKERS:-}" =~ ^[0-9]+$ && "${ENACT_SHARD_WORKERS}" -ge 2 ]]; then
+                        trace_jobs=$(( ENACT_SHARD_WORKERS / 2 ))
                     else
                         local_cpus="$(nproc 2>/dev/null || echo 2)"
-                        trace_jobs=$(( local_cpus > 1 ? local_cpus - 1 : 1 ))
-                        (( trace_jobs > 3 )) && trace_jobs=3
+                        trace_jobs=$(( local_cpus >= 2 ? local_cpus / 2 : 1 ))
+                        (( trace_jobs > 2 )) && trace_jobs=2
                     fi
                 fi
                 (( trace_jobs > ${#wanted_targets[@]} )) && trace_jobs="${#wanted_targets[@]}"
@@ -420,7 +428,7 @@ if [[ ${#targets[@]} -gt 0 ]]; then
                     "${ENACT_EXE:-enact}" trace run --outcomes --shared-tmpdir --no-fingerprint --node-functions \
                         --reach-file "${ENACT_FOOTPRINT_DIR}/jest-traced-${idx}.json" \
                         -t "${rel_target}" -- \
-                        "${jest_cmd_prefix[@]}" "${args[@]}" --runInBand --reporters=default "--reporters=${GRAFANA_ROOT}/helpers/jest-attribution.cjs" \
+                        "${jest_cmd_prefix[@]}" "${args[@]}" --runInBand --reporters=default "--reporters=${trace_reporter}" \
                         --passWithNoTests --runTestsByPath "${target}" >"${t_log}" 2>&1
                     t_rc=$?
                     set -e
@@ -434,7 +442,7 @@ if [[ ${#targets[@]} -gt 0 ]]; then
                             "${ENACT_EXE:-enact}" trace run --outcomes --shared-tmpdir --no-fingerprint --node-functions \
                                 --reach-file "${ENACT_FOOTPRINT_DIR}/jest-traced-${idx}.json" \
                                 -t "${rel_target}" -- \
-                                "${jest_cmd_prefix[@]}" "${args[@]}" --runInBand --reporters=default "--reporters=${GRAFANA_ROOT}/helpers/jest-attribution.cjs" \
+                                "${jest_cmd_prefix[@]}" "${args[@]}" --runInBand --reporters=default "--reporters=${trace_reporter}" \
                                 --passWithNoTests --runTestsByPath "${target}" >>"${t_log}" 2>&1
                             r_rc=$?
                             set -e
@@ -511,7 +519,7 @@ fi
 whole_log="$(mktemp "${TMPDIR:-/tmp}/enact-jest-whole-log.XXXXXX")"
 whole_rc=0
 set +e
-run_jest "${args[@]}" "${workers}" "--shard=${shard_index}/${shard_total}" 2>&1 | tee "${whole_log}"
+run_jest "${args[@]}" "${workers}" ${reporter_args[@]+"${reporter_args[@]}"} "--shard=${shard_index}/${shard_total}" 2>&1 | tee "${whole_log}"
 whole_rc="${PIPESTATUS[0]}"
 set -e
 if (( whole_rc != 0 )); then
