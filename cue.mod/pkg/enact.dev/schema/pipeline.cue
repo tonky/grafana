@@ -37,6 +37,9 @@ package schema
 	arch_reason?: string
 	shards?:      #ShardingSpec
 	max_shards?:  int & >0
+	// Minimum shard count when cost-model-driven dynamic shard sizing collapses subcritical
+	// whole-suite or selected-target shards below `shards`/`max_shards` (`1 <= min_shards <= shards`).
+	min_shards?:  int & >0
 	// Targets a shard keeps together, one runner process per group.
 	shard_groups?: #ShardGroups
 	// How a recording run gets footprints of the job's tests.

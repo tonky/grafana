@@ -93,6 +93,7 @@ package schema
 	// `_|_`).
 	shards?:           #ShardingSpec
 	max_shards?:       int & >0
+	min_shards?:       int & >0
 	shard_groups?:     #ShardGroups
 	service_instances?: #ServiceInstanceMode
 	recorder?:         #Recorder
