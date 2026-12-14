@@ -492,6 +492,15 @@ jobs:
           key: catalog-plugins-data-1-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('package.json', 'scripts/download-catalog-plugins.sh', 'scripts/catalog-plugins-defaults', 'Makefile') }}
           path: data/plugins-bundled
           restore-keys: catalog-plugins-data-1-${{ runner.os }}-${{ runner.arch }}-
+      - name: Restore Cache [Jest transform cache]
+        id: cache_jest_transform_cache
+        if: ${{ (contains(format(',{0},', matrix.caches), ',jest-transform-cache,')) && !steps.skip.outputs.hit && steps.outputs-host-recover.outputs.cache-hit != 'true' }}
+        continue-on-error: true
+        uses: actions/cache/restore@v6
+        with:
+          key: jest-transform-cache-1-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('jest.config.js', 'tsconfig.json', 'pnpm-lock.yaml') }}
+          path: .enact/state/jest-cache
+          restore-keys: jest-transform-cache-1-${{ runner.os }}-${{ runner.arch }}-
       - name: Download the Selected CI History
         if: ${{ (steps.history-host.outputs.ready != 'true') && !steps.skip.outputs.hit && steps.outputs-host-recover.outputs.cache-hit != 'true' }}
         uses: actions/download-artifact@v8
@@ -1142,13 +1151,21 @@ jobs:
         path: |-
           /tmp/.cache/uv
           /tmp/.cache/pip
-    - name: Save Cache [Bundled catalog plugins data]
-      if: ${{ ((env.ENACT_SAVE_EVENT == 'true' && contains(format(',{0},', matrix.caches), ',catalog-plugins-data,') && (matrix.shard_index == '' || matrix.shard_index == 1 || matrix.shard_index == '1')) && (github.event_name == 'schedule' || (github.event_name == 'push' || github.event_name == 'workflow_dispatch') && github.ref_type == 'branch' && (github.ref_name == github.event.repository.default_branch || github.ref_name == 'enact' || github.ref_name == 'opt/components')) && steps.cache_catalog_plugins_data.outputs.cache-hit != 'true') && !steps.skip.outputs.hit && steps.outputs-host-recover.outputs.cache-hit != 'true' }}
-      continue-on-error: true
-      uses: actions/cache/save@v6
-      with:
-        key: ${{ steps.cache_catalog_plugins_data.outputs.cache-primary-key }}
-        path: data/plugins-bundled
+    - parallel:
+      - name: Save Cache [Bundled catalog plugins data]
+        if: ${{ ((env.ENACT_SAVE_EVENT == 'true' && contains(format(',{0},', matrix.caches), ',catalog-plugins-data,') && (matrix.shard_index == '' || matrix.shard_index == 1 || matrix.shard_index == '1')) && (github.event_name == 'schedule' || (github.event_name == 'push' || github.event_name == 'workflow_dispatch') && github.ref_type == 'branch' && (github.ref_name == github.event.repository.default_branch || github.ref_name == 'enact' || github.ref_name == 'opt/components')) && steps.cache_catalog_plugins_data.outputs.cache-hit != 'true') && !steps.skip.outputs.hit && steps.outputs-host-recover.outputs.cache-hit != 'true' }}
+        continue-on-error: true
+        uses: actions/cache/save@v6
+        with:
+          key: ${{ steps.cache_catalog_plugins_data.outputs.cache-primary-key }}
+          path: data/plugins-bundled
+      - name: Save Cache [Jest transform cache]
+        if: ${{ ((env.ENACT_SAVE_EVENT == 'true' && contains(format(',{0},', matrix.caches), ',jest-transform-cache,') && (matrix.shard_index == '' || matrix.shard_index == 1 || matrix.shard_index == '1')) && (github.event_name == 'schedule' || (github.event_name == 'push' || github.event_name == 'workflow_dispatch') && github.ref_type == 'branch' && (github.ref_name == github.event.repository.default_branch || github.ref_name == 'enact' || github.ref_name == 'opt/components')) && steps.cache_jest_transform_cache.outputs.cache-hit != 'true') && !steps.skip.outputs.hit && steps.outputs-host-recover.outputs.cache-hit != 'true' }}
+        continue-on-error: true
+        uses: actions/cache/save@v6
+        with:
+          key: ${{ steps.cache_jest_transform_cache.outputs.cache-primary-key }}
+          path: .enact/state/jest-cache
     - name: Save Built Outputs to the Host Cache
       id: outputs-host-save
       if: ${{ success() && steps.runner_caches.outputs.host != '' && !steps.skip.outputs.hit && matrix.output_key != '' }}
