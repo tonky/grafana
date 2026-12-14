@@ -159,6 +159,7 @@ let e2eAreas = [
 	},
 	{match: ["public/app/core/journeys/**"], _suites: ["journey-tracking"]},
 	{match: ["pkg/services/hooks/**", "public/app/features/admin/**"], _suites: ["diagnostics-suite"]},
+	{match: ["apps/provisioning/**", "pkg/registry/apis/provisioning/**"], _suites: ["various-suite", "smoke-tests-suite", "dashboard-new-layouts"]},
 	{
 		match: [for feature in ["annotations", "commandPalette", "connections", "datasources", "expressions", "folders", "library-panels", "live", "logs", "manage-dashboards", "org", "playlist", "profile", "provisioning", "query", "scopes", "search", "serviceaccounts", "support-bundles", "teams", "templating", "transformers", "trails", "users", "variables"] {"public/app/features/\(feature)/**"}]
 		_suites: ["various-suite"]
@@ -534,10 +535,10 @@ pipeline: {
 			watch_paths:      backendSources
 			depends_on:       ["go-root", "base"]
 			workspace_scope:  include: backendTrees
-			resources:        {cpus: 4, memory_mb: 7168}
+			resources:        {cpus: 4, memory_mb: 5120}
 			shards:           8
 			recorder:         "trace"
-			record_resources: {cpus: 4, memory_mb: 7168}
+			record_resources: {cpus: 4, memory_mb: 5120}
 			jobs: lint: (goLint & {
 				_cpus:    4
 				_mem_mb:  7168
@@ -857,7 +858,7 @@ pipeline: {
 			environment_file: ".enact/env/e2e/enve.cue"
 			watch_paths: [".enact/env/e2e/**", "e2e-playwright/**", "playwright.config.ts", "playwright.storybook.config.ts", "helpers/playwright.sh", "helpers/e2e-build.sh", "helpers/e2e-build-plugins.sh"]
 			depends_on:  ["backend", "frontend", "@grafana-plugins/grafana-azure-monitor-datasource", "@grafana-plugins/grafana-testdata-datasource", "@grafana-plugins/graphite"]
-			resources:   {cpus: 4, memory_mb: 3584}
+			resources:   {cpus: 4, memory_mb: 4608}
 			shards:      20
 			jobs: {
 				lint: (frontendLint & {_up: "../", _mem_mb: 1024}).out
