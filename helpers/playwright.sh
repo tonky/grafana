@@ -352,7 +352,7 @@ run_playwright_cmd() {
 # authenticated target lists by both spec count and estimated case count (board 098/099)
 # makes Playwright re-run its `authenticate` setup project (~42ms) before the 10m boundary
 # without altering server auth config, and isolates heavy specs (e.g. 52-case accessibility).
-batch_size="${GRAFANA_E2E_BATCH_SIZE:-6}"
+batch_size="${GRAFANA_E2E_BATCH_SIZE:-8}"
 max_cases="${GRAFANA_E2E_MAX_CASES_PER_BATCH:-45}"
 if [[ ! "${batch_size}" =~ ^[0-9]+$ ]]; then
     echo "playwright.sh: invalid GRAFANA_E2E_BATCH_SIZE=${batch_size}" >&2
