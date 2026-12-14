@@ -367,7 +367,7 @@ pipeline: {
 			root:  "."
 			watch_paths: [
 				"enve.cue", "enve.lock", ".enact/{ci,components}.cue",
-				"helpers/lib.sh",
+				"helpers/lib.sh", "helpers/flake-retry.sh", "helpers/flake-quarantine.json",
 			]
 		}
 

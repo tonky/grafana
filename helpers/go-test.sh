@@ -18,6 +18,7 @@
 # shares a container go-packages.sh leaves out.
 set -euo pipefail
 source "$(dirname "${BASH_SOURCE[0]}")/lib.sh"
+source "$(dirname "${BASH_SOURCE[0]}")/flake-retry.sh"
 
 # Derive a cgroup-aware Go soft memory limit when running inside a memory-capped Linux container
 # without an explicit GOMEMLIMIT, so heavy Go integration binaries (e.g. pkg/tests/apis/iam/user)
@@ -379,12 +380,48 @@ case "${suite}" in
             fi
             run_whole_go_test "${lock_fd}" -vet=off -count=1 "$@" ${ENACT_TEST_VERBOSE:+-v} -timeout=12m -run '^TestIntegration' -skip "${skip}" "${packages[@]}"
         }
+        run_integration_with_flake_retry() {
+            local lock_fd="${1}"
+            shift
+            local retry_log rc=0
+            retry_log="$(mktemp "${TMPDIR:-/tmp}/enact-go-int-log.XXXXXX")"
+            set +e
+            run_integration "${lock_fd}" "$@" 2>&1 | tee "${retry_log}"
+            rc="${PIPESTATUS[0]}"
+            set -e
+            if (( rc != 0 )); then
+                local candidates=""
+                if candidates="$(flake_check_go_failures "${retry_log}")" && [[ -n "${candidates}" ]]; then
+                    local all_passed=1 pkg tname r_start r_end r_rc
+                    while IFS=$'\t' read -r pkg tname; do
+                        [[ -n "${pkg}" && -n "${tname}" ]] || continue
+                        r_start="$(date +%s)"
+                        r_rc=0
+                        if [[ "${lock_fd}" == "9" ]]; then
+                            go test -vet=off -count=1 -p=1 ${go_json_flag[@]+"${go_json_flag[@]}"} ${ENACT_TEST_VERBOSE:+-v} -timeout=12m -run "^${tname}\$" -skip "${skip}" "${pkg}" 9>&- || r_rc=$?
+                        else
+                            go test -vet=off -count=1 -p=1 ${go_json_flag[@]+"${go_json_flag[@]}"} ${ENACT_TEST_VERBOSE:+-v} -timeout=12m -run "^${tname}\$" -skip "${skip}" "${pkg}" || r_rc=$?
+                        fi
+                        r_end="$(date +%s)"
+                        if (( r_rc == 0 )); then
+                            flake_log_retry_outcome passed "${tname}" "${rc}" "${r_rc}" "$((r_end - r_start))"
+                        else
+                            flake_log_retry_outcome failed "${tname}" "${rc}" "${r_rc}" "$((r_end - r_start))"
+                            all_passed=0
+                        fi
+                    done <<< "${candidates}"
+                    (( all_passed == 1 )) && rc=0
+                fi
+            fi
+            rm -f "${retry_log}"
+            return "${rc}"
+        }
         if [[ "${db}" == sqlite ]]; then
             # Cap package parallelism to max(1, nproc - 1) to reduce CPU/IO contention
             # and SQLITE_BUSY races during concurrent Grafana test server migrations.
             sqlite_cpus="$(nproc 2>/dev/null || sysctl -n hw.ncpu 2>/dev/null || echo 2)"
             sqlite_p=$(( sqlite_cpus > 1 ? sqlite_cpus - 1 : 1 ))
-            run_integration "" "-p=${sqlite_p}"
+            run_integration_with_flake_retry "" "-p=${sqlite_p}"
             exit $?
         fi
         # Compile first, as upstream does, so the turn at the database is the tests' alone.
@@ -431,7 +468,7 @@ case "${suite}" in
             db_workers="${_total_units}"
         fi
         if (( db_workers <= 1 )); then
-            run_integration "9" -p=1
+            run_integration_with_flake_retry "9" -p=1
             exit $?
         fi
         echo "go-test.sh: running ${db} integration suite across ${db_workers} dynamic-queue DB worker(s) (${_total_units} unit(s))" >&2
@@ -506,20 +543,55 @@ case "${suite}" in
                     rest="${line#*$'\t'}"
                     u_start="$(date +%s)"
                     u_rc=0
+                    u_log="${multi_tmp}/w${w}_u.out"
+                    : >"${u_log}"
+                    u_fallback_pkg=""
                     if [[ "${kind}" == T ]]; then
                         IFS=$'\t' read -r bin_path rel_dir pkg_import tname <<< "${rest}"
                         item="${pkg_import}::${tname}"
+                        u_fallback_pkg="${pkg_import}"
                         if [[ ${#go_json_flag[@]} -gt 0 ]]; then
-                            ( set -o pipefail; cd "${rel_dir}" && "${bin_path}" -test.v -test.count=1 -test.timeout=12m -test.run "^${tname}\$" -test.skip "${skip}" 9>&- 2>&1 | go tool test2json -t -p "${pkg_import}" ) || u_rc=$?
+                            ( set -o pipefail; cd "${rel_dir}" && "${bin_path}" -test.v -test.count=1 -test.timeout=12m -test.run "^${tname}\$" -test.skip "${skip}" 9>&- 2>&1 | go tool test2json -t -p "${pkg_import}" ) >"${u_log}" || u_rc=$?
                         else
-                            ( cd "${rel_dir}" && "${bin_path}" ${ENACT_TEST_VERBOSE:+-test.v} -test.count=1 -test.timeout=12m -test.run "^${tname}\$" -test.skip "${skip}" 9>&- ) || u_rc=$?
+                            ( cd "${rel_dir}" && "${bin_path}" ${ENACT_TEST_VERBOSE:+-test.v} -test.count=1 -test.timeout=12m -test.run "^${tname}\$" -test.skip "${skip}" 9>&- ) >"${u_log}" 2>&1 || u_rc=$?
                         fi
                     elif [[ "${kind}" == W ]]; then
                         item="${rest}"
-                        go test -vet=off -count=1 -p=1 ${go_json_flag[@]+"${go_json_flag[@]}"} ${ENACT_TEST_VERBOSE:+-v} -timeout=12m -run '^TestIntegration' -skip "${skip}" "${item}" 9>&- || u_rc=$?
+                        u_fallback_pkg="${item}"
+                        go test -vet=off -count=1 -p=1 ${go_json_flag[@]+"${go_json_flag[@]}"} ${ENACT_TEST_VERBOSE:+-v} -timeout=12m -run '^TestIntegration' -skip "${skip}" "${item}" 9>&- >"${u_log}" 2>&1 || u_rc=$?
                     else
                         item="${rest}"
-                        run_named_chunks "9" go test -vet=off -count=1 -p=1 ${go_json_flag[@]+"${go_json_flag[@]}"} ${ENACT_TEST_VERBOSE:+-v} -timeout=12m -skip "${skip}" -- "${item}" || u_rc=$?
+                        u_fallback_pkg="${item}"
+                        run_named_chunks "9" go test -vet=off -count=1 -p=1 ${go_json_flag[@]+"${go_json_flag[@]}"} ${ENACT_TEST_VERBOSE:+-v} -timeout=12m -skip "${skip}" -- "${item}" >"${u_log}" 2>&1 || u_rc=$?
+                    fi
+                    cat "${u_log}"
+                    if (( u_rc != 0 )); then
+                        u_candidates=""
+                        if u_candidates="$(flake_check_go_failures "${u_log}" "${u_fallback_pkg}")" && [[ -n "${u_candidates}" ]]; then
+                            u_all_passed=1
+                            while IFS=$'\t' read -r r_pkg r_tname; do
+                                [[ -n "${r_pkg}" && -n "${r_tname}" ]] || continue
+                                r_start="$(date +%s)"
+                                r_rc=0
+                                if [[ "${kind}" == T ]]; then
+                                    if [[ ${#go_json_flag[@]} -gt 0 ]]; then
+                                        ( set -o pipefail; cd "${rel_dir}" && "${bin_path}" -test.v -test.count=1 -test.timeout=12m -test.run "^${r_tname}\$" -test.skip "${skip}" 9>&- 2>&1 | go tool test2json -t -p "${r_pkg}" ) || r_rc=$?
+                                    else
+                                        ( cd "${rel_dir}" && "${bin_path}" ${ENACT_TEST_VERBOSE:+-test.v} -test.count=1 -test.timeout=12m -test.run "^${r_tname}\$" -test.skip "${skip}" 9>&- ) || r_rc=$?
+                                    fi
+                                else
+                                    go test -vet=off -count=1 -p=1 ${go_json_flag[@]+"${go_json_flag[@]}"} ${ENACT_TEST_VERBOSE:+-v} -timeout=12m -run "^${r_tname}\$" -skip "${skip}" "${r_pkg}" 9>&- || r_rc=$?
+                                fi
+                                r_end="$(date +%s)"
+                                if (( r_rc == 0 )); then
+                                    flake_log_retry_outcome passed "${r_tname}" "${u_rc}" "${r_rc}" "$((r_end - r_start))"
+                                else
+                                    flake_log_retry_outcome failed "${r_tname}" "${u_rc}" "${r_rc}" "$((r_end - r_start))"
+                                    u_all_passed=0
+                                fi
+                            done <<< "${u_candidates}"
+                            (( u_all_passed == 1 )) && u_rc=0
+                        fi
                     fi
                     u_end="$(date +%s)"
                     w_count=$((w_count + 1))

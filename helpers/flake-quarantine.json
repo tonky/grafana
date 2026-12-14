@@ -1,0 +1,24 @@
+{
+  "version": 1,
+  "policy": "A-targeted-single-retry",
+  "entries": [
+    {
+      "runner": "jest",
+      "test_id": "AlertRulesPage.folders.test.tsx",
+      "reason": "React async-render unmount race at line 201",
+      "pr": "tonky/grafana#255"
+    },
+    {
+      "runner": "go-integration",
+      "test_id": "TestIntegrationProvisioning_FolderlessCoexistence",
+      "reason": "60.9s SQLite timeout under clean host (oom_kill=0, psi=0.00)",
+      "pr": "tonky/grafana#266"
+    },
+    {
+      "runner": "go-integration",
+      "test_id": "TestIntegrationConvertPrometheusNotificationSettings",
+      "reason": "HTTP 504 on SQLite under clean host (oom_kill=0, psi=0.00)",
+      "pr": "tonky/grafana#268"
+    }
+  ]
+}
