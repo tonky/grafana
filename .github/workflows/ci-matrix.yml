@@ -130,10 +130,10 @@ jobs:
       run: |
         set -euo pipefail
         case "$(uname -m)" in
-          aarch64|arm64) P=linux-aarch64; S_enact="19e7cf9ff612c577119d1415368ecf6ef1780ee59507acbce0d62ad0e6ed59b6"; S_enve="ff69a7cda4c0a1556ece20cff3620d755409d639a6a624c7691b8e0c7c58fc04"; S_loader="98028be9f0abb2289a72ed8e0f22e0d2aa3e81f1955cfd02edf6a7076163fe49" ;;
-          *) P=linux-x86_64; S_enact="62b566de948df32dc27f165a9856df11a5b34ba2ea3d027860f932a3311b53b1"; S_enve="7d0a340510538d9119551ab8a7257dc3584c8ce6b017e1133ca880aa1bcd346d"; S_loader="30a41075663c0beb05ee6f830360195db9753dad75eb025d616fa2a3d10600f3" ;;
+          aarch64|arm64) P=linux-aarch64; S_enact="3b921ecfd2aadbe9bd3d905379762c875eb4488faacf56b5d14c6260c226e97c"; S_enve="ff69a7cda4c0a1556ece20cff3620d755409d639a6a624c7691b8e0c7c58fc04"; S_loader="b4d8377a65c99a03b06d0da899d1dd6c1da3c2be3422dbfa59ebc7cb5fbc137b" ;;
+          *) P=linux-x86_64; S_enact="a367559196b44737f8fcd468bf3b119c60e1e7f9ed9ed84e1cb2659c6716de43"; S_enve="7d0a340510538d9119551ab8a7257dc3584c8ce6b017e1133ca880aa1bcd346d"; S_loader="52acb83d16b2d4bd3531fd53bcf4a89df9e779c83026e2840e58f8737dc9b540" ;;
         esac
-        tag="enact-bin-20612ad5ce181f77-cb-e21ae1a1dc65"
+        tag="enact-bin-9faebed56856c5f0-cb-e21ae1a1dc65"
         base="https://github.com/tonky/grafana/releases/download/$tag"
         dest="${ENACT_BINARIES_DIR:?}/$P"
         mkdir -p "$dest"
@@ -443,19 +443,6 @@ jobs:
             /tmp/.cache/uv
             /tmp/.cache/pip
           restore-keys: ${{ runner.os }}-${{ runner.arch }}-python-v2-
-      - name: Restore Go build cache
-        id: go_l1_cache
-        if: ${{ (contains(matrix.technology, 'go') && steps.runner_caches.outputs.host == '' && !(steps.go_cacheprog_probe.outputs.pointer == 'true') && hashFiles('**/go.mod', '**/go.sum') != '') && !steps.skip.outputs.hit && steps.outputs-host-recover.outputs.cache-hit != 'true' }}
-        continue-on-error: true
-        uses: actions/cache/restore@v6
-        with:
-          key: ${{ runner.os }}-go-${{ hashFiles('**/go.mod', '**/go.sum') }}-${{ github.sha }}
-          path: /tmp/go-build
-          restore-keys: |-
-            ${{ runner.os }}-${{ runner.arch }}-go-seed-${{ hashFiles('go.mod', 'go.sum', 'go.work', 'go.work.sum', 'enve.lock') }}-
-            ${{ runner.os }}-${{ runner.arch }}-go-seed-
-            ${{ runner.os }}-go-${{ hashFiles('**/go.mod', '**/go.sum') }}-
-            ${{ runner.os }}-go-
       - name: Restore Node dependency cache
         id: node_l1_cache
         if: ${{ ((contains(matrix.technology, 'typescript') || contains(matrix.technology, 'javascript') || contains(matrix.technology, 'node')) && steps.runner_caches.outputs.host == '') && !steps.skip.outputs.hit && steps.outputs-host-recover.outputs.cache-hit != 'true' }}
@@ -618,18 +605,6 @@ jobs:
       env:
         GO_MOD_PACK_DIR: ${{ steps.go_mod_r2_pack.outputs.cache_pack_dir }}
         GO_MOD_PACK_TARGET: /tmp/go/pkg/mod
-    - name: Restore Go module cache
-      id: go_mod_l1_cache
-      if: ${{ (contains(matrix.technology, 'go') && steps.runner_caches.outputs.host == '' && hashFiles('**/go.mod', '**/go.sum', 'go.work', 'go.work.sum') != '' && steps.go_mod_r2_pack_export.outcome != 'success') && !steps.skip.outputs.hit && steps.outputs-host-recover.outputs.cache-hit != 'true' }}
-      continue-on-error: true
-      uses: actions/cache/restore@v6
-      with:
-        key: ${{ runner.os }}-${{ runner.arch }}-go-mod-seed-${{ hashFiles('**/go.mod', '**/go.sum', 'go.work', 'go.work.sum') }}
-        path: /tmp/go/pkg/mod
-        restore-keys: |-
-          ${{ runner.os }}-${{ runner.arch }}-go-mod-seed-
-          ${{ runner.os }}-${{ runner.arch }}-go-mod-${{ hashFiles('**/go.mod', '**/go.sum', 'go.work', 'go.work.sum') }}
-          ${{ runner.os }}-${{ runner.arch }}-go-mod-
     - name: Validate the Go Toolchain Against the Pointer
       id: go_cacheprog_verify
       if: ${{ (contains(matrix.technology, 'go') && runner.environment == 'github-hosted' && steps.go_cacheprog_probe.outputs.pointer == 'true') && !steps.skip.outputs.hit && steps.outputs-host-recover.outputs.cache-hit != 'true' }}
@@ -659,19 +634,6 @@ jobs:
         ENACT_GO_CACHE_INDEX: ${{ runner.temp }}/enact-go-cache-index.bin
         ENACT_GO_CACHE_PUBLIC_URL: https://grafana-cache.tonky.dev
         ENACT_GO_CACHE_STATS_FILE: ${{ runner.temp }}/enact-go-cacheprog-stats.jsonl
-    - name: Restore Go build cache
-      id: go_l1_cache_late
-      if: ${{ (contains(matrix.technology, 'go') && steps.runner_caches.outputs.host == '' && hashFiles('**/go.mod', '**/go.sum') != '' && steps.go_cacheprog_probe.outputs.pointer == 'true' && !(steps.go_cacheprog_verify.outputs.ready == 'true') && !(steps.go_cacheprog_packs.outputs.pack_restore == 'ok')) && !steps.skip.outputs.hit && steps.outputs-host-recover.outputs.cache-hit != 'true' }}
-      continue-on-error: true
-      uses: actions/cache/restore@v6
-      with:
-        key: ${{ runner.os }}-go-${{ hashFiles('**/go.mod', '**/go.sum') }}-${{ github.sha }}
-        path: /tmp/go-build
-        restore-keys: |-
-          ${{ runner.os }}-${{ runner.arch }}-go-seed-${{ hashFiles('go.mod', 'go.sum', 'go.work', 'go.work.sum', 'enve.lock') }}-
-          ${{ runner.os }}-${{ runner.arch }}-go-seed-
-          ${{ runner.os }}-go-${{ hashFiles('**/go.mod', '**/go.sum') }}-
-          ${{ runner.os }}-go-
     - name: Enable the Go Cache Helper (GOCACHEPROG)
       id: go_cacheprog
       if: ${{ (contains(matrix.technology, 'go') && runner.environment == 'github-hosted' && (steps.go_cacheprog_verify.outputs.ready == 'true' || steps.go_cacheprog_packs.outputs.pack_restore == 'ok')) && !steps.skip.outputs.hit && steps.outputs-host-recover.outputs.cache-hit != 'true' }}
@@ -1084,21 +1046,13 @@ jobs:
         path: |-
           /tmp/.cache/uv
           /tmp/.cache/pip
-    - parallel:
-      - name: Save Go build cache
-        if: ${{ (((env.ENACT_SAVE_EVENT == 'true' && contains(matrix.technology, 'go') && steps.runner_caches.outputs.host == '' && !(steps.go_cacheprog_probe.outputs.pointer == 'true') && hashFiles('**/go.mod', '**/go.sum') != '' && (matrix.shard_index == '' || matrix.shard_index == 1 || matrix.shard_index == '1')) && (github.event_name == 'schedule' || (github.event_name == 'push' || github.event_name == 'workflow_dispatch') && github.ref_type == 'branch' && github.ref_name == github.event.repository.default_branch || !startsWith(steps.go_l1_cache.outputs.cache-matched-key, format('{0}-go-{1}-', runner.os, hashFiles('**/go.mod', '**/go.sum'))))) && (github.event_name == 'schedule' || (github.event_name == 'push' || github.event_name == 'workflow_dispatch') && github.ref_type == 'branch' && (github.ref_name == github.event.repository.default_branch || github.ref_name == 'enact' || github.ref_name == 'opt/components')) && steps.go_l1_cache.outputs.cache-hit != 'true') && !steps.skip.outputs.hit && steps.outputs-host-recover.outputs.cache-hit != 'true' }}
-        continue-on-error: true
-        uses: actions/cache/save@v6
-        with:
-          key: ${{ steps.go_l1_cache.outputs.cache-primary-key }}
-          path: /tmp/go-build
-      - name: Save Cache [Bundled catalog plugins data]
-        if: ${{ ((env.ENACT_SAVE_EVENT == 'true' && contains(format(',{0},', matrix.caches), ',catalog-plugins-data,') && (matrix.shard_index == '' || matrix.shard_index == 1 || matrix.shard_index == '1')) && (github.event_name == 'schedule' || (github.event_name == 'push' || github.event_name == 'workflow_dispatch') && github.ref_type == 'branch' && (github.ref_name == github.event.repository.default_branch || github.ref_name == 'enact' || github.ref_name == 'opt/components')) && steps.cache_catalog_plugins_data.outputs.cache-hit != 'true') && !steps.skip.outputs.hit && steps.outputs-host-recover.outputs.cache-hit != 'true' }}
-        continue-on-error: true
-        uses: actions/cache/save@v6
-        with:
-          key: ${{ steps.cache_catalog_plugins_data.outputs.cache-primary-key }}
-          path: data/plugins-bundled
+    - name: Save Cache [Bundled catalog plugins data]
+      if: ${{ ((env.ENACT_SAVE_EVENT == 'true' && contains(format(',{0},', matrix.caches), ',catalog-plugins-data,') && (matrix.shard_index == '' || matrix.shard_index == 1 || matrix.shard_index == '1')) && (github.event_name == 'schedule' || (github.event_name == 'push' || github.event_name == 'workflow_dispatch') && github.ref_type == 'branch' && (github.ref_name == github.event.repository.default_branch || github.ref_name == 'enact' || github.ref_name == 'opt/components')) && steps.cache_catalog_plugins_data.outputs.cache-hit != 'true') && !steps.skip.outputs.hit && steps.outputs-host-recover.outputs.cache-hit != 'true' }}
+      continue-on-error: true
+      uses: actions/cache/save@v6
+      with:
+        key: ${{ steps.cache_catalog_plugins_data.outputs.cache-primary-key }}
+        path: data/plugins-bundled
     - name: Save Built Outputs to the Host Cache
       id: outputs-host-save
       if: ${{ success() && steps.runner_caches.outputs.host != '' && !steps.skip.outputs.hit && matrix.output_key != '' }}
