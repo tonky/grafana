@@ -29,6 +29,10 @@ on:
         description: "Experimental: the v2 pack pointer name to publish; when set, only the pack-go-r2 builder runs"
         required: false
         default: ""
+      go_cache_pack_shards:
+        description: Parallel worker shards for full-roster pack-go-base dispatch ('4' = 4-shard parallel + merge, '1' = single worker; subset/deps_seed always use 1)
+        required: false
+        default: "4"
       go_cache_pack_source:
         description: "Experimental: the v1 named Go cache pointer to import into packs (e.g. canary); used with go_cache_pack_pointer"
         required: false
@@ -172,7 +176,7 @@ jobs:
       ENACT_JOB_SPARSE_CONE: .enact/env/go
     permissions:
       contents: read
-    if: ${{ always() && (github.event_name == 'push' || github.event_name == 'workflow_dispatch' || github.event_name == 'schedule') && github.ref == format('refs/heads/{0}', github.event.repository.default_branch) && !cancelled() && !failure() && ((github.event_name == 'workflow_dispatch' && (inputs.go_cache_pack_base != '' || inputs.go_pack_deps_seed != '')) || (github.event_name == 'push' && vars.ENACT_GO_CACHE_PACKS_WRITER_DISABLE != 'true') || (github.event_name == 'schedule' && github.event.schedule == '30 3 * * *' && vars.ENACT_GO_CACHE_PACKS_WRITER_DISABLE != 'true')) && !((github.event_name == 'workflow_dispatch' && inputs.go_cache_pack_pointer != '')) }}
+    if: ${{ always() && (github.event_name == 'push' || github.event_name == 'workflow_dispatch' || github.event_name == 'schedule') && github.ref == format('refs/heads/{0}', github.event.repository.default_branch) && !cancelled() && !failure() && ((github.event_name == 'workflow_dispatch' && (inputs.go_cache_pack_base != '' || inputs.go_pack_deps_seed != '')) || (github.event_name == 'push' && vars.ENACT_GO_CACHE_PACKS_WRITER_DISABLE != 'true') || (github.event_name == 'schedule' && github.event.schedule == '30 3 * * *' && vars.ENACT_GO_CACHE_PACKS_WRITER_DISABLE != 'true')) && !((github.event_name == 'workflow_dispatch' && inputs.go_cache_pack_base != '' && inputs.go_cache_pack_shards == '4' && inputs.go_packages == '' && inputs.go_pack_deps_seed == '')) && !((github.event_name == 'workflow_dispatch' && inputs.go_cache_pack_pointer != '')) }}
     environment: enact-publisher
     runs-on: ubuntu-26.04
     timeout-minutes: 90
@@ -202,10 +206,10 @@ jobs:
       run: |
         set -euo pipefail
         case "$(uname -m)" in
-          aarch64|arm64) P=linux-aarch64; S_enact="574f466dc7361f4dc6ce1638b33dcbd7a56582e2bb1239fe8e48149e9f8ddeee"; S_enve="ff69a7cda4c0a1556ece20cff3620d755409d639a6a624c7691b8e0c7c58fc04"; S_loader="8a11ebcfc7e03d0aa7eef0a908fb5a1e9cd039b92f5d44a5233c18efb40def5a" ;;
-          *) P=linux-x86_64; S_enact="a205f4e8c7ab42cc8590f5ff86b08a6785a7854afc30eb853a58bfae7fc33c68"; S_enve="7d0a340510538d9119551ab8a7257dc3584c8ce6b017e1133ca880aa1bcd346d"; S_loader="fef3da1945955f6816d4e337a4a02058440d83fd3babcbe8a0f8f3657995ac34" ;;
+          aarch64|arm64) P=linux-aarch64; S_enact="0dfc15f65c35c762a067501a23bf8e58bd8816239904c5b2133595af3d892a18"; S_enve="ff69a7cda4c0a1556ece20cff3620d755409d639a6a624c7691b8e0c7c58fc04"; S_loader="0d737c1ad56ddac97a8214ff019a4bee2bf6c343f51ac9b2e9fb2a5216170fc9" ;;
+          *) P=linux-x86_64; S_enact="462097b042e73a3f6038ec0eb73dc275441e84728909d638baeed80a4fec7900"; S_enve="7d0a340510538d9119551ab8a7257dc3584c8ce6b017e1133ca880aa1bcd346d"; S_loader="c6320df1929f6eccd8f5ca416bbfb8301f627393642bee86e03bf3300fc51ce2" ;;
         esac
-        tag="enact-bin-5a42d5d7662bfdbd-cb-e21ae1a1dc65"
+        tag="enact-bin-3b3829fce56a0506-cb-e21ae1a1dc65"
         base="https://github.com/tonky/grafana/releases/download/$tag"
         dest="${ENACT_BINARIES_DIR:?}/$P"
         mkdir -p "$dest"
@@ -442,7 +446,7 @@ jobs:
         fi
         export ENACT_WARM_GO_PACKAGES
         roster="$RUNNER_TEMP/enact-go-cache-base-roster.txt"
-        rm -f "$roster"
+        rm -f "$roster" "$RUNNER_TEMP/enact-go-cache-core-actions.txt"
         : > "$roster.tmp"
         run_go() {
           if command -v enve >/dev/null 2>&1 && [ -f .enact/env/go/enve.cue ]; then
@@ -474,6 +478,11 @@ jobs:
           exit 0
         fi
         if [ "$#" -gt 0 ]; then
+          if [ "${GO_PACK_FORMAT:-v1}" = "v2" ]; then
+            echo ">>> Pass 1 (ENGOPAK2 core): compiling non-test subset (go list -export -deps -p=4)..."
+            go list -export -deps -p=4 "$@" > /dev/null || true
+            ls -1 "$ENACT_GO_CACHE_DIR/a" 2>/dev/null > "$RUNNER_TEMP/enact-go-cache-core-actions.txt" || true
+          fi
           echo ">>> Compiling the go_packages subset through GOCACHEPROG in pack-capture mode (go list -export -deps -test -p=4)..."
           if go list -export -deps -test -p=4 "$@" > /dev/null; then
             printf 'ok\tsubset\n' >> "$roster"
@@ -565,6 +574,14 @@ jobs:
           echo "::error::No Go modules found to warm." >&2
           exit 1
         fi
+        if [ "${GO_PACK_FORMAT:-v1}" = "v2" ]; then
+          echo ">>> Pass 1 (ENGOPAK2 core): compiling non-test workspace members (go list -export -deps -p=4 ./...)..."
+          while IFS= read -r dir; do
+            [ -n "$dir" ] || continue
+            (cd "$dir" && go list -export -deps -p=4 ./... > /dev/null) || true
+          done < "$dirs_file"
+          ls -1 "$ENACT_GO_CACHE_DIR/a" 2>/dev/null > "$RUNNER_TEMP/enact-go-cache-core-actions.txt" || true
+        fi
         echo ">>> Compiling every workspace member through GOCACHEPROG in pack-capture mode (go list -export -deps -test -p=4 ./...)..."
         while IFS= read -r dir; do
           [ -n "$dir" ] || continue
@@ -583,6 +600,7 @@ jobs:
         ENACT_GO_CACHE_STATS_FILE: ${{ runner.temp }}/enact-go-cacheprog-stats.jsonl
         ENACT_WARM_GO_PACKAGES: ${{ github.event_name == 'workflow_dispatch' && inputs.go_packages || '' }}
         GO_PACK_DEPS_SEED: ${{ github.event_name == 'workflow_dispatch' && inputs.go_pack_deps_seed != '' && '1' || '' }}
+        GO_PACK_FORMAT: ${{ github.event_name == 'workflow_dispatch' && inputs.go_cache_pack_format || 'v1' }}
     - name: Publish the v2 Go Cache Base
       id: go_pack_base
       if: ${{ steps.go_pack_base_fresh.outputs.fresh != 'true' }}
@@ -590,6 +608,8 @@ jobs:
         set -eu
         if [ -n "${GO_PACK_DEPS_SEED:-}" ]; then
           "$(command -v enact)" ci go-cache-pack base-publish --env-file .enact/env/go/enve.cue --pointer "$ENACT_GO_CACHE_PACK_BASE" --state "$RUNNER_TEMP/enact-go-cache-base-state.json" --roster-status "$RUNNER_TEMP/enact-go-cache-base-roster.txt" --deps-roster-file "$RUNNER_TEMP/enact-go-cache-deps-roster.txt" --pack-format "${GO_PACK_FORMAT:-v1}"
+        elif [ -s "$RUNNER_TEMP/enact-go-cache-core-actions.txt" ]; then
+          "$(command -v enact)" ci go-cache-pack base-publish --env-file .enact/env/go/enve.cue --pointer "$ENACT_GO_CACHE_PACK_BASE" --state "$RUNNER_TEMP/enact-go-cache-base-state.json" --roster-status "$RUNNER_TEMP/enact-go-cache-base-roster.txt" --pack-format "${GO_PACK_FORMAT:-v1}" --core-actions-file "$RUNNER_TEMP/enact-go-cache-core-actions.txt"
         else
           "$(command -v enact)" ci go-cache-pack base-publish --env-file .enact/env/go/enve.cue --pointer "$ENACT_GO_CACHE_PACK_BASE" --state "$RUNNER_TEMP/enact-go-cache-base-state.json" --roster-status "$RUNNER_TEMP/enact-go-cache-base-roster.txt" --pack-format "${GO_PACK_FORMAT:-v1}"
         fi
@@ -614,6 +634,524 @@ jobs:
         if-no-files-found: ignore
         name: go-cacheprog-stats-pack-go-base
         path: ${{ runner.temp }}/enact-go-cacheprog-stats.jsonl
+        retention-days: "1"
+  pack-go-base-merge:
+    name: Merge the v2 Go Cache Base (X64)
+    env:
+      ENACT_JOB_SPARSE_CONE: .enact/env/go
+    permissions:
+      contents: read
+    needs:
+    - pack-go-base-shard
+    if: ${{ always() && (github.event_name == 'push' || github.event_name == 'workflow_dispatch' || github.event_name == 'schedule') && github.ref == format('refs/heads/{0}', github.event.repository.default_branch) && !cancelled() && !failure() && (github.event_name == 'workflow_dispatch' && inputs.go_cache_pack_base != '' && inputs.go_cache_pack_shards == '4' && inputs.go_packages == '' && inputs.go_pack_deps_seed == '') && !((github.event_name == 'workflow_dispatch' && inputs.go_cache_pack_pointer != '')) }}
+    environment: enact-publisher
+    runs-on: ubuntu-26.04
+    timeout-minutes: 10
+    concurrency:
+      group: pack-go-base-linux-x64-${{ github.event_name == 'workflow_dispatch' && (inputs.go_pack_deps_seed || inputs.go_cache_pack_base) || 'protected-v2-clean' }}
+      cancel-in-progress: false
+    steps:
+    - name: Probe Runner Caches
+      id: runner_caches
+      run: |
+        set -euo pipefail
+        host="${ENACT_HOST_CACHE:-}"
+        if [ -n "$host" ] && ! { [ -d "$host/repo" ] && [ -w "$host/repo" ]; }; then
+            echo "::warning::ENACT_HOST_CACHE=$host has no writable repo/ directory; using GitHub's cache"
+            host=""
+        fi
+        if [ -n "$host" ]; then
+            mkdir -p "$host/repo/git" "$host/repo/outputs"
+            echo "ENACT_GIT_MIRROR=$host/repo/git/${GITHUB_REPOSITORY##*/}.git" >> "$GITHUB_ENV"
+            echo "ENACT_OUTPUTS_CACHE=$host/repo/outputs" >> "$GITHUB_ENV"
+        fi
+        echo "ENACT_HOST_CACHE=$host" >> "$GITHUB_ENV"
+        printf 'host=%s\n' "$host" >> "$GITHUB_OUTPUT"
+        printf 'Host cache: %s\n' "${host:-none}"
+    - name: Fetch enact & enve
+      timeout-minutes: 5
+      run: |
+        set -euo pipefail
+        case "$(uname -m)" in
+          aarch64|arm64) P=linux-aarch64; S_enact="0dfc15f65c35c762a067501a23bf8e58bd8816239904c5b2133595af3d892a18"; S_enve="ff69a7cda4c0a1556ece20cff3620d755409d639a6a624c7691b8e0c7c58fc04"; S_loader="0d737c1ad56ddac97a8214ff019a4bee2bf6c343f51ac9b2e9fb2a5216170fc9" ;;
+          *) P=linux-x86_64; S_enact="462097b042e73a3f6038ec0eb73dc275441e84728909d638baeed80a4fec7900"; S_enve="7d0a340510538d9119551ab8a7257dc3584c8ce6b017e1133ca880aa1bcd346d"; S_loader="c6320df1929f6eccd8f5ca416bbfb8301f627393642bee86e03bf3300fc51ce2" ;;
+        esac
+        tag="enact-bin-3b3829fce56a0506-cb-e21ae1a1dc65"
+        base="https://github.com/tonky/grafana/releases/download/$tag"
+        dest="${ENACT_BINARIES_DIR:?}/$P"
+        mkdir -p "$dest"
+        bins=(enact enve enact-ebpf-loader)
+        verify_bins() { local s="${2:-}"; printf '%s  %s\n%s  %s\n%s  %s\n' "$S_enact" "$1/enact$s" "$S_enve" "$1/enve$s" "$S_loader" "$1/enact-ebpf-loader$s" | sha256sum -c --quiet -; }
+        dl() { for b in "${bins[@]}"; do curl -fsSL --retry 4 --retry-all-errors --retry-delay 2 --connect-timeout 20 --max-time 120 "$base/$b-$P" -o "$1/$b$2"; done; }
+        if [ -n "${ENACT_HOST_CACHE:-}" ] && [ -d "$ENACT_HOST_CACHE" ]; then
+          cdir="$ENACT_HOST_CACHE/shared/enact-bin/$tag/$P"
+          mkdir -p "$cdir"
+          ( flock -x 9
+            trap 'rm -f "$cdir"/*.tmp.$$' EXIT
+            if [ ! -f "$cdir/.complete" ] || ! verify_bins "$cdir"; then
+              rm -f "$cdir/.complete"
+              dl "$cdir" ".tmp.$$"
+              verify_bins "$cdir" ".tmp.$$"
+              for b in "${bins[@]}"; do chmod +x "$cdir/$b.tmp.$$" && mv -f "$cdir/$b.tmp.$$" "$cdir/$b"; done
+              touch "$cdir/.complete"
+            fi
+            cp -p "$cdir/enact" "$cdir/enve" "$cdir/enact-ebpf-loader" "$dest/"
+          ) 9>"$cdir/.lock"
+        else
+          dl "$dest" "" && chmod +x "$dest/enact" "$dest/enve" "$dest/enact-ebpf-loader"
+        fi
+        verify_bins "$dest"
+      env:
+        ENACT_BINARIES_DIR: ${{ runner.temp }}/enact-bin
+    - name: Install committed enact & enve builds
+      run: |
+        P="$(uname -s | tr '[:upper:]' '[:lower:]' | sed 's/^darwin$/macos/')-$(uname -m | sed 's/^arm64$/aarch64/')"
+        if [ -n "${ENACT_BINARIES_DIR:-}" ]; then
+          E="$ENACT_BINARIES_DIR/$P/enact"
+          [ -f "$E" ] || E="$ENACT_BINARIES_DIR/enact"
+          [ -f "$E" ] || { echo "::error title=No fetched enact for $P::expected enact in $ENACT_BINARIES_DIR/$P/enact or $ENACT_BINARIES_DIR/enact"; exit 1; }
+          chmod +x "$E" 2>/dev/null || true
+          "$E" --version >/dev/null 2>&1 || { echo "::error title=No fetched enact for $P::$E does not run on this $P runner"; exit 1; }
+          "$E" ci install-binaries --dir "$ENACT_BINARIES_DIR"
+        else
+          E="${GITHUB_WORKSPACE:-$PWD}/bin/$P/enact"
+          [ -f "$E" ] || E="${GITHUB_WORKSPACE:-$PWD}/bin/enact"
+          [ -f "$E" ] || E="$(command -v enact || echo "$HOME/.cargo/bin/enact")"
+          chmod +x "$E" 2>/dev/null || true
+          "$E" --version >/dev/null 2>&1 || { echo "::error title=No enact for $P::$E does not run on this $P runner; commit its build as bin/$P/enact"; exit 1; }
+          "$E" ci install-binaries
+        fi
+      env:
+        ENACT_BINARIES_DIR: ${{ runner.temp }}/enact-bin
+    - name: Checkout Repository (sparse) from the Host Mirror
+      id: host_checkout
+      if: ${{ steps.runner_caches.outputs.host != '' }}
+      continue-on-error: true
+      run: |
+        enact ci checkout --mode host --cone-env ENACT_CONE_0 --cone-env ENACT_JOB_SPARSE_CONE
+      env:
+        ENACT_GIT_TOKEN: ${{ github.token }}
+        ENACT_PR_BASE_SHA: ${{ github.event.pull_request.base.sha }}
+    - name: Checkout Repository (sparse)
+      id: sparse_checkout
+      if: ${{ steps.runner_caches.outputs.host == '' || steps.host_checkout.outcome == 'failure' }}
+      run: |
+        enact ci checkout --mode cold --cone-env ENACT_CONE_0 --cone-env ENACT_JOB_SPARSE_CONE
+      env:
+        ENACT_FETCH_DEPTH: "1"
+        ENACT_GIT_TOKEN: ${{ github.token }}
+        ENACT_PR_BASE_SHA: ${{ github.event.pull_request.base.sha }}
+    - name: Download Go Cache Shard Manifests
+      uses: actions/download-artifact@v8
+      with:
+        path: $RUNNER_TEMP/enact-go-pack-shard-manifests
+        pattern: enact-go-pack-shard-x64-*
+    - name: Merge Sharded Go Cache Base Manifest
+      id: pack-go-base_merge
+      run: |-
+        set -eu
+        "$(command -v enact)" ci go-cache-pack base-merge \
+          --env-file .enact/env/go/enve.cue \
+          --pointer "$ENACT_GO_CACHE_PACK_BASE" \
+          --shard-manifests "$RUNNER_TEMP/enact-go-pack-shard-manifests"
+      env:
+        ENACT_DEFAULT_BRANCH: ${{ github.event.repository.default_branch }}
+        ENACT_GO_CACHE_CANARY_ONLY: "1"
+        ENACT_GO_CACHE_PACK_BASE: ${{ github.event_name == 'workflow_dispatch' && (inputs.go_pack_deps_seed || inputs.go_cache_pack_base) || ((github.event_name == 'push' || github.event_name == 'schedule') && 'protected-v2-clean') || '' }}
+        ENACT_GO_CACHE_PUBLIC_URL: https://grafana-cache.tonky.dev
+        ENACT_GO_CACHE_R2_BUCKET: ${{ secrets.R2_BUCKET || env.R2_BUCKET }}
+        ENACT_GO_CACHE_R2_ENDPOINT: ${{ secrets.R2_ENDPOINT || env.R2_ENDPOINT }}
+        ENACT_GO_CACHE_STATS_FILE: ${{ runner.temp }}/enact-go-cacheprog-stats.jsonl
+        ENACT_GO_CACHE_WRITE_ACCESS_KEY_ID: ${{ secrets.ENACT_GO_CACHE_WRITE_ACCESS_KEY_ID }}
+        ENACT_GO_CACHE_WRITE_SECRET_ACCESS_KEY: ${{ secrets.ENACT_GO_CACHE_WRITE_SECRET_ACCESS_KEY }}
+        ENACT_WARM_GO_PACKAGES: ${{ github.event_name == 'workflow_dispatch' && inputs.go_packages || '' }}
+        GO_PACK_DEPS_SEED: ${{ github.event_name == 'workflow_dispatch' && inputs.go_pack_deps_seed != '' && '1' || '' }}
+        GO_PACK_FORMAT: ${{ github.event_name == 'workflow_dispatch' && inputs.go_cache_pack_format || 'v1' }}
+  pack-go-base-shard:
+    name: Write Go Cache Base Shard (X64 ${{ matrix.shard }}/4)
+    env:
+      ENACT_JOB_SPARSE_CONE: .enact/env/go
+    permissions:
+      contents: read
+    if: ${{ always() && (github.event_name == 'push' || github.event_name == 'workflow_dispatch' || github.event_name == 'schedule') && github.ref == format('refs/heads/{0}', github.event.repository.default_branch) && !cancelled() && !failure() && (github.event_name == 'workflow_dispatch' && inputs.go_cache_pack_base != '' && inputs.go_cache_pack_shards == '4' && inputs.go_packages == '' && inputs.go_pack_deps_seed == '') && !((github.event_name == 'workflow_dispatch' && inputs.go_cache_pack_pointer != '')) }}
+    environment: enact-publisher
+    strategy:
+      fail-fast: true
+      matrix: ${{ fromJSON('{"shard":[1,2,3,4]}') }}
+    runs-on: ubuntu-26.04
+    timeout-minutes: 90
+    steps:
+    - name: Probe Runner Caches
+      id: runner_caches
+      run: |
+        set -euo pipefail
+        host="${ENACT_HOST_CACHE:-}"
+        if [ -n "$host" ] && ! { [ -d "$host/repo" ] && [ -w "$host/repo" ]; }; then
+            echo "::warning::ENACT_HOST_CACHE=$host has no writable repo/ directory; using GitHub's cache"
+            host=""
+        fi
+        if [ -n "$host" ]; then
+            mkdir -p "$host/repo/git" "$host/repo/outputs"
+            echo "ENACT_GIT_MIRROR=$host/repo/git/${GITHUB_REPOSITORY##*/}.git" >> "$GITHUB_ENV"
+            echo "ENACT_OUTPUTS_CACHE=$host/repo/outputs" >> "$GITHUB_ENV"
+        fi
+        echo "ENACT_HOST_CACHE=$host" >> "$GITHUB_ENV"
+        printf 'host=%s\n' "$host" >> "$GITHUB_OUTPUT"
+        printf 'Host cache: %s\n' "${host:-none}"
+    - name: Fetch enact & enve
+      timeout-minutes: 5
+      run: |
+        set -euo pipefail
+        case "$(uname -m)" in
+          aarch64|arm64) P=linux-aarch64; S_enact="0dfc15f65c35c762a067501a23bf8e58bd8816239904c5b2133595af3d892a18"; S_enve="ff69a7cda4c0a1556ece20cff3620d755409d639a6a624c7691b8e0c7c58fc04"; S_loader="0d737c1ad56ddac97a8214ff019a4bee2bf6c343f51ac9b2e9fb2a5216170fc9" ;;
+          *) P=linux-x86_64; S_enact="462097b042e73a3f6038ec0eb73dc275441e84728909d638baeed80a4fec7900"; S_enve="7d0a340510538d9119551ab8a7257dc3584c8ce6b017e1133ca880aa1bcd346d"; S_loader="c6320df1929f6eccd8f5ca416bbfb8301f627393642bee86e03bf3300fc51ce2" ;;
+        esac
+        tag="enact-bin-3b3829fce56a0506-cb-e21ae1a1dc65"
+        base="https://github.com/tonky/grafana/releases/download/$tag"
+        dest="${ENACT_BINARIES_DIR:?}/$P"
+        mkdir -p "$dest"
+        bins=(enact enve enact-ebpf-loader)
+        verify_bins() { local s="${2:-}"; printf '%s  %s\n%s  %s\n%s  %s\n' "$S_enact" "$1/enact$s" "$S_enve" "$1/enve$s" "$S_loader" "$1/enact-ebpf-loader$s" | sha256sum -c --quiet -; }
+        dl() { for b in "${bins[@]}"; do curl -fsSL --retry 4 --retry-all-errors --retry-delay 2 --connect-timeout 20 --max-time 120 "$base/$b-$P" -o "$1/$b$2"; done; }
+        if [ -n "${ENACT_HOST_CACHE:-}" ] && [ -d "$ENACT_HOST_CACHE" ]; then
+          cdir="$ENACT_HOST_CACHE/shared/enact-bin/$tag/$P"
+          mkdir -p "$cdir"
+          ( flock -x 9
+            trap 'rm -f "$cdir"/*.tmp.$$' EXIT
+            if [ ! -f "$cdir/.complete" ] || ! verify_bins "$cdir"; then
+              rm -f "$cdir/.complete"
+              dl "$cdir" ".tmp.$$"
+              verify_bins "$cdir" ".tmp.$$"
+              for b in "${bins[@]}"; do chmod +x "$cdir/$b.tmp.$$" && mv -f "$cdir/$b.tmp.$$" "$cdir/$b"; done
+              touch "$cdir/.complete"
+            fi
+            cp -p "$cdir/enact" "$cdir/enve" "$cdir/enact-ebpf-loader" "$dest/"
+          ) 9>"$cdir/.lock"
+        else
+          dl "$dest" "" && chmod +x "$dest/enact" "$dest/enve" "$dest/enact-ebpf-loader"
+        fi
+        verify_bins "$dest"
+      env:
+        ENACT_BINARIES_DIR: ${{ runner.temp }}/enact-bin
+    - name: Install committed enact & enve builds
+      run: |
+        P="$(uname -s | tr '[:upper:]' '[:lower:]' | sed 's/^darwin$/macos/')-$(uname -m | sed 's/^arm64$/aarch64/')"
+        if [ -n "${ENACT_BINARIES_DIR:-}" ]; then
+          E="$ENACT_BINARIES_DIR/$P/enact"
+          [ -f "$E" ] || E="$ENACT_BINARIES_DIR/enact"
+          [ -f "$E" ] || { echo "::error title=No fetched enact for $P::expected enact in $ENACT_BINARIES_DIR/$P/enact or $ENACT_BINARIES_DIR/enact"; exit 1; }
+          chmod +x "$E" 2>/dev/null || true
+          "$E" --version >/dev/null 2>&1 || { echo "::error title=No fetched enact for $P::$E does not run on this $P runner"; exit 1; }
+          "$E" ci install-binaries --dir "$ENACT_BINARIES_DIR"
+        else
+          E="${GITHUB_WORKSPACE:-$PWD}/bin/$P/enact"
+          [ -f "$E" ] || E="${GITHUB_WORKSPACE:-$PWD}/bin/enact"
+          [ -f "$E" ] || E="$(command -v enact || echo "$HOME/.cargo/bin/enact")"
+          chmod +x "$E" 2>/dev/null || true
+          "$E" --version >/dev/null 2>&1 || { echo "::error title=No enact for $P::$E does not run on this $P runner; commit its build as bin/$P/enact"; exit 1; }
+          "$E" ci install-binaries
+        fi
+      env:
+        ENACT_BINARIES_DIR: ${{ runner.temp }}/enact-bin
+    - name: Checkout Repository (sparse) from the Host Mirror
+      id: host_checkout
+      if: ${{ steps.runner_caches.outputs.host != '' }}
+      continue-on-error: true
+      run: |
+        enact ci checkout --mode host --cone-env ENACT_CONE_0 --cone-env ENACT_JOB_SPARSE_CONE
+      env:
+        ENACT_GIT_TOKEN: ${{ github.token }}
+        ENACT_PR_BASE_SHA: ${{ github.event.pull_request.base.sha }}
+    - name: Checkout Repository (sparse)
+      id: sparse_checkout
+      if: ${{ steps.runner_caches.outputs.host == '' || steps.host_checkout.outcome == 'failure' }}
+      run: |
+        enact ci checkout --mode cold --cone-env ENACT_CONE_0 --cone-env ENACT_JOB_SPARSE_CONE
+      env:
+        ENACT_FETCH_DEPTH: "1"
+        ENACT_GIT_TOKEN: ${{ github.token }}
+        ENACT_PR_BASE_SHA: ${{ github.event.pull_request.base.sha }}
+    - name: Ensure enve & enact CLI on PATH
+      id: setup-runner
+      run: enact ci setup-runner
+    - name: Pull Dependencies via enve
+      run: enact ci deps pull --remote signed
+      env:
+        AWS_ACCESS_KEY_ID: ${{ secrets.R2_READ_ACCESS_KEY_ID || env.R2_READ_ACCESS_KEY_ID }}
+        AWS_REGION: auto
+        AWS_SECRET_ACCESS_KEY: ${{ secrets.R2_READ_SECRET_ACCESS_KEY || env.R2_READ_SECRET_ACCESS_KEY }}
+        ENACT_CACHE_S3_ENDPOINT: ${{ secrets.R2_ENDPOINT || env.R2_ENDPOINT }}
+        ENACT_ENVIRONMENT_DIRS: "[]"
+        ENACT_ENVIRONMENT_FILES: "[\".enact/env/go/enve.cue\"]"
+        ENACT_JOB_SERVICES: ""
+        ENACT_PREPARE_ENVIRONMENT_FILES: "[]"
+        ENACT_PR_NUMBER: ${{ github.event.pull_request.number || '' }}
+        ENACT_PR_R2_ACCESS_KEY_ID: ${{ (github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository && github.head_ref != github.event.repository.default_branch) && (secrets.R2_PR_ACCESS_KEY_ID || env.R2_PR_ACCESS_KEY_ID) || '' }}
+        ENACT_PR_R2_BUCKET: ${{ (github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository && github.head_ref != github.event.repository.default_branch) && (secrets.R2_PR_BUCKET || env.R2_PR_BUCKET) || '' }}
+        ENACT_PR_R2_SECRET_ACCESS_KEY: ${{ (github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository && github.head_ref != github.event.repository.default_branch) && (secrets.R2_PR_SECRET_ACCESS_KEY || env.R2_PR_SECRET_ACCESS_KEY) || '' }}
+        ENACT_R2_BUCKET: ${{ secrets.R2_BUCKET || env.R2_BUCKET }}
+        ENVE_CACHE_CONCURRENCY: "16"
+    - name: Check enve Stores into the Host Cache
+      if: ${{ steps.runner_caches.outputs.host != '' }}
+      run: enact ci check-store
+    - name: Restore R2 Go Module Pack
+      id: go_mod_r2_pack
+      if: vars.ENACT_GO_MOD_PACK_DISABLE != 'true'
+      continue-on-error: true
+      timeout-minutes: 4
+      run: |-
+        set -eu
+        case "${GO_MOD_PACK_GEN_ROOT:?}" in
+          "~/"*) gen_root="${HOME}/${GO_MOD_PACK_GEN_ROOT#\~/}" ;;
+          /*) gen_root="$GO_MOD_PACK_GEN_ROOT" ;;
+          *) gen_root="${PWD}/${GO_MOD_PACK_GEN_ROOT}" ;;
+        esac
+        "$(command -v enact)" ci cache-pack restore \
+          --gen-root "$gen_root" \
+          --gen-prefix "$GO_MOD_PACK_SCOPE" \
+          --scope "$GO_MOD_PACK_SCOPE" \
+          --pointer protected \
+          --expected-git-ref "$GO_MOD_PACK_REF" \
+          --expected-workflow "$GO_MOD_PACK_WORKFLOW"
+      env:
+        ENACT_CACHE_PUBLIC_URL: https://grafana-cache.tonky.dev
+        GO_MOD_PACK_GEN_ROOT: /tmp/go/pkg/.enact-go-mod-pack
+        GO_MOD_PACK_REF: refs/heads/${{ github.event.repository.default_branch }}
+        GO_MOD_PACK_SCOPE: go-mod-download
+        GO_MOD_PACK_WORKFLOW: grafana - Warm Hosted L1 Caches
+    - name: Export R2 Go Module Cache
+      id: go_mod_r2_pack_export
+      if: ${{ steps.go_mod_r2_pack.outcome == 'success' && steps.go_mod_r2_pack.outputs.cache_pack == 'ok' && steps.go_mod_r2_pack.outputs.cache_pack_dir != '' }}
+      continue-on-error: true
+      run: |-
+        set -eu
+        case "${GO_MOD_PACK_TARGET:?}" in
+          "~/"*) target="${HOME}/${GO_MOD_PACK_TARGET#\~/}" ;;
+          /*) target="$GO_MOD_PACK_TARGET" ;;
+          *) target="${PWD}/${GO_MOD_PACK_TARGET}" ;;
+        esac
+        src="${GO_MOD_PACK_DIR:?}"
+        [ -d "$src" ]
+        [ ! -L "$src" ]
+        parent="$(dirname "$target")"
+        mkdir -p "$parent"
+        dev_of() { stat -c %d "$1" 2>/dev/null || stat -f %d "$1"; }
+        [ "$(dev_of "$src")" = "$(dev_of "$parent")" ]
+        if [ -L "$target" ]; then
+          exit 1
+        fi
+        if [ -e "$target" ]; then
+          rmdir "$target"
+        fi
+        if [ -e "$target" ] || [ -L "$target" ]; then
+          exit 1
+        fi
+        mv -T -n "$src" "$target"
+        [ ! -e "$src" ]
+        [ -d "$target" ]
+      env:
+        GO_MOD_PACK_DIR: ${{ steps.go_mod_r2_pack.outputs.cache_pack_dir }}
+        GO_MOD_PACK_TARGET: /tmp/go/pkg/mod
+    - name: Prepare the Sharded Go Cache Base
+      run: |-
+        set -eu
+        enact_bin="$(command -v enact)"
+        go_env_json="$RUNNER_TEMP/enact-go-cache-base-go-env.json"
+        if command -v enve >/dev/null 2>&1 && [ -f .enact/env/go/enve.cue ]; then
+          enve run --locked -f .enact/env/go/enve.cue -- sh -c 'unset GOCACHEPROG; exec go env -json "$@"' go-env GOVERSION GOOS GOARCH GOFLAGS CGO_ENABLED GOAMD64 GOARM64 GOEXPERIMENT GOTOOLCHAIN > "$go_env_json" || : > "$go_env_json"
+        else
+          (unset GOCACHEPROG; go env -json GOVERSION GOOS GOARCH GOFLAGS CGO_ENABLED GOAMD64 GOARM64 GOEXPERIMENT GOTOOLCHAIN) > "$go_env_json" || : > "$go_env_json"
+        fi
+        if [ -n "${GO_PACK_DEPS_SEED:-}" ]; then
+          rm -f "$RUNNER_TEMP/enact-go-cache-deps-roster.txt" "$RUNNER_TEMP/enact-go-cache-deps-roster.sha256"
+          if command -v enve >/dev/null 2>&1 && [ -f .enact/env/go/enve.cue ]; then
+            enve run --locked -f .enact/env/go/enve.cue -- "$enact_bin" ci go-cache-pack deps-list --out "$RUNNER_TEMP/enact-go-cache-deps-roster.txt" --digest-out "$RUNNER_TEMP/enact-go-cache-deps-roster.sha256" --go-env-json "$go_env_json" > /dev/null
+          else
+            "$enact_bin" ci go-cache-pack deps-list --out "$RUNNER_TEMP/enact-go-cache-deps-roster.txt" --digest-out "$RUNNER_TEMP/enact-go-cache-deps-roster.sha256" --go-env-json "$go_env_json" > /dev/null
+          fi
+          "$enact_bin" ci go-cache-pack base-prepare --env-file .enact/env/go/enve.cue --pointer "$ENACT_GO_CACHE_PACK_BASE" --state "$RUNNER_TEMP/enact-go-cache-base-state.json" --delta-roots "$RUNNER_TEMP/enact-go-cache-delta-roots.txt" --budget-secs 4320 --compact-mode "$GO_PACK_COMPACT_MODE" --deps-seed --deps-roster-file "$RUNNER_TEMP/enact-go-cache-deps-roster.txt" --go-env-json "$go_env_json"
+        elif [ -n "${GO_PACK_DEPS_POINTER:-}" ]; then
+          "$enact_bin" ci go-cache-pack base-prepare --env-file .enact/env/go/enve.cue --pointer "$ENACT_GO_CACHE_PACK_BASE" --state "$RUNNER_TEMP/enact-go-cache-base-state.json" --delta-roots "$RUNNER_TEMP/enact-go-cache-delta-roots.txt" --budget-secs 4320 --compact-mode "$GO_PACK_COMPACT_MODE" --deps-pointer "$GO_PACK_DEPS_POINTER" --go-env-json "$go_env_json"
+        else
+          "$enact_bin" ci go-cache-pack base-prepare --env-file .enact/env/go/enve.cue --pointer "$ENACT_GO_CACHE_PACK_BASE" --state "$RUNNER_TEMP/enact-go-cache-base-state.json" --delta-roots "$RUNNER_TEMP/enact-go-cache-delta-roots.txt" --budget-secs 4320 --compact-mode "$GO_PACK_COMPACT_MODE" --go-env-json "$go_env_json"
+        fi
+      env:
+        ENACT_GO_CACHE_PACK_BASE: ${{ github.event_name == 'workflow_dispatch' && (inputs.go_pack_deps_seed || inputs.go_cache_pack_base) || ((github.event_name == 'push' || github.event_name == 'schedule') && 'protected-v2-clean') || '' }}
+        ENACT_GO_CACHE_PUBLIC_URL: https://grafana-cache.tonky.dev
+        ENACT_WARM_GO_PACKAGES: ${{ github.event_name == 'workflow_dispatch' && inputs.go_packages || '' }}
+        GO_PACK_COMPACT_MODE: ${{ github.event_name == 'push' && 'off' || (github.event_name == 'workflow_dispatch' && inputs.force_cold_base == 'true' && 'force') || 'auto' }}
+        GO_PACK_DEPS_POINTER: ${{ github.event_name == 'workflow_dispatch' && inputs.go_pack_deps_pointer || '' }}
+        GO_PACK_DEPS_SEED: ${{ github.event_name == 'workflow_dispatch' && inputs.go_pack_deps_seed != '' && '1' || '' }}
+    - name: Warm Go Cache Base Shard (Pack Capture)
+      run: |-
+        set -eu
+        enact_bin="$(command -v enact)"
+        GOCACHEPROG="$enact_bin ci go-cacheprog"
+        export GOCACHEPROG
+        echo "GOCACHEPROG=$GOCACHEPROG"
+        enact_bin="$(command -v enact)"
+        roster="$RUNNER_TEMP/enact-go-cache-base-roster.txt"
+        rm -f "$roster" "$RUNNER_TEMP/enact-go-cache-core-actions.txt"
+        : > "$roster.tmp"
+        run_go() {
+          if command -v enve >/dev/null 2>&1 && [ -f .enact/env/go/enve.cue ]; then
+            enve run --locked -f .enact/env/go/enve.cue -- sh -eu -s -- "$@"
+          else
+            sh -eu -s -- "$@"
+          fi
+        }
+        run_go "$roster.tmp" "$enact_bin" <<'ENACT_GO_SHARD_EOF'
+        roster="$1"
+        enact_bin="$2"
+        list_go_dirs() {
+          if [ -f go.work ]; then
+            if command -v jq >/dev/null 2>&1; then
+              work_json=$(go work edit -json)
+              raw_dirs=$(printf '%s\n' "$work_json" | jq -r '.Use[]?.DiskPath')
+            else
+              raw_dirs=$(awk '
+                {
+                  sub(/\r$/, ""); sub(/\/\/.*/, ""); gsub(/^[ \t]+|[ \t]+$/, "")
+                  if ($0 == "") next
+                  if (in_use) {
+                    if ($0 == ")") { in_use = 0; next }
+                    if (sub(/\)$/, "")) { gsub(/^[ \t]+|[ \t]+$/, ""); in_use = 0; if ($0 == "") next }
+                    entry = $0
+                  } else if ($0 ~ /^use[ \t]*\(/) {
+                    sub(/^use[ \t]*\(/, ""); gsub(/^[ \t]+|[ \t]+$/, "")
+                    if ($0 == "") { in_use = 1; next }
+                    if (sub(/\)$/, "")) { gsub(/^[ \t]+|[ \t]+$/, ""); if ($0 == "") next; entry = $0 }
+                    else { in_use = 1; entry = $0 }
+                  } else if ($0 ~ /^use[ \t]+/) {
+                    sub(/^use[ \t]+/, ""); gsub(/^[ \t]+|[ \t]+$/, "")
+                    if ($0 == "") next
+                    entry = $0
+                  } else { next }
+                  if (entry ~ /^".*"$/ || entry ~ /^`.*`$/) entry = substr(entry, 2, length(entry) - 2)
+                  print entry
+                }
+                END { if (in_use) exit 2 }
+              ' go.work)
+            fi
+            norm_dirs=$(printf '%s\n' "$raw_dirs" | awk '
+              {
+                sub(/\r$/, "")
+                if ($0 == "") next
+                while ($0 ~ /^\.\//) sub(/^\.\//, "")
+                while (length($0) > 1 && $0 ~ /\/$/) sub(/\/$/, "")
+                if ($0 == "" || $0 == ".") $0 = "."
+                if (!seen[$0]++) print $0
+              }
+            ')
+            printf '%s\n' "$norm_dirs" | while IFS= read -r dir; do
+              [ -n "$dir" ] || continue
+              if [ ! -f "$dir/go.mod" ]; then
+                echo "::error::go.work declared member '$dir' is missing go.mod" >&2
+                exit 1
+              fi
+              printf '%s\n' "$dir"
+            done
+          elif [ -f go.mod ]; then
+            printf '.\n'
+          else
+            raw_mods=$(find . -maxdepth 4 -name go.mod -not -path '*/node_modules/*' -not -path '*/.git/*' -not -path '*/vendor/*' -not -path '*/testdata/*')
+            [ -n "$raw_mods" ] || return 0
+            printf '%s\n' "$raw_mods" | LC_ALL=C sort | while IFS= read -r mod; do
+              [ -n "$mod" ] || continue
+              dirname "$mod"
+            done
+          fi
+        }
+        dirs_file=$(mktemp)
+        slices_dir=$(mktemp -d)
+        trap 'rm -rf "$dirs_file" "$slices_dir"' EXIT
+        list_go_dirs > "$dirs_file"
+        idx=0
+        : > "$slices_dir/index"
+        while IFS= read -r dir; do
+          [ -n "$dir" ] || continue
+          (cd "$dir" && go list ./...) | "$enact_bin" ci go-cache-pack base-shard-plan --shard-index "$GO_PACK_SHARD_INDEX" --shard-total "$GO_PACK_SHARD_TOTAL" > "$slices_dir/$idx.slice"
+          printf '%s\t%s\n' "$idx" "$dir" >> "$slices_dir/index"
+          idx=$((idx + 1))
+        done < "$dirs_file"
+        _tab=$(printf '\t')
+        if [ "${GO_PACK_FORMAT:-v1}" = "v2" ]; then
+          echo ">>> Pass 1 (ENGOPAK2 core): compiling non-test shard $GO_PACK_SHARD_INDEX/$GO_PACK_SHARD_TOTAL (go list -export -deps -p=4)..."
+          while IFS="$_tab" read -r i dir; do
+            [ -s "$slices_dir/$i.slice" ] || continue
+            (cd "$dir" && xargs -n 100 go list -export -deps -p=4 < "$slices_dir/$i.slice" > /dev/null) || true
+          done < "$slices_dir/index"
+          ls -1 "$ENACT_GO_CACHE_DIR/a" 2>/dev/null > "$RUNNER_TEMP/enact-go-cache-core-actions.txt" || true
+        fi
+        while IFS="$_tab" read -r i dir; do
+          if [ ! -s "$slices_dir/$i.slice" ]; then
+            printf 'ok\t%s\n' "$dir" >> "$roster"
+            continue
+          fi
+          if (cd "$dir" && xargs -n 100 go list -export -deps -test -p=4 < "$slices_dir/$i.slice" > /dev/null); then
+            printf 'ok\t%s\n' "$dir" >> "$roster"
+          else
+            printf 'fail\t%s\n' "$dir" >> "$roster"
+            echo "::warning::Go shard $GO_PACK_SHARD_INDEX/$GO_PACK_SHARD_TOTAL warm failed in $dir" >&2
+          fi
+        done < "$slices_dir/index"
+        ENACT_GO_SHARD_EOF
+        mv "$roster.tmp" "$roster"
+      env:
+        ENACT_DEFAULT_BRANCH: ${{ github.event.repository.default_branch }}
+        ENACT_GO_CACHE_PACK_CAPTURE: "1"
+        ENACT_GO_CACHE_STATS_FILE: ${{ runner.temp }}/enact-go-cacheprog-stats.jsonl
+        ENACT_WARM_GO_PACKAGES: ${{ github.event_name == 'workflow_dispatch' && inputs.go_packages || '' }}
+        GO_PACK_DEPS_SEED: ${{ github.event_name == 'workflow_dispatch' && inputs.go_pack_deps_seed != '' && '1' || '' }}
+        GO_PACK_FORMAT: ${{ github.event_name == 'workflow_dispatch' && inputs.go_cache_pack_format || 'v1' }}
+        GO_PACK_SHARD_INDEX: ${{ matrix.shard }}
+        GO_PACK_SHARD_TOTAL: "4"
+    - name: Publish Go Cache Base Shard Packs
+      run: |-
+        set -eu
+        if [ -s "$RUNNER_TEMP/enact-go-cache-core-actions.txt" ]; then
+          "$(command -v enact)" ci go-cache-pack base-publish \
+            --env-file .enact/env/go/enve.cue \
+            --pointer "$ENACT_GO_CACHE_PACK_BASE" \
+            --state "$RUNNER_TEMP/enact-go-cache-base-state.json" \
+            --roster-status "$RUNNER_TEMP/enact-go-cache-base-roster.txt" \
+            --pack-format "${GO_PACK_FORMAT:-v1}" \
+            --shard-index "$GO_PACK_SHARD_INDEX" \
+            --shard-total "$GO_PACK_SHARD_TOTAL" \
+            --shard-manifest-out "$RUNNER_TEMP/enact-go-pack-shard-manifest.json" \
+            --core-actions-file "$RUNNER_TEMP/enact-go-cache-core-actions.txt"
+        else
+          "$(command -v enact)" ci go-cache-pack base-publish \
+            --env-file .enact/env/go/enve.cue \
+            --pointer "$ENACT_GO_CACHE_PACK_BASE" \
+            --state "$RUNNER_TEMP/enact-go-cache-base-state.json" \
+            --roster-status "$RUNNER_TEMP/enact-go-cache-base-roster.txt" \
+            --pack-format "${GO_PACK_FORMAT:-v1}" \
+            --shard-index "$GO_PACK_SHARD_INDEX" \
+            --shard-total "$GO_PACK_SHARD_TOTAL" \
+            --shard-manifest-out "$RUNNER_TEMP/enact-go-pack-shard-manifest.json"
+        fi
+      env:
+        ENACT_DEFAULT_BRANCH: ${{ github.event.repository.default_branch }}
+        ENACT_GO_CACHE_CANARY_ONLY: "1"
+        ENACT_GO_CACHE_PACK_BASE: ${{ github.event_name == 'workflow_dispatch' && (inputs.go_pack_deps_seed || inputs.go_cache_pack_base) || ((github.event_name == 'push' || github.event_name == 'schedule') && 'protected-v2-clean') || '' }}
+        ENACT_GO_CACHE_PUBLIC_URL: https://grafana-cache.tonky.dev
+        ENACT_GO_CACHE_R2_BUCKET: ${{ secrets.R2_BUCKET || env.R2_BUCKET }}
+        ENACT_GO_CACHE_R2_ENDPOINT: ${{ secrets.R2_ENDPOINT || env.R2_ENDPOINT }}
+        ENACT_GO_CACHE_STATS_FILE: ${{ runner.temp }}/enact-go-cacheprog-stats.jsonl
+        ENACT_GO_CACHE_WRITE_ACCESS_KEY_ID: ${{ secrets.ENACT_GO_CACHE_WRITE_ACCESS_KEY_ID }}
+        ENACT_GO_CACHE_WRITE_SECRET_ACCESS_KEY: ${{ secrets.ENACT_GO_CACHE_WRITE_SECRET_ACCESS_KEY }}
+        ENACT_WARM_GO_PACKAGES: ${{ github.event_name == 'workflow_dispatch' && inputs.go_packages || '' }}
+        GO_PACK_DEPS_SEED: ${{ github.event_name == 'workflow_dispatch' && inputs.go_pack_deps_seed != '' && '1' || '' }}
+        GO_PACK_FORMAT: ${{ github.event_name == 'workflow_dispatch' && inputs.go_cache_pack_format || 'v1' }}
+        GO_PACK_SHARD_INDEX: ${{ matrix.shard }}
+        GO_PACK_SHARD_TOTAL: "4"
+    - name: Upload Go Cache Shard Manifest
+      uses: actions/upload-artifact@v7
+      with:
+        if-no-files-found: error
+        name: enact-go-pack-shard-x64-${{ matrix.shard }}
+        path: $RUNNER_TEMP/enact-go-pack-shard-manifest.json
         retention-days: "1"
   pack-go-mod:
     name: Write the R2 Go Module Pack (X64)
@@ -651,10 +1189,10 @@ jobs:
       run: |
         set -euo pipefail
         case "$(uname -m)" in
-          aarch64|arm64) P=linux-aarch64; S_enact="574f466dc7361f4dc6ce1638b33dcbd7a56582e2bb1239fe8e48149e9f8ddeee"; S_enve="ff69a7cda4c0a1556ece20cff3620d755409d639a6a624c7691b8e0c7c58fc04"; S_loader="8a11ebcfc7e03d0aa7eef0a908fb5a1e9cd039b92f5d44a5233c18efb40def5a" ;;
-          *) P=linux-x86_64; S_enact="a205f4e8c7ab42cc8590f5ff86b08a6785a7854afc30eb853a58bfae7fc33c68"; S_enve="7d0a340510538d9119551ab8a7257dc3584c8ce6b017e1133ca880aa1bcd346d"; S_loader="fef3da1945955f6816d4e337a4a02058440d83fd3babcbe8a0f8f3657995ac34" ;;
+          aarch64|arm64) P=linux-aarch64; S_enact="0dfc15f65c35c762a067501a23bf8e58bd8816239904c5b2133595af3d892a18"; S_enve="ff69a7cda4c0a1556ece20cff3620d755409d639a6a624c7691b8e0c7c58fc04"; S_loader="0d737c1ad56ddac97a8214ff019a4bee2bf6c343f51ac9b2e9fb2a5216170fc9" ;;
+          *) P=linux-x86_64; S_enact="462097b042e73a3f6038ec0eb73dc275441e84728909d638baeed80a4fec7900"; S_enve="7d0a340510538d9119551ab8a7257dc3584c8ce6b017e1133ca880aa1bcd346d"; S_loader="c6320df1929f6eccd8f5ca416bbfb8301f627393642bee86e03bf3300fc51ce2" ;;
         esac
-        tag="enact-bin-5a42d5d7662bfdbd-cb-e21ae1a1dc65"
+        tag="enact-bin-3b3829fce56a0506-cb-e21ae1a1dc65"
         base="https://github.com/tonky/grafana/releases/download/$tag"
         dest="${ENACT_BINARIES_DIR:?}/$P"
         mkdir -p "$dest"
@@ -935,10 +1473,10 @@ jobs:
       run: |
         set -euo pipefail
         case "$(uname -m)" in
-          aarch64|arm64) P=linux-aarch64; S_enact="574f466dc7361f4dc6ce1638b33dcbd7a56582e2bb1239fe8e48149e9f8ddeee"; S_enve="ff69a7cda4c0a1556ece20cff3620d755409d639a6a624c7691b8e0c7c58fc04"; S_loader="8a11ebcfc7e03d0aa7eef0a908fb5a1e9cd039b92f5d44a5233c18efb40def5a" ;;
-          *) P=linux-x86_64; S_enact="a205f4e8c7ab42cc8590f5ff86b08a6785a7854afc30eb853a58bfae7fc33c68"; S_enve="7d0a340510538d9119551ab8a7257dc3584c8ce6b017e1133ca880aa1bcd346d"; S_loader="fef3da1945955f6816d4e337a4a02058440d83fd3babcbe8a0f8f3657995ac34" ;;
+          aarch64|arm64) P=linux-aarch64; S_enact="0dfc15f65c35c762a067501a23bf8e58bd8816239904c5b2133595af3d892a18"; S_enve="ff69a7cda4c0a1556ece20cff3620d755409d639a6a624c7691b8e0c7c58fc04"; S_loader="0d737c1ad56ddac97a8214ff019a4bee2bf6c343f51ac9b2e9fb2a5216170fc9" ;;
+          *) P=linux-x86_64; S_enact="462097b042e73a3f6038ec0eb73dc275441e84728909d638baeed80a4fec7900"; S_enve="7d0a340510538d9119551ab8a7257dc3584c8ce6b017e1133ca880aa1bcd346d"; S_loader="c6320df1929f6eccd8f5ca416bbfb8301f627393642bee86e03bf3300fc51ce2" ;;
         esac
-        tag="enact-bin-5a42d5d7662bfdbd-cb-e21ae1a1dc65"
+        tag="enact-bin-3b3829fce56a0506-cb-e21ae1a1dc65"
         base="https://github.com/tonky/grafana/releases/download/$tag"
         dest="${ENACT_BINARIES_DIR:?}/$P"
         mkdir -p "$dest"
@@ -1602,10 +2140,10 @@ jobs:
       run: |
         set -euo pipefail
         case "$(uname -m)" in
-          aarch64|arm64) P=linux-aarch64; S_enact="574f466dc7361f4dc6ce1638b33dcbd7a56582e2bb1239fe8e48149e9f8ddeee"; S_enve="ff69a7cda4c0a1556ece20cff3620d755409d639a6a624c7691b8e0c7c58fc04"; S_loader="8a11ebcfc7e03d0aa7eef0a908fb5a1e9cd039b92f5d44a5233c18efb40def5a" ;;
-          *) P=linux-x86_64; S_enact="a205f4e8c7ab42cc8590f5ff86b08a6785a7854afc30eb853a58bfae7fc33c68"; S_enve="7d0a340510538d9119551ab8a7257dc3584c8ce6b017e1133ca880aa1bcd346d"; S_loader="fef3da1945955f6816d4e337a4a02058440d83fd3babcbe8a0f8f3657995ac34" ;;
+          aarch64|arm64) P=linux-aarch64; S_enact="0dfc15f65c35c762a067501a23bf8e58bd8816239904c5b2133595af3d892a18"; S_enve="ff69a7cda4c0a1556ece20cff3620d755409d639a6a624c7691b8e0c7c58fc04"; S_loader="0d737c1ad56ddac97a8214ff019a4bee2bf6c343f51ac9b2e9fb2a5216170fc9" ;;
+          *) P=linux-x86_64; S_enact="462097b042e73a3f6038ec0eb73dc275441e84728909d638baeed80a4fec7900"; S_enve="7d0a340510538d9119551ab8a7257dc3584c8ce6b017e1133ca880aa1bcd346d"; S_loader="c6320df1929f6eccd8f5ca416bbfb8301f627393642bee86e03bf3300fc51ce2" ;;
         esac
-        tag="enact-bin-5a42d5d7662bfdbd-cb-e21ae1a1dc65"
+        tag="enact-bin-3b3829fce56a0506-cb-e21ae1a1dc65"
         base="https://github.com/tonky/grafana/releases/download/$tag"
         dest="${ENACT_BINARIES_DIR:?}/$P"
         mkdir -p "$dest"
@@ -2830,10 +3368,10 @@ jobs:
       run: |
         set -euo pipefail
         case "$(uname -m)" in
-          aarch64|arm64) P=linux-aarch64; S_enact="574f466dc7361f4dc6ce1638b33dcbd7a56582e2bb1239fe8e48149e9f8ddeee"; S_enve="ff69a7cda4c0a1556ece20cff3620d755409d639a6a624c7691b8e0c7c58fc04"; S_loader="8a11ebcfc7e03d0aa7eef0a908fb5a1e9cd039b92f5d44a5233c18efb40def5a" ;;
-          *) P=linux-x86_64; S_enact="a205f4e8c7ab42cc8590f5ff86b08a6785a7854afc30eb853a58bfae7fc33c68"; S_enve="7d0a340510538d9119551ab8a7257dc3584c8ce6b017e1133ca880aa1bcd346d"; S_loader="fef3da1945955f6816d4e337a4a02058440d83fd3babcbe8a0f8f3657995ac34" ;;
+          aarch64|arm64) P=linux-aarch64; S_enact="0dfc15f65c35c762a067501a23bf8e58bd8816239904c5b2133595af3d892a18"; S_enve="ff69a7cda4c0a1556ece20cff3620d755409d639a6a624c7691b8e0c7c58fc04"; S_loader="0d737c1ad56ddac97a8214ff019a4bee2bf6c343f51ac9b2e9fb2a5216170fc9" ;;
+          *) P=linux-x86_64; S_enact="462097b042e73a3f6038ec0eb73dc275441e84728909d638baeed80a4fec7900"; S_enve="7d0a340510538d9119551ab8a7257dc3584c8ce6b017e1133ca880aa1bcd346d"; S_loader="c6320df1929f6eccd8f5ca416bbfb8301f627393642bee86e03bf3300fc51ce2" ;;
         esac
-        tag="enact-bin-5a42d5d7662bfdbd-cb-e21ae1a1dc65"
+        tag="enact-bin-3b3829fce56a0506-cb-e21ae1a1dc65"
         base="https://github.com/tonky/grafana/releases/download/$tag"
         dest="${ENACT_BINARIES_DIR:?}/$P"
         mkdir -p "$dest"
