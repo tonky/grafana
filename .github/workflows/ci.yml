@@ -489,10 +489,10 @@ jobs:
       run: |
         set -euo pipefail
         case "$(uname -m)" in
-          aarch64|arm64) P=linux-aarch64; S_enact="09f7e7c73f4787eae9e3cd0dbef6e811d0c6763ef82a7ba6cee4f30f1510878a"; S_enve="ff69a7cda4c0a1556ece20cff3620d755409d639a6a624c7691b8e0c7c58fc04"; S_loader="1e30dd21623397838db5f0c0d677e4db9860f2e245841ce4c231a294b99d2566" ;;
-          *) P=linux-x86_64; S_enact="2659f1e2942f61f1a150deb00bacbbb5913eea97d1779401707d0b1cf7c02c10"; S_enve="7d0a340510538d9119551ab8a7257dc3584c8ce6b017e1133ca880aa1bcd346d"; S_loader="8001f144781d1f68aa0eee2586b5f3a67ca4b0b3de48da969ebe3b5e1d2badc7" ;;
+          aarch64|arm64) P=linux-aarch64; S_enact="242f5a4de50a0a5971e8f1969ab8911d22bc83cd59b52072dd447099570e665f"; S_enve="ff69a7cda4c0a1556ece20cff3620d755409d639a6a624c7691b8e0c7c58fc04"; S_loader="2ce4487a2a076b3a3bfa9777340bc0150295a28df09d900fc549a39a99326d41" ;;
+          *) P=linux-x86_64; S_enact="23b73c433348f942134207839e167b86a4ba86ca6e595beb7b2cf73ca70ac14c"; S_enve="7d0a340510538d9119551ab8a7257dc3584c8ce6b017e1133ca880aa1bcd346d"; S_loader="1f4d97f270979ef432e8df82e394fd9b50a73b5297829f5f1a228e64846a0549" ;;
         esac
-        tag="enact-bin-335d29cea0b8a261-cb-e21ae1a1dc65"
+        tag="enact-bin-73ad90735aad49a1-cb-e21ae1a1dc65"
         base="https://github.com/tonky/grafana/releases/download/$tag"
         dest="${ENACT_BINARIES_DIR:?}/$P"
         mkdir -p "$dest"
@@ -759,77 +759,78 @@ jobs:
         ENACT_CONTROL_SOURCE_RUN_ID: ${{ inputs.control_source_run_id }}
         ENACT_CONTROL_WORKFLOW_PATH: .github/workflows/ci.yml
         GH_TOKEN: ${{ github.token }}
-    - name: Select Immutable CI History
-      id: history_restore
-      run: |-
-        export ENACT_HISTORY_DIR="$RUNNER_TEMP/enact-history"
-        export ENACT_HISTORY_INPUT_DIR="$RUNNER_TEMP/enact-history-input"
-        export ENACT_HISTORY_HANDOFF_DIR="$RUNNER_TEMP/enact-history-handoff"
-        printf 'ENACT_HISTORY_DIR=%s\nENACT_HISTORY_INPUT_DIR=%s\nENACT_HISTORY_HANDOFF_DIR=%s\n' "$ENACT_HISTORY_DIR" "$ENACT_HISTORY_INPUT_DIR" "$ENACT_HISTORY_HANDOFF_DIR" >> "$GITHUB_ENV"
-        if [ "${GITHUB_EVENT_NAME:-}" = "workflow_dispatch" ] && [ "${ENACT_CONTROL_PIN_REQUIRED:-}" = "true" ]; then
-          if [ ! -f "$RUNNER_TEMP/enact-history-input/snapshot.json" ] || [ ! -f "$RUNNER_TEMP/enact-history-input/snapshot.manifest.json" ]; then
-            echo "::error::control restore history snapshot missing before import" >&2
-            exit 1
+    - parallel:
+      - name: Select Immutable CI History
+        id: history_restore
+        run: |-
+          export ENACT_HISTORY_DIR="$RUNNER_TEMP/enact-history"
+          export ENACT_HISTORY_INPUT_DIR="$RUNNER_TEMP/enact-history-input"
+          export ENACT_HISTORY_HANDOFF_DIR="$RUNNER_TEMP/enact-history-handoff"
+          printf 'ENACT_HISTORY_DIR=%s\nENACT_HISTORY_INPUT_DIR=%s\nENACT_HISTORY_HANDOFF_DIR=%s\n' "$ENACT_HISTORY_DIR" "$ENACT_HISTORY_INPUT_DIR" "$ENACT_HISTORY_HANDOFF_DIR" >> "$GITHUB_ENV"
+          if [ "${GITHUB_EVENT_NAME:-}" = "workflow_dispatch" ] && [ "${ENACT_CONTROL_PIN_REQUIRED:-}" = "true" ]; then
+            if [ ! -f "$RUNNER_TEMP/enact-history-input/snapshot.json" ] || [ ! -f "$RUNNER_TEMP/enact-history-input/snapshot.manifest.json" ]; then
+              echo "::error::control restore history snapshot missing before import" >&2
+              exit 1
+            fi
+            enact ci history import --input "$RUNNER_TEMP/enact-history-input/snapshot.json" --manifest "$RUNNER_TEMP/enact-history-input/snapshot.manifest.json" --output "$ENACT_HISTORY_DIR"
+          else
+            enact ci history restore --pipeline "$ENACT_HISTORY_PIPELINE" --repo "$GITHUB_REPOSITORY" --workflow "$ENACT_HISTORY_WORKFLOW" --head "$ENACT_HISTORY_HEAD" --default-branch "$ENACT_HISTORY_DEFAULT_BRANCH" --output "$RUNNER_TEMP/enact-history-input/snapshot.json" --import-output "$ENACT_HISTORY_DIR" --defer-cohorts --max-runs 8 --max-age-days 14 --max-bytes 16777216
           fi
-          enact ci history import --input "$RUNNER_TEMP/enact-history-input/snapshot.json" --manifest "$RUNNER_TEMP/enact-history-input/snapshot.manifest.json" --output "$ENACT_HISTORY_DIR"
-        else
-          enact ci history restore --pipeline "$ENACT_HISTORY_PIPELINE" --repo "$GITHUB_REPOSITORY" --workflow "$ENACT_HISTORY_WORKFLOW" --head "$ENACT_HISTORY_HEAD" --default-branch "$ENACT_HISTORY_DEFAULT_BRANCH" --output "$RUNNER_TEMP/enact-history-input/snapshot.json" --import-output "$ENACT_HISTORY_DIR" --defer-cohorts --max-runs 8 --max-age-days 14 --max-bytes 16777216
-        fi
-        printf 'artifact=enact-history-input-v1-%s\n' "$GITHUB_RUN_ATTEMPT" >> "$GITHUB_OUTPUT"
-      env:
-        ENACT_CONTROL_PIN_REQUIRED: ${{ inputs.control_pin_required }}
-        ENACT_HISTORY_DEFAULT_BRANCH: ${{ github.event.repository.default_branch }}
-        ENACT_HISTORY_HEAD: ${{ inputs.control_checkout_sha || github.event.pull_request.head.sha || github.sha }}
-        ENACT_HISTORY_PIPELINE: .enact
-        ENACT_HISTORY_WORKFLOW: .github/workflows/ci.yml
-        GH_TOKEN: ${{ github.token }}
-    - name: Seed PR Recording Reach Map
-      id: pr-reach-seed
-      if: ${{ github.event_name == 'pull_request' && github.event.pull_request.head.repo.id == github.repository_id }}
-      continue-on-error: true
-      run: |-
-        if [ -n "${GITHUB_WORKSPACE:-}" ] && [ -d "${GITHUB_WORKSPACE}" ]; then
-          cd "${GITHUB_WORKSPACE}"
-        fi
-        rm -rf "$RUNNER_TEMP/enact-recording-reach"
-        mkdir -p "$RUNNER_TEMP/enact-recording-reach"
-        base_arg=()
-        if [ -n "${ENACT_REACH_FILE:-}" ] && [ -f "$ENACT_REACH_FILE" ]; then
-          base_arg=(--base-reach-file "$ENACT_REACH_FILE")
-        fi
-        pr_arg=()
-        if [ -n "${ENACT_PR_NUMBER:-}" ]; then
-          pr_arg=(--pr-number "$ENACT_PR_NUMBER")
-        fi
-        enact ci pr-reach-seed \
-          --repo "$GITHUB_REPOSITORY" \
-          --repository-id "$GITHUB_REPOSITORY_ID" \
-          --head-repository-id "$ENACT_HEAD_REPO_ID" \
-          --same-repo-pr "$ENACT_SAME_REPO_PR" \
-          --run-id "$GITHUB_RUN_ID" \
-          "${pr_arg[@]}" \
-          --head-branch "$ENACT_HEAD_BRANCH" \
-          --workflow-id "$ENACT_WORKFLOW_ID" \
-          --head-sha "$ENACT_HEAD_SHA" \
-          "${base_arg[@]}" \
-          --out-reach-file "$RUNNER_TEMP/enact-recording-reach/map.bin" \
-          --scope-recorders-json "$ENACT_SCOPE_RECORDERS_JSON"
-        if [ -s "$RUNNER_TEMP/enact-recording-reach/map.bin" ]; then
-          echo "ready=true" >> "$GITHUB_OUTPUT"
-          echo "artifact=enact-recording-reach-a${GITHUB_RUN_ATTEMPT:-1}" >> "$GITHUB_OUTPUT"
-        else
-          echo "ready=false" >> "$GITHUB_OUTPUT"
-          echo "artifact=" >> "$GITHUB_OUTPUT"
-        fi
-      env:
-        ENACT_HEAD_BRANCH: ${{ github.head_ref }}
-        ENACT_HEAD_REPO_ID: ${{ github.event.pull_request.head.repo.id }}
-        ENACT_HEAD_SHA: ${{ github.event.pull_request.head.sha }}
-        ENACT_PR_NUMBER: ${{ github.event.pull_request.number }}
-        ENACT_SAME_REPO_PR: "true"
-        ENACT_SCOPE_RECORDERS_JSON: "{\"backend\":[\"enact-trace\"],\"backend-test\":[\"enact-trace\"],\"base\":[\"enact-trace\"],\"base-test\":[\"enact-trace\"],\"dashboard-golden\":[\"enact-node\",\"enact-trace\"],\"dashboard-golden-test\":[\"enact-node\",\"enact-trace\"],\"frontend\":[\"enact-node\",\"enact-trace\"],\"frontend-test\":[\"enact-node\",\"enact-trace\"],\"grafana-alerting\":[\"enact-node\",\"enact-trace\"],\"grafana-alerting-test\":[\"enact-node\",\"enact-trace\"],\"grafana-api-clients\":[\"enact-node\",\"enact-trace\"],\"grafana-api-clients-test\":[\"enact-node\",\"enact-trace\"],\"grafana-data\":[\"enact-node\",\"enact-trace\"],\"grafana-data-test\":[\"enact-node\",\"enact-trace\"],\"grafana-e2e-selectors\":[\"enact-node\",\"enact-trace\"],\"grafana-e2e-selectors-test\":[\"enact-node\",\"enact-trace\"],\"grafana-eslint-plugin\":[\"enact-node\",\"enact-trace\"],\"grafana-eslint-plugin-test\":[\"enact-node\",\"enact-trace\"],\"grafana-flamegraph\":[\"enact-node\",\"enact-trace\"],\"grafana-flamegraph-test\":[\"enact-node\",\"enact-trace\"],\"grafana-i18n\":[\"enact-node\",\"enact-trace\"],\"grafana-i18n-test\":[\"enact-node\",\"enact-trace\"],\"grafana-o11y-ds-frontend\":[\"enact-node\",\"enact-trace\"],\"grafana-o11y-ds-frontend-test\":[\"enact-node\",\"enact-trace\"],\"grafana-openapi\":[\"enact-node\",\"enact-trace\"],\"grafana-openapi-test\":[\"enact-node\",\"enact-trace\"],\"grafana-plugin-compat\":[\"enact-node\",\"enact-trace\"],\"grafana-plugin-compat-test\":[\"enact-node\",\"enact-trace\"],\"grafana-plugins-grafana-azure-monitor-datasource\":[\"enact-node\",\"enact-trace\"],\"grafana-plugins-grafana-azure-monitor-datasource-test\":[\"enact-node\",\"enact-trace\"],\"grafana-plugins-grafana-testdata-datasource\":[\"enact-node\",\"enact-trace\"],\"grafana-plugins-grafana-testdata-datasource-test\":[\"enact-node\",\"enact-trace\"],\"grafana-plugins-graphite\":[\"enact-node\",\"enact-trace\"],\"grafana-plugins-graphite-test\":[\"enact-node\",\"enact-trace\"],\"grafana-runtime\":[\"enact-node\",\"enact-trace\"],\"grafana-runtime-test\":[\"enact-node\",\"enact-trace\"],\"grafana-sql\":[\"enact-node\",\"enact-trace\"],\"grafana-sql-test\":[\"enact-node\",\"enact-trace\"],\"grafana-test-utils\":[\"enact-node\",\"enact-trace\"],\"grafana-test-utils-test\":[\"enact-node\",\"enact-trace\"],\"grafana-ui\":[\"enact-node\",\"enact-trace\"],\"grafana-ui-test\":[\"enact-node\",\"enact-trace\"],\"integration-mysql\":[],\"integration-mysql-test\":[],\"integration-postgres\":[],\"integration-postgres-test\":[],\"integration-sqlite\":[\"enact-trace\"],\"integration-sqlite-test\":[\"enact-trace\"]}"
-        ENACT_WORKFLOW_ID: .github/workflows/ci.yml
-        GH_TOKEN: ${{ github.token }}
+          printf 'artifact=enact-history-input-v1-%s\n' "$GITHUB_RUN_ATTEMPT" >> "$GITHUB_OUTPUT"
+        env:
+          ENACT_CONTROL_PIN_REQUIRED: ${{ inputs.control_pin_required }}
+          ENACT_HISTORY_DEFAULT_BRANCH: ${{ github.event.repository.default_branch }}
+          ENACT_HISTORY_HEAD: ${{ inputs.control_checkout_sha || github.event.pull_request.head.sha || github.sha }}
+          ENACT_HISTORY_PIPELINE: .enact
+          ENACT_HISTORY_WORKFLOW: .github/workflows/ci.yml
+          GH_TOKEN: ${{ github.token }}
+      - name: Seed PR Recording Reach Map
+        id: pr-reach-seed
+        if: ${{ github.event_name == 'pull_request' && github.event.pull_request.head.repo.id == github.repository_id }}
+        continue-on-error: true
+        run: |-
+          if [ -n "${GITHUB_WORKSPACE:-}" ] && [ -d "${GITHUB_WORKSPACE}" ]; then
+            cd "${GITHUB_WORKSPACE}"
+          fi
+          rm -rf "$RUNNER_TEMP/enact-recording-reach"
+          mkdir -p "$RUNNER_TEMP/enact-recording-reach"
+          base_arg=()
+          if [ -n "${ENACT_REACH_FILE:-}" ] && [ -f "$ENACT_REACH_FILE" ]; then
+            base_arg=(--base-reach-file "$ENACT_REACH_FILE")
+          fi
+          pr_arg=()
+          if [ -n "${ENACT_PR_NUMBER:-}" ]; then
+            pr_arg=(--pr-number "$ENACT_PR_NUMBER")
+          fi
+          enact ci pr-reach-seed \
+            --repo "$GITHUB_REPOSITORY" \
+            --repository-id "$GITHUB_REPOSITORY_ID" \
+            --head-repository-id "$ENACT_HEAD_REPO_ID" \
+            --same-repo-pr "$ENACT_SAME_REPO_PR" \
+            --run-id "$GITHUB_RUN_ID" \
+            "${pr_arg[@]}" \
+            --head-branch "$ENACT_HEAD_BRANCH" \
+            --workflow-id "$ENACT_WORKFLOW_ID" \
+            --head-sha "$ENACT_HEAD_SHA" \
+            "${base_arg[@]}" \
+            --out-reach-file "$RUNNER_TEMP/enact-recording-reach/map.bin" \
+            --scope-recorders-json "$ENACT_SCOPE_RECORDERS_JSON"
+          if [ -s "$RUNNER_TEMP/enact-recording-reach/map.bin" ]; then
+            echo "ready=true" >> "$GITHUB_OUTPUT"
+            echo "artifact=enact-recording-reach-a${GITHUB_RUN_ATTEMPT:-1}" >> "$GITHUB_OUTPUT"
+          else
+            echo "ready=false" >> "$GITHUB_OUTPUT"
+            echo "artifact=" >> "$GITHUB_OUTPUT"
+          fi
+        env:
+          ENACT_HEAD_BRANCH: ${{ github.head_ref }}
+          ENACT_HEAD_REPO_ID: ${{ github.event.pull_request.head.repo.id }}
+          ENACT_HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+          ENACT_PR_NUMBER: ${{ github.event.pull_request.number }}
+          ENACT_SAME_REPO_PR: "true"
+          ENACT_SCOPE_RECORDERS_JSON: "{\"backend\":[\"enact-trace\"],\"backend-test\":[\"enact-trace\"],\"base\":[\"enact-trace\"],\"base-test\":[\"enact-trace\"],\"dashboard-golden\":[\"enact-node\",\"enact-trace\"],\"dashboard-golden-test\":[\"enact-node\",\"enact-trace\"],\"frontend\":[\"enact-node\",\"enact-trace\"],\"frontend-test\":[\"enact-node\",\"enact-trace\"],\"grafana-alerting\":[\"enact-node\",\"enact-trace\"],\"grafana-alerting-test\":[\"enact-node\",\"enact-trace\"],\"grafana-api-clients\":[\"enact-node\",\"enact-trace\"],\"grafana-api-clients-test\":[\"enact-node\",\"enact-trace\"],\"grafana-data\":[\"enact-node\",\"enact-trace\"],\"grafana-data-test\":[\"enact-node\",\"enact-trace\"],\"grafana-e2e-selectors\":[\"enact-node\",\"enact-trace\"],\"grafana-e2e-selectors-test\":[\"enact-node\",\"enact-trace\"],\"grafana-eslint-plugin\":[\"enact-node\",\"enact-trace\"],\"grafana-eslint-plugin-test\":[\"enact-node\",\"enact-trace\"],\"grafana-flamegraph\":[\"enact-node\",\"enact-trace\"],\"grafana-flamegraph-test\":[\"enact-node\",\"enact-trace\"],\"grafana-i18n\":[\"enact-node\",\"enact-trace\"],\"grafana-i18n-test\":[\"enact-node\",\"enact-trace\"],\"grafana-o11y-ds-frontend\":[\"enact-node\",\"enact-trace\"],\"grafana-o11y-ds-frontend-test\":[\"enact-node\",\"enact-trace\"],\"grafana-openapi\":[\"enact-node\",\"enact-trace\"],\"grafana-openapi-test\":[\"enact-node\",\"enact-trace\"],\"grafana-plugin-compat\":[\"enact-node\",\"enact-trace\"],\"grafana-plugin-compat-test\":[\"enact-node\",\"enact-trace\"],\"grafana-plugins-grafana-azure-monitor-datasource\":[\"enact-node\",\"enact-trace\"],\"grafana-plugins-grafana-azure-monitor-datasource-test\":[\"enact-node\",\"enact-trace\"],\"grafana-plugins-grafana-testdata-datasource\":[\"enact-node\",\"enact-trace\"],\"grafana-plugins-grafana-testdata-datasource-test\":[\"enact-node\",\"enact-trace\"],\"grafana-plugins-graphite\":[\"enact-node\",\"enact-trace\"],\"grafana-plugins-graphite-test\":[\"enact-node\",\"enact-trace\"],\"grafana-runtime\":[\"enact-node\",\"enact-trace\"],\"grafana-runtime-test\":[\"enact-node\",\"enact-trace\"],\"grafana-sql\":[\"enact-node\",\"enact-trace\"],\"grafana-sql-test\":[\"enact-node\",\"enact-trace\"],\"grafana-test-utils\":[\"enact-node\",\"enact-trace\"],\"grafana-test-utils-test\":[\"enact-node\",\"enact-trace\"],\"grafana-ui\":[\"enact-node\",\"enact-trace\"],\"grafana-ui-test\":[\"enact-node\",\"enact-trace\"],\"integration-mysql\":[],\"integration-mysql-test\":[],\"integration-postgres\":[],\"integration-postgres-test\":[],\"integration-sqlite\":[\"enact-trace\"],\"integration-sqlite-test\":[\"enact-trace\"]}"
+          ENACT_WORKFLOW_ID: .github/workflows/ci.yml
+          GH_TOKEN: ${{ github.token }}
     - name: Compute Affected Component Matrix
       id: diff
       run: |-
@@ -936,7 +937,7 @@ jobs:
         ENACT_EVENT_BEFORE: ${{ github.event.before }}
         ENACT_FORCE_NO_CACHE: ${{ inputs.no_cache == 'true' || vars.ENACT_NO_CACHE == 'true' || contains(github.event.pull_request.title, '[no-cache]') || contains(github.event.pull_request.body, '[no-cache]') || contains(github.event.pull_request.labels.*.name, 'no-cache') }}
         ENACT_FORCE_RERUN: ${{ contains(github.event.pull_request.title, '[rerun]') || contains(github.event.pull_request.body, '[rerun]') || contains(github.event.pull_request.labels.*.name, 'rerun') || contains(github.event.pull_request.labels.*.name, 'showcase') || startsWith(github.head_ref, 'showcase/') || startsWith(github.ref_name, 'showcase/') }}
-        ENACT_GATE_BINARY_DIGESTS_JSON: "{\"aarch64-linux\":\"sha256:09f7e7c73f4787eae9e3cd0dbef6e811d0c6763ef82a7ba6cee4f30f1510878a\",\"x86_64-linux\":\"sha256:2659f1e2942f61f1a150deb00bacbbb5913eea97d1779401707d0b1cf7c02c10\"}"
+        ENACT_GATE_BINARY_DIGESTS_JSON: "{\"aarch64-linux\":\"sha256:242f5a4de50a0a5971e8f1969ab8911d22bc83cd59b52072dd447099570e665f\",\"x86_64-linux\":\"sha256:23b73c433348f942134207839e167b86a4ba86ca6e595beb7b2cf73ca70ac14c\"}"
         ENACT_GATE_HEAD_REPOSITORY_ID: ${{ github.event.pull_request.head.repo.id || github.repository_id }}
         ENACT_GATE_REPOSITORY_ID: ${{ github.repository_id }}
         ENACT_INPUT_ALL: ${{ inputs.all }}
@@ -966,26 +967,68 @@ jobs:
         GIT_CONFIG_COUNT: "1"
         GIT_CONFIG_KEY_0: safe.directory
         GIT_CONFIG_VALUE_0: ${{ github.workspace }}
-    - name: Upload the Selection Record
-      if: always()
+    - name: Cache history Handoff on the Receiving Host
+      if: env.ENACT_HOST_CACHE != ''
       continue-on-error: true
-      uses: actions/upload-artifact@v7
-      with:
-        compression-level: "1"
-        if-no-files-found: ignore
-        name: enact-selection
-        path: .enact/state/selection.json
-        retention-days: "30"
-    - name: Hand the Frozen Shard Manifest to the Jobs
-      id: upload_shard_manifest
-      if: steps.diff.outputs.shard_manifest_ready == 'true'
-      uses: actions/upload-artifact@v7
-      with:
-        compression-level: "1"
-        if-no-files-found: ignore
-        name: enact-shard-manifest-a${{ github.run_attempt }}
-        path: ${{ runner.temp }}/enact-shard-manifest
-        retention-days: "30"
+      run: enact ci handoff history --publish --artifact "$ENACT_HANDOFF_ARTIFACT" --directory "$RUNNER_TEMP/enact-history-handoff"
+      env:
+        ENACT_HANDOFF_ARTIFACT: enact-history-input-v1-${{ github.run_attempt }}
+    - name: Cache reach Handoff on the Receiving Host
+      if: env.ENACT_HOST_CACHE != '' && steps.diff.outputs.reach_map_ready == 'true' && steps.diff.outputs.needs_reach != 'false' && (steps.diff.outputs.matrix != '' && steps.diff.outputs.matrix != '{"include":[]}' || steps.diff.outputs.builds_backend__build != '' && steps.diff.outputs.builds_backend__build != '{"include":[]}' || steps.diff.outputs.builds_e2e__build_catalog_plugins != '' && steps.diff.outputs.builds_e2e__build_catalog_plugins != '{"include":[]}' || steps.diff.outputs.builds_frontend__build != '' && steps.diff.outputs.builds_frontend__build != '{"include":[]}' || steps.diff.outputs.built != '' && steps.diff.outputs.built != '{"include":[]}')
+      continue-on-error: true
+      run: enact ci handoff reach --publish --artifact "$ENACT_HANDOFF_ARTIFACT" --directory "$RUNNER_TEMP/enact-reach"
+      env:
+        ENACT_HANDOFF_ARTIFACT: enact-reach-map
+    - parallel:
+      - name: Upload the Selection Record
+        if: always()
+        continue-on-error: true
+        uses: actions/upload-artifact@v7
+        with:
+          compression-level: "1"
+          if-no-files-found: ignore
+          name: enact-selection
+          path: .enact/state/selection.json
+          retention-days: "30"
+      - name: Hand the Frozen Shard Manifest to the Jobs
+        id: upload_shard_manifest
+        if: steps.diff.outputs.shard_manifest_ready == 'true'
+        uses: actions/upload-artifact@v7
+        with:
+          compression-level: "1"
+          if-no-files-found: ignore
+          name: enact-shard-manifest-a${{ github.run_attempt }}
+          path: ${{ runner.temp }}/enact-shard-manifest
+          retention-days: "30"
+      - name: Hand CI History to the Jobs
+        uses: actions/upload-artifact@v7
+        with:
+          if-no-files-found: error
+          name: enact-history-input-v1-${{ github.run_attempt }}
+          path: |-
+            ${{ runner.temp }}/enact-history-handoff/snapshot.json
+            ${{ runner.temp }}/enact-history-handoff/snapshot.manifest.json
+          retention-days: "14"
+      - name: Hand the Reach Map to the Jobs
+        if: ${{ steps.diff.outputs.reach_map_ready == 'true' && steps.diff.outputs.needs_reach != 'false' && (steps.diff.outputs.matrix != '' && steps.diff.outputs.matrix != '{"include":[]}' || steps.diff.outputs.builds_backend__build != '' && steps.diff.outputs.builds_backend__build != '{"include":[]}' || steps.diff.outputs.builds_e2e__build_catalog_plugins != '' && steps.diff.outputs.builds_e2e__build_catalog_plugins != '{"include":[]}' || steps.diff.outputs.builds_frontend__build != '' && steps.diff.outputs.builds_frontend__build != '{"include":[]}' || steps.diff.outputs.built != '' && steps.diff.outputs.built != '{"include":[]}') }}
+        continue-on-error: true
+        uses: actions/upload-artifact@v7
+        with:
+          compression-level: "0"
+          if-no-files-found: ignore
+          name: enact-reach-map
+          path: ${{ runner.temp }}/enact-reach
+          retention-days: "1"
+      - name: Upload PR Recording Reach Map
+        id: upload-recording-reach
+        if: ${{ steps.pr-reach-seed.outcome == 'success' && steps.pr-reach-seed.outputs.ready == 'true' && steps.diff.outputs.needs_reach != 'false' && (steps.diff.outputs.matrix != '' && steps.diff.outputs.matrix != '{"include":[]}' || steps.diff.outputs.builds_backend__build != '' && steps.diff.outputs.builds_backend__build != '{"include":[]}' || steps.diff.outputs.builds_e2e__build_catalog_plugins != '' && steps.diff.outputs.builds_e2e__build_catalog_plugins != '{"include":[]}' || steps.diff.outputs.builds_frontend__build != '' && steps.diff.outputs.builds_frontend__build != '{"include":[]}' || steps.diff.outputs.built != '' && steps.diff.outputs.built != '{"include":[]}') }}
+        continue-on-error: true
+        uses: actions/upload-artifact@v7
+        with:
+          compression-level: "0"
+          name: enact-recording-reach-a${{ github.run_attempt }}
+          path: ${{ runner.temp }}/enact-recording-reach
+          retention-days: "1"
     - name: Cache Shard Manifest Handoff on the Receiving Host
       if: env.ENACT_HOST_CACHE != '' && steps.upload_shard_manifest.outputs.artifact-id != ''
       continue-on-error: true
@@ -996,47 +1039,6 @@ jobs:
       env:
         ENACT_HANDOFF_ARTIFACT: enact-shard-manifest
         ENACT_HANDOFF_ARTIFACT_ID: ${{ steps.upload_shard_manifest.outputs.artifact-id }}
-    - name: Cache history Handoff on the Receiving Host
-      if: env.ENACT_HOST_CACHE != ''
-      continue-on-error: true
-      run: enact ci handoff history --publish --artifact "$ENACT_HANDOFF_ARTIFACT" --directory "$RUNNER_TEMP/enact-history-handoff"
-      env:
-        ENACT_HANDOFF_ARTIFACT: enact-history-input-v1-${{ github.run_attempt }}
-    - name: Hand CI History to the Jobs
-      uses: actions/upload-artifact@v7
-      with:
-        if-no-files-found: error
-        name: enact-history-input-v1-${{ github.run_attempt }}
-        path: |-
-          ${{ runner.temp }}/enact-history-handoff/snapshot.json
-          ${{ runner.temp }}/enact-history-handoff/snapshot.manifest.json
-        retention-days: "14"
-    - name: Cache reach Handoff on the Receiving Host
-      if: env.ENACT_HOST_CACHE != '' && steps.diff.outputs.reach_map_ready == 'true' && steps.diff.outputs.needs_reach != 'false' && (steps.diff.outputs.matrix != '' && steps.diff.outputs.matrix != '{"include":[]}' || steps.diff.outputs.builds_backend__build != '' && steps.diff.outputs.builds_backend__build != '{"include":[]}' || steps.diff.outputs.builds_e2e__build_catalog_plugins != '' && steps.diff.outputs.builds_e2e__build_catalog_plugins != '{"include":[]}' || steps.diff.outputs.builds_frontend__build != '' && steps.diff.outputs.builds_frontend__build != '{"include":[]}' || steps.diff.outputs.built != '' && steps.diff.outputs.built != '{"include":[]}')
-      continue-on-error: true
-      run: enact ci handoff reach --publish --artifact "$ENACT_HANDOFF_ARTIFACT" --directory "$RUNNER_TEMP/enact-reach"
-      env:
-        ENACT_HANDOFF_ARTIFACT: enact-reach-map
-    - name: Hand the Reach Map to the Jobs
-      if: ${{ steps.diff.outputs.reach_map_ready == 'true' && steps.diff.outputs.needs_reach != 'false' && (steps.diff.outputs.matrix != '' && steps.diff.outputs.matrix != '{"include":[]}' || steps.diff.outputs.builds_backend__build != '' && steps.diff.outputs.builds_backend__build != '{"include":[]}' || steps.diff.outputs.builds_e2e__build_catalog_plugins != '' && steps.diff.outputs.builds_e2e__build_catalog_plugins != '{"include":[]}' || steps.diff.outputs.builds_frontend__build != '' && steps.diff.outputs.builds_frontend__build != '{"include":[]}' || steps.diff.outputs.built != '' && steps.diff.outputs.built != '{"include":[]}') }}
-      continue-on-error: true
-      uses: actions/upload-artifact@v7
-      with:
-        compression-level: "0"
-        if-no-files-found: ignore
-        name: enact-reach-map
-        path: ${{ runner.temp }}/enact-reach
-        retention-days: "1"
-    - name: Upload PR Recording Reach Map
-      id: upload-recording-reach
-      if: ${{ steps.pr-reach-seed.outcome == 'success' && steps.pr-reach-seed.outputs.ready == 'true' && steps.diff.outputs.needs_reach != 'false' && (steps.diff.outputs.matrix != '' && steps.diff.outputs.matrix != '{"include":[]}' || steps.diff.outputs.builds_backend__build != '' && steps.diff.outputs.builds_backend__build != '{"include":[]}' || steps.diff.outputs.builds_e2e__build_catalog_plugins != '' && steps.diff.outputs.builds_e2e__build_catalog_plugins != '{"include":[]}' || steps.diff.outputs.builds_frontend__build != '' && steps.diff.outputs.builds_frontend__build != '{"include":[]}' || steps.diff.outputs.built != '' && steps.diff.outputs.built != '{"include":[]}') }}
-      continue-on-error: true
-      uses: actions/upload-artifact@v7
-      with:
-        compression-level: "0"
-        name: enact-recording-reach-a${{ github.run_attempt }}
-        path: ${{ runner.temp }}/enact-recording-reach
-        retention-days: "1"
   enact-gate:
     name: enact-gate
     permissions:
@@ -1059,10 +1061,10 @@ jobs:
       run: |
         set -euo pipefail
         case "$(uname -m)" in
-          aarch64|arm64) P=linux-aarch64; S_enact="09f7e7c73f4787eae9e3cd0dbef6e811d0c6763ef82a7ba6cee4f30f1510878a"; S_enve="ff69a7cda4c0a1556ece20cff3620d755409d639a6a624c7691b8e0c7c58fc04"; S_loader="1e30dd21623397838db5f0c0d677e4db9860f2e245841ce4c231a294b99d2566" ;;
-          *) P=linux-x86_64; S_enact="2659f1e2942f61f1a150deb00bacbbb5913eea97d1779401707d0b1cf7c02c10"; S_enve="7d0a340510538d9119551ab8a7257dc3584c8ce6b017e1133ca880aa1bcd346d"; S_loader="8001f144781d1f68aa0eee2586b5f3a67ca4b0b3de48da969ebe3b5e1d2badc7" ;;
+          aarch64|arm64) P=linux-aarch64; S_enact="242f5a4de50a0a5971e8f1969ab8911d22bc83cd59b52072dd447099570e665f"; S_enve="ff69a7cda4c0a1556ece20cff3620d755409d639a6a624c7691b8e0c7c58fc04"; S_loader="2ce4487a2a076b3a3bfa9777340bc0150295a28df09d900fc549a39a99326d41" ;;
+          *) P=linux-x86_64; S_enact="23b73c433348f942134207839e167b86a4ba86ca6e595beb7b2cf73ca70ac14c"; S_enve="7d0a340510538d9119551ab8a7257dc3584c8ce6b017e1133ca880aa1bcd346d"; S_loader="1f4d97f270979ef432e8df82e394fd9b50a73b5297829f5f1a228e64846a0549" ;;
         esac
-        tag="enact-bin-335d29cea0b8a261-cb-e21ae1a1dc65"
+        tag="enact-bin-73ad90735aad49a1-cb-e21ae1a1dc65"
         base="https://github.com/tonky/grafana/releases/download/$tag"
         dest="${ENACT_BINARIES_DIR:?}/$P"
         mkdir -p "$dest"
@@ -1445,7 +1447,7 @@ jobs:
         fi
         echo "enact-gate: all required stages passed"
       env:
-        ENACT_GATE_BINARY_DIGESTS_JSON: "{\"aarch64-linux\":\"sha256:09f7e7c73f4787eae9e3cd0dbef6e811d0c6763ef82a7ba6cee4f30f1510878a\",\"x86_64-linux\":\"sha256:2659f1e2942f61f1a150deb00bacbbb5913eea97d1779401707d0b1cf7c02c10\"}"
+        ENACT_GATE_BINARY_DIGESTS_JSON: "{\"aarch64-linux\":\"sha256:242f5a4de50a0a5971e8f1969ab8911d22bc83cd59b52072dd447099570e665f\",\"x86_64-linux\":\"sha256:23b73c433348f942134207839e167b86a4ba86ca6e595beb7b2cf73ca70ac14c\"}"
         ENACT_GATE_DETECT_RESULT: ${{ needs.detect.result }}
         ENACT_GATE_EMPTY_PLAN: ${{ needs.detect.outputs.empty_plan }}
         ENACT_GATE_EXPECTED: ${{ needs.detect.outputs.gate_expected }}
@@ -1522,10 +1524,10 @@ jobs:
       run: |
         set -euo pipefail
         case "$(uname -m)" in
-          aarch64|arm64) P=linux-aarch64; S_enact="09f7e7c73f4787eae9e3cd0dbef6e811d0c6763ef82a7ba6cee4f30f1510878a"; S_enve="ff69a7cda4c0a1556ece20cff3620d755409d639a6a624c7691b8e0c7c58fc04"; S_loader="1e30dd21623397838db5f0c0d677e4db9860f2e245841ce4c231a294b99d2566" ;;
-          *) P=linux-x86_64; S_enact="2659f1e2942f61f1a150deb00bacbbb5913eea97d1779401707d0b1cf7c02c10"; S_enve="7d0a340510538d9119551ab8a7257dc3584c8ce6b017e1133ca880aa1bcd346d"; S_loader="8001f144781d1f68aa0eee2586b5f3a67ca4b0b3de48da969ebe3b5e1d2badc7" ;;
+          aarch64|arm64) P=linux-aarch64; S_enact="242f5a4de50a0a5971e8f1969ab8911d22bc83cd59b52072dd447099570e665f"; S_enve="ff69a7cda4c0a1556ece20cff3620d755409d639a6a624c7691b8e0c7c58fc04"; S_loader="2ce4487a2a076b3a3bfa9777340bc0150295a28df09d900fc549a39a99326d41" ;;
+          *) P=linux-x86_64; S_enact="23b73c433348f942134207839e167b86a4ba86ca6e595beb7b2cf73ca70ac14c"; S_enve="7d0a340510538d9119551ab8a7257dc3584c8ce6b017e1133ca880aa1bcd346d"; S_loader="1f4d97f270979ef432e8df82e394fd9b50a73b5297829f5f1a228e64846a0549" ;;
         esac
-        tag="enact-bin-335d29cea0b8a261-cb-e21ae1a1dc65"
+        tag="enact-bin-73ad90735aad49a1-cb-e21ae1a1dc65"
         base="https://github.com/tonky/grafana/releases/download/$tag"
         dest="${ENACT_BINARIES_DIR:?}/$P"
         mkdir -p "$dest"
@@ -1888,10 +1890,10 @@ jobs:
       run: |
         set -euo pipefail
         case "$(uname -m)" in
-          aarch64|arm64) P=linux-aarch64; S_enact="09f7e7c73f4787eae9e3cd0dbef6e811d0c6763ef82a7ba6cee4f30f1510878a"; S_enve="ff69a7cda4c0a1556ece20cff3620d755409d639a6a624c7691b8e0c7c58fc04"; S_loader="1e30dd21623397838db5f0c0d677e4db9860f2e245841ce4c231a294b99d2566" ;;
-          *) P=linux-x86_64; S_enact="2659f1e2942f61f1a150deb00bacbbb5913eea97d1779401707d0b1cf7c02c10"; S_enve="7d0a340510538d9119551ab8a7257dc3584c8ce6b017e1133ca880aa1bcd346d"; S_loader="8001f144781d1f68aa0eee2586b5f3a67ca4b0b3de48da969ebe3b5e1d2badc7" ;;
+          aarch64|arm64) P=linux-aarch64; S_enact="242f5a4de50a0a5971e8f1969ab8911d22bc83cd59b52072dd447099570e665f"; S_enve="ff69a7cda4c0a1556ece20cff3620d755409d639a6a624c7691b8e0c7c58fc04"; S_loader="2ce4487a2a076b3a3bfa9777340bc0150295a28df09d900fc549a39a99326d41" ;;
+          *) P=linux-x86_64; S_enact="23b73c433348f942134207839e167b86a4ba86ca6e595beb7b2cf73ca70ac14c"; S_enve="7d0a340510538d9119551ab8a7257dc3584c8ce6b017e1133ca880aa1bcd346d"; S_loader="1f4d97f270979ef432e8df82e394fd9b50a73b5297829f5f1a228e64846a0549" ;;
         esac
-        tag="enact-bin-335d29cea0b8a261-cb-e21ae1a1dc65"
+        tag="enact-bin-73ad90735aad49a1-cb-e21ae1a1dc65"
         base="https://github.com/tonky/grafana/releases/download/$tag"
         dest="${ENACT_BINARIES_DIR:?}/$P"
         mkdir -p "$dest"
@@ -2041,10 +2043,10 @@ jobs:
       run: |
         set -euo pipefail
         case "$(uname -m)" in
-          aarch64|arm64) P=linux-aarch64; S_enact="09f7e7c73f4787eae9e3cd0dbef6e811d0c6763ef82a7ba6cee4f30f1510878a"; S_enve="ff69a7cda4c0a1556ece20cff3620d755409d639a6a624c7691b8e0c7c58fc04"; S_loader="1e30dd21623397838db5f0c0d677e4db9860f2e245841ce4c231a294b99d2566" ;;
-          *) P=linux-x86_64; S_enact="2659f1e2942f61f1a150deb00bacbbb5913eea97d1779401707d0b1cf7c02c10"; S_enve="7d0a340510538d9119551ab8a7257dc3584c8ce6b017e1133ca880aa1bcd346d"; S_loader="8001f144781d1f68aa0eee2586b5f3a67ca4b0b3de48da969ebe3b5e1d2badc7" ;;
+          aarch64|arm64) P=linux-aarch64; S_enact="242f5a4de50a0a5971e8f1969ab8911d22bc83cd59b52072dd447099570e665f"; S_enve="ff69a7cda4c0a1556ece20cff3620d755409d639a6a624c7691b8e0c7c58fc04"; S_loader="2ce4487a2a076b3a3bfa9777340bc0150295a28df09d900fc549a39a99326d41" ;;
+          *) P=linux-x86_64; S_enact="23b73c433348f942134207839e167b86a4ba86ca6e595beb7b2cf73ca70ac14c"; S_enve="7d0a340510538d9119551ab8a7257dc3584c8ce6b017e1133ca880aa1bcd346d"; S_loader="1f4d97f270979ef432e8df82e394fd9b50a73b5297829f5f1a228e64846a0549" ;;
         esac
-        tag="enact-bin-335d29cea0b8a261-cb-e21ae1a1dc65"
+        tag="enact-bin-73ad90735aad49a1-cb-e21ae1a1dc65"
         base="https://github.com/tonky/grafana/releases/download/$tag"
         dest="${ENACT_BINARIES_DIR:?}/$P"
         mkdir -p "$dest"
@@ -2276,10 +2278,10 @@ jobs:
       run: |
         set -euo pipefail
         case "$(uname -m)" in
-          aarch64|arm64) P=linux-aarch64; S_enact="09f7e7c73f4787eae9e3cd0dbef6e811d0c6763ef82a7ba6cee4f30f1510878a"; S_enve="ff69a7cda4c0a1556ece20cff3620d755409d639a6a624c7691b8e0c7c58fc04"; S_loader="1e30dd21623397838db5f0c0d677e4db9860f2e245841ce4c231a294b99d2566" ;;
-          *) P=linux-x86_64; S_enact="2659f1e2942f61f1a150deb00bacbbb5913eea97d1779401707d0b1cf7c02c10"; S_enve="7d0a340510538d9119551ab8a7257dc3584c8ce6b017e1133ca880aa1bcd346d"; S_loader="8001f144781d1f68aa0eee2586b5f3a67ca4b0b3de48da969ebe3b5e1d2badc7" ;;
+          aarch64|arm64) P=linux-aarch64; S_enact="242f5a4de50a0a5971e8f1969ab8911d22bc83cd59b52072dd447099570e665f"; S_enve="ff69a7cda4c0a1556ece20cff3620d755409d639a6a624c7691b8e0c7c58fc04"; S_loader="2ce4487a2a076b3a3bfa9777340bc0150295a28df09d900fc549a39a99326d41" ;;
+          *) P=linux-x86_64; S_enact="23b73c433348f942134207839e167b86a4ba86ca6e595beb7b2cf73ca70ac14c"; S_enve="7d0a340510538d9119551ab8a7257dc3584c8ce6b017e1133ca880aa1bcd346d"; S_loader="1f4d97f270979ef432e8df82e394fd9b50a73b5297829f5f1a228e64846a0549" ;;
         esac
-        tag="enact-bin-335d29cea0b8a261-cb-e21ae1a1dc65"
+        tag="enact-bin-73ad90735aad49a1-cb-e21ae1a1dc65"
         base="https://github.com/tonky/grafana/releases/download/$tag"
         dest="${ENACT_BINARIES_DIR:?}/$P"
         mkdir -p "$dest"

@@ -130,10 +130,10 @@ jobs:
       run: |
         set -euo pipefail
         case "$(uname -m)" in
-          aarch64|arm64) P=linux-aarch64; S_enact="09f7e7c73f4787eae9e3cd0dbef6e811d0c6763ef82a7ba6cee4f30f1510878a"; S_enve="ff69a7cda4c0a1556ece20cff3620d755409d639a6a624c7691b8e0c7c58fc04"; S_loader="1e30dd21623397838db5f0c0d677e4db9860f2e245841ce4c231a294b99d2566" ;;
-          *) P=linux-x86_64; S_enact="2659f1e2942f61f1a150deb00bacbbb5913eea97d1779401707d0b1cf7c02c10"; S_enve="7d0a340510538d9119551ab8a7257dc3584c8ce6b017e1133ca880aa1bcd346d"; S_loader="8001f144781d1f68aa0eee2586b5f3a67ca4b0b3de48da969ebe3b5e1d2badc7" ;;
+          aarch64|arm64) P=linux-aarch64; S_enact="242f5a4de50a0a5971e8f1969ab8911d22bc83cd59b52072dd447099570e665f"; S_enve="ff69a7cda4c0a1556ece20cff3620d755409d639a6a624c7691b8e0c7c58fc04"; S_loader="2ce4487a2a076b3a3bfa9777340bc0150295a28df09d900fc549a39a99326d41" ;;
+          *) P=linux-x86_64; S_enact="23b73c433348f942134207839e167b86a4ba86ca6e595beb7b2cf73ca70ac14c"; S_enve="7d0a340510538d9119551ab8a7257dc3584c8ce6b017e1133ca880aa1bcd346d"; S_loader="1f4d97f270979ef432e8df82e394fd9b50a73b5297829f5f1a228e64846a0549" ;;
         esac
-        tag="enact-bin-335d29cea0b8a261-cb-e21ae1a1dc65"
+        tag="enact-bin-73ad90735aad49a1-cb-e21ae1a1dc65"
         base="https://github.com/tonky/grafana/releases/download/$tag"
         dest="${ENACT_BINARIES_DIR:?}/$P"
         mkdir -p "$dest"
@@ -301,7 +301,7 @@ jobs:
         ENACT_ENVIRONMENT_FILE: ${{ matrix.environment_file || '' }}
         ENACT_GO_CACHE_CANARY_ONLY: "1"
         ENACT_GO_CACHE_INDEX: ${{ runner.temp }}/enact-go-cache-index.bin
-        ENACT_GO_CACHE_PACK_POINTER: ${{ vars.ENACT_GO_CACHE_PACKS_DISABLE != 'true' && ((github.event_name == 'workflow_dispatch' && startsWith(inputs.go_cache_prefetch, 'pack:') && inputs.go_cache_prefetch) || ((github.event_name == 'pull_request' || github.event_name == 'push' || github.event_name == 'workflow_dispatch') && 'pack:protected-v2-clean')) || '' }}
+        ENACT_GO_CACHE_PACK_POINTER: ${{ vars.ENACT_GO_CACHE_PACKS_DISABLE != 'true' && ((github.event_name == 'workflow_dispatch' && startsWith(inputs.go_cache_prefetch, 'pack:') && inputs.go_cache_prefetch) || ((github.event_name == 'pull_request' || github.event_name == 'push' || github.event_name == 'workflow_dispatch') && format('pack:{0}', vars.ENACT_GO_CACHE_PACK_POINTER || 'protected-v2-clean'))) || '' }}
         ENACT_GO_CACHE_POINTER_NAME: ${{ github.event_name == 'workflow_dispatch' && inputs.go_cache_canary_pointer || '' }}
         ENACT_GO_CACHE_PUBLIC_URL: https://grafana-cache.tonky.dev
         ENACT_GO_CACHE_STATS_FILE: ${{ runner.temp }}/enact-go-cacheprog-stats.jsonl
@@ -322,12 +322,12 @@ jobs:
         ENACT_ENVIRONMENT_FILE: ${{ matrix.environment_file || '' }}
         ENACT_GO_CACHE_DIR: ${{ runner.temp }}/enact-go-cacheprog
         ENACT_GO_CACHE_INDEX: ${{ runner.temp }}/enact-go-cache-index.bin
-        ENACT_GO_CACHE_PACK_POINTER: ${{ vars.ENACT_GO_CACHE_PACKS_DISABLE != 'true' && ((github.event_name == 'workflow_dispatch' && startsWith(inputs.go_cache_prefetch, 'pack:') && inputs.go_cache_prefetch) || ((github.event_name == 'pull_request' || github.event_name == 'push' || github.event_name == 'workflow_dispatch') && 'pack:protected-v2-clean')) || '' }}
+        ENACT_GO_CACHE_PACK_POINTER: ${{ vars.ENACT_GO_CACHE_PACKS_DISABLE != 'true' && ((github.event_name == 'workflow_dispatch' && startsWith(inputs.go_cache_prefetch, 'pack:') && inputs.go_cache_prefetch) || ((github.event_name == 'pull_request' || github.event_name == 'push' || github.event_name == 'workflow_dispatch') && format('pack:{0}', vars.ENACT_GO_CACHE_PACK_POINTER || 'protected-v2-clean'))) || '' }}
         ENACT_GO_CACHE_PUBLIC_URL: https://grafana-cache.tonky.dev
         ENACT_GO_CACHE_STATS_FILE: ${{ runner.temp }}/enact-go-cacheprog-stats.jsonl
         GO_PACK_REMOTE_ROLES: ${{ vars.ENACT_GO_CACHE_PACK_REMOTE_ROLES || '' }}
         GO_PACK_REQUIRE_ELIGIBLE: ${{ !(github.event_name == 'workflow_dispatch' && startsWith(inputs.go_cache_prefetch, 'pack:')) && '1' || '' }}
-        GO_PACK_ROLES: ${{ vars.ENACT_GO_CACHE_PACK_ROLES || '' }}
+        GO_PACK_ROLES: ${{ vars.ENACT_GO_CACHE_PACK_ROLES || (matrix.job == 'build' && 'deps,core' || '') }}
       background: true
     - name: Restore history Handoff
       id: history-host
@@ -337,27 +337,6 @@ jobs:
       env:
         ENACT_HANDOFF_ARTIFACT: ${{ inputs.history_input_artifact }}
         GH_TOKEN: ${{ github.token }}
-    - name: Download the Selected CI History
-      if: ${{ (steps.history-host.outputs.ready != 'true') && !steps.skip.outputs.hit && steps.outputs-host-recover.outputs.cache-hit != 'true' }}
-      uses: actions/download-artifact@v8
-      with:
-        name: ${{ inputs.history_input_artifact }}
-        path: ${{ runner.temp }}/enact-history-input
-    - name: Import the Selected CI History
-      if: ${{ !steps.skip.outputs.hit && steps.outputs-host-recover.outputs.cache-hit != 'true' }}
-      run: |-
-        export ENACT_HISTORY_DIR="$RUNNER_TEMP/enact-history"
-        printf 'ENACT_HISTORY_DIR=%s\n' "$ENACT_HISTORY_DIR" >> "$GITHUB_ENV"
-        enact ci history import --input "$RUNNER_TEMP/enact-history-input/snapshot.json" --manifest "$RUNNER_TEMP/enact-history-input/snapshot.manifest.json" --expected-manifest-sha256 "$ENACT_HISTORY_MANIFEST_SHA256" --output "$ENACT_HISTORY_DIR" --component "$ENACT_HISTORY_COMPONENT"
-      env:
-        ENACT_HISTORY_COMPONENT: ${{ matrix.component }}
-        ENACT_HISTORY_MANIFEST_SHA256: ${{ inputs.history_manifest_sha256 }}
-    - name: Cache history Handoff on the Receiving Host
-      if: ${{ (env.ENACT_HOST_CACHE != '' && steps.history-host.outputs.ready != 'true') && !steps.skip.outputs.hit && steps.outputs-host-recover.outputs.cache-hit != 'true' }}
-      continue-on-error: true
-      run: enact ci handoff history --publish --artifact "$ENACT_HANDOFF_ARTIFACT" --directory "$RUNNER_TEMP/enact-history-input"
-      env:
-        ENACT_HANDOFF_ARTIFACT: ${{ inputs.history_input_artifact }}
     - name: Write the Build Outputs Producers
       if: ${{ (toJson(matrix.output_keys) != 'null') && !steps.skip.outputs.hit && steps.outputs-host-recover.outputs.cache-hit != 'true' }}
       run: |-
@@ -513,6 +492,12 @@ jobs:
           key: catalog-plugins-data-1-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('package.json', 'scripts/download-catalog-plugins.sh', 'scripts/catalog-plugins-defaults', 'Makefile') }}
           path: data/plugins-bundled
           restore-keys: catalog-plugins-data-1-${{ runner.os }}-${{ runner.arch }}-
+      - name: Download the Selected CI History
+        if: ${{ (steps.history-host.outputs.ready != 'true') && !steps.skip.outputs.hit && steps.outputs-host-recover.outputs.cache-hit != 'true' }}
+        uses: actions/download-artifact@v8
+        with:
+          name: ${{ inputs.history_input_artifact }}
+          path: ${{ runner.temp }}/enact-history-input
       - name: Restore Built Outputs (backend:build)
         id: outputs-backend--build
         if: ${{ (matrix.output_keys['backend--build'] != '' && steps.outputs-host.outputs['backend--build'] != 'true' && steps.outputs-remote.outputs['backend--build'] != 'true') && !steps.skip.outputs.hit && steps.outputs-host-recover.outputs.cache-hit != 'true' }}
@@ -557,6 +542,21 @@ jobs:
         with:
           name: enact-reach-map
           path: ${{ runner.temp }}/enact-reach
+    - name: Import the Selected CI History
+      if: ${{ !steps.skip.outputs.hit && steps.outputs-host-recover.outputs.cache-hit != 'true' }}
+      run: |-
+        export ENACT_HISTORY_DIR="$RUNNER_TEMP/enact-history"
+        printf 'ENACT_HISTORY_DIR=%s\n' "$ENACT_HISTORY_DIR" >> "$GITHUB_ENV"
+        enact ci history import --input "$RUNNER_TEMP/enact-history-input/snapshot.json" --manifest "$RUNNER_TEMP/enact-history-input/snapshot.manifest.json" --expected-manifest-sha256 "$ENACT_HISTORY_MANIFEST_SHA256" --output "$ENACT_HISTORY_DIR" --component "$ENACT_HISTORY_COMPONENT"
+      env:
+        ENACT_HISTORY_COMPONENT: ${{ matrix.component }}
+        ENACT_HISTORY_MANIFEST_SHA256: ${{ inputs.history_manifest_sha256 }}
+    - name: Cache history Handoff on the Receiving Host
+      if: ${{ (env.ENACT_HOST_CACHE != '' && steps.history-host.outputs.ready != 'true') && !steps.skip.outputs.hit && steps.outputs-host-recover.outputs.cache-hit != 'true' }}
+      continue-on-error: true
+      run: enact ci handoff history --publish --artifact "$ENACT_HANDOFF_ARTIFACT" --directory "$RUNNER_TEMP/enact-history-input"
+      env:
+        ENACT_HANDOFF_ARTIFACT: ${{ inputs.history_input_artifact }}
     - name: Verify GitHub-Cached Built Outputs
       id: outputs-github-verify
       if: ${{ (toJson(matrix.output_keys) != 'null') && !steps.skip.outputs.hit && steps.outputs-host-recover.outputs.cache-hit != 'true' }}
@@ -567,30 +567,61 @@ jobs:
         ENACT_OUTPUTS_PLATFORM: ${{ runner.os }}-${{ runner.arch }}
         ENACT_OUTPUTS_PRODUCERS_FILE: ${{ runner.temp }}/enact-outputs-producers.json
         ENACT_OUTPUTS_STEPS: ${{ toJson(steps) }}
-    - name: Restore Built Outputs Artifact (backend:build)
-      id: outputs-artifact-backend--build
-      if: ${{ (matrix.output_keys['backend--build'] != '' && steps.outputs-host.outputs['backend--build'] != 'true' && steps.outputs-remote.outputs['backend--build'] != 'true' && (steps.outputs-backend--build.outputs.cache-hit != 'true' || steps.outputs-github-verify.outputs['backend--build'] != 'true')) && !steps.skip.outputs.hit && steps.outputs-host-recover.outputs.cache-hit != 'true' }}
-      continue-on-error: true
-      uses: actions/download-artifact@v8
-      with:
-        name: enact-outputs-backend--build-${{ runner.os }}-${{ runner.arch }}
-        path: '.'
-    - name: Restore Built Outputs Artifact (e2e:build-catalog-plugins)
-      id: outputs-artifact-e2e--build-catalog-plugins
-      if: ${{ (matrix.output_keys['e2e--build-catalog-plugins'] != '' && steps.outputs-host.outputs['e2e--build-catalog-plugins'] != 'true' && steps.outputs-remote.outputs['e2e--build-catalog-plugins'] != 'true' && (steps.outputs-e2e--build-catalog-plugins.outputs.cache-hit != 'true' || steps.outputs-github-verify.outputs['e2e--build-catalog-plugins'] != 'true')) && !steps.skip.outputs.hit && steps.outputs-host-recover.outputs.cache-hit != 'true' }}
-      continue-on-error: true
-      uses: actions/download-artifact@v8
-      with:
-        name: enact-outputs-e2e--build-catalog-plugins-${{ runner.os }}-${{ runner.arch }}
-        path: '.'
-    - name: Restore Built Outputs Artifact (frontend:build)
-      id: outputs-artifact-frontend--build
-      if: ${{ (matrix.output_keys['frontend--build'] != '' && steps.outputs-host.outputs['frontend--build'] != 'true' && steps.outputs-remote.outputs['frontend--build'] != 'true' && (steps.outputs-frontend--build.outputs.cache-hit != 'true' || steps.outputs-github-verify.outputs['frontend--build'] != 'true')) && !steps.skip.outputs.hit && steps.outputs-host-recover.outputs.cache-hit != 'true' }}
-      continue-on-error: true
-      uses: actions/download-artifact@v8
-      with:
-        name: enact-outputs-frontend--build-${{ runner.os }}-${{ runner.arch }}
-        path: '.'
+    - name: Clean Built Outputs Artifact Staging
+      if: ${{ (toJson(matrix.output_keys) != 'null') && !steps.skip.outputs.hit && steps.outputs-host-recover.outputs.cache-hit != 'true' }}
+      run: |-
+        set -eu
+        for slug in backend--build e2e--build-catalog-plugins frontend--build; do
+          rm -rf "$RUNNER_TEMP/enact-outputs-$slug"
+        done
+    - parallel:
+      - name: Restore Built Outputs Artifact (backend:build)
+        id: outputs-artifact-backend--build
+        if: ${{ (matrix.output_keys['backend--build'] != '' && steps.outputs-host.outputs['backend--build'] != 'true' && steps.outputs-remote.outputs['backend--build'] != 'true' && (steps.outputs-backend--build.outputs.cache-hit != 'true' || steps.outputs-github-verify.outputs['backend--build'] != 'true')) && !steps.skip.outputs.hit && steps.outputs-host-recover.outputs.cache-hit != 'true' }}
+        continue-on-error: true
+        uses: actions/download-artifact@v8
+        with:
+          name: enact-outputs-backend--build-${{ runner.os }}-${{ runner.arch }}
+          path: ${{ runner.temp }}/enact-outputs-backend--build
+      - name: Restore Built Outputs Artifact (e2e:build-catalog-plugins)
+        id: outputs-artifact-e2e--build-catalog-plugins
+        if: ${{ (matrix.output_keys['e2e--build-catalog-plugins'] != '' && steps.outputs-host.outputs['e2e--build-catalog-plugins'] != 'true' && steps.outputs-remote.outputs['e2e--build-catalog-plugins'] != 'true' && (steps.outputs-e2e--build-catalog-plugins.outputs.cache-hit != 'true' || steps.outputs-github-verify.outputs['e2e--build-catalog-plugins'] != 'true')) && !steps.skip.outputs.hit && steps.outputs-host-recover.outputs.cache-hit != 'true' }}
+        continue-on-error: true
+        uses: actions/download-artifact@v8
+        with:
+          name: enact-outputs-e2e--build-catalog-plugins-${{ runner.os }}-${{ runner.arch }}
+          path: ${{ runner.temp }}/enact-outputs-e2e--build-catalog-plugins
+      - name: Restore Built Outputs Artifact (frontend:build)
+        id: outputs-artifact-frontend--build
+        if: ${{ (matrix.output_keys['frontend--build'] != '' && steps.outputs-host.outputs['frontend--build'] != 'true' && steps.outputs-remote.outputs['frontend--build'] != 'true' && (steps.outputs-frontend--build.outputs.cache-hit != 'true' || steps.outputs-github-verify.outputs['frontend--build'] != 'true')) && !steps.skip.outputs.hit && steps.outputs-host-recover.outputs.cache-hit != 'true' }}
+        continue-on-error: true
+        uses: actions/download-artifact@v8
+        with:
+          name: enact-outputs-frontend--build-${{ runner.os }}-${{ runner.arch }}
+          path: ${{ runner.temp }}/enact-outputs-frontend--build
+    - name: Install Downloaded Built Outputs Artifacts
+      if: ${{ (toJson(matrix.output_keys) != 'null') && !steps.skip.outputs.hit && steps.outputs-host-recover.outputs.cache-hit != 'true' }}
+      run: |-
+        set -eu
+        stage="$RUNNER_TEMP/enact-outputs-"backend--build
+        if [ "${ENACT_ARTIFACT_OUTCOME_0:-}" = "success" ] && [ -d "$stage" ] && [ -n "$(ls -A "$stage" 2>/dev/null)" ]; then
+        cp -a "$stage"/. .
+        fi
+        rm -rf "$stage"
+        stage="$RUNNER_TEMP/enact-outputs-"e2e--build-catalog-plugins
+        if [ "${ENACT_ARTIFACT_OUTCOME_1:-}" = "success" ] && [ -d "$stage" ] && [ -n "$(ls -A "$stage" 2>/dev/null)" ]; then
+        cp -a "$stage"/. .
+        fi
+        rm -rf "$stage"
+        stage="$RUNNER_TEMP/enact-outputs-"frontend--build
+        if [ "${ENACT_ARTIFACT_OUTCOME_2:-}" = "success" ] && [ -d "$stage" ] && [ -n "$(ls -A "$stage" 2>/dev/null)" ]; then
+        cp -a "$stage"/. .
+        fi
+        rm -rf "$stage"
+      env:
+        ENACT_ARTIFACT_OUTCOME_0: ${{ steps.outputs-artifact-backend--build.outcome }}
+        ENACT_ARTIFACT_OUTCOME_1: ${{ steps.outputs-artifact-e2e--build-catalog-plugins.outcome }}
+        ENACT_ARTIFACT_OUTCOME_2: ${{ steps.outputs-artifact-frontend--build.outcome }}
     - name: Require Built Outputs
       if: ${{ (toJson(matrix.output_keys) != 'null') && !steps.skip.outputs.hit && steps.outputs-host-recover.outputs.cache-hit != 'true' }}
       run: enact ci host-outputs require
