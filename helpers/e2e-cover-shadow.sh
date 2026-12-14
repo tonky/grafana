@@ -200,8 +200,10 @@ for spec in "${specs[@]}"; do
     echo "[e2e-cover-shadow] [${idx}/${#specs[@]}] recording ${spec} on port ${sport}..." >&2
     run_isolated_server "spec-${idx}" "${scov}" "${sport}"
     rc=0
+    pw_extra=()
+    [[ "${spec}" == e2e-playwright/unauthenticated/* ]] && pw_extra+=(--project=unauthenticated)
     GRAFANA_URL="http://127.0.0.1:${sport}" PLAYWRIGHT_WORKERS=1 \
-        run_playwright --workers=1 --grep-invert '@cloud-plugins' "${spec}" || rc=$?
+        run_playwright --workers=1 --grep-invert '@cloud-plugins' ${pw_extra[@]+"${pw_extra[@]}"} "${spec}" || rc=$?
     stop_and_flush_server
     t1="$(date +%s)"
     (( rc != 0 )) && overall_rc="${rc}"
@@ -237,9 +239,7 @@ python3 helpers/e2e-cover-shadow.py merge \
     --output "${out_path}" \
     "${spec_jsons[@]}"
 
-# Emit compact gzip+base64 payload in 4096-char chunks on stdout so CI job logs never
-# hit the 64 KiB single-line truncation limit.
-echo "[e2e-cover-shadow-b64-begin]"
-gzip -c "${out_path}" | base64 | tr -d '\n' | fold -w 4096 | sed 's/^/[e2e-cover-shadow-b64-chunk] /'
-echo "[e2e-cover-shadow-b64-end]"
+# The caller writes --out under .enact/state/diagnostics/grafana-e2e/cover-shadow/results/
+# so CI's existing `Upload Telemetry` artifact step collects every shard JSON cleanly
+# without dumping base64 to stdout.
 exit "${overall_rc}"
