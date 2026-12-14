@@ -24,6 +24,7 @@
 # JEST_LIST=1 prints the test files the run would take instead of running them.
 set -euo pipefail
 source "$(dirname "${BASH_SOURCE[0]}")/lib.sh"
+source "$(dirname "${BASH_SOURCE[0]}")/flake-retry.sh"
 export pnpm_config_verify_deps_before_run=false
 [[ -n "${ENACT_PNPM_STORE:-}" ]] && export pnpm_config_store_dir="${ENACT_PNPM_STORE}"
 
@@ -94,15 +95,60 @@ cleanup_jest_tmp() {
 }
 trap cleanup_jest_tmp EXIT
 
+retry_quarantined_jest_batch() {
+    local log_file="$1" orig_rc="$2"
+    local candidates=""
+    candidates="$(flake_check_jest_failures "${log_file}")" || return "${orig_rc}"
+    [[ -n "${candidates}" ]] || return "${orig_rc}"
+    local all_passed=1 fpath tid r_start r_end r_rc
+    while IFS=$'\t' read -r fpath tid; do
+        [[ -n "${fpath}" && -n "${tid}" ]] || continue
+        r_start="$(date +%s)"
+        r_rc=0
+        pnpm exec jest "${args[@]}" "${workers}" --runTestsByPath "${fpath}" || r_rc=$?
+        r_end="$(date +%s)"
+        if (( r_rc == 0 )); then
+            flake_log_retry_outcome passed "${tid}" "${orig_rc}" "${r_rc}" "$((r_end - r_start))"
+        else
+            flake_log_retry_outcome failed "${tid}" "${orig_rc}" "${r_rc}" "$((r_end - r_start))"
+            all_passed=0
+        fi
+    done <<< "${candidates}"
+    (( all_passed == 1 )) && return 0
+    return "${orig_rc}"
+}
+
 run_jest_batch() {
+    if [[ "${JEST_LIST:-}" == 1 ]]; then
+        if all_test_files "$@"; then
+            jest_tmp_targets="$(mktemp "${TMPDIR:-/tmp}/enact-grafana-jest-targets.XXXXXX")"
+            printf '%s\n' "$@" > "${jest_tmp_targets}"
+            JEST_TARGETS_FILE="${jest_tmp_targets}" JEST_PROJECT_ROOT="$(pwd -P)" \
+                pnpm exec jest "${args[@]}" "${workers}"
+        else
+            pnpm exec jest "${args[@]}" "${workers}" --findRelatedTests "$@"
+        fi
+        return $?
+    fi
+    local jest_log rc=0
+    jest_log="$(mktemp "${TMPDIR:-/tmp}/enact-jest-log.XXXXXX")"
+    set +e
     if all_test_files "$@"; then
         jest_tmp_targets="$(mktemp "${TMPDIR:-/tmp}/enact-grafana-jest-targets.XXXXXX")"
         printf '%s\n' "$@" > "${jest_tmp_targets}"
         JEST_TARGETS_FILE="${jest_tmp_targets}" JEST_PROJECT_ROOT="$(pwd -P)" \
-            pnpm exec jest "${args[@]}" "${workers}"
+            pnpm exec jest "${args[@]}" "${workers}" 2>&1 | tee "${jest_log}"
+        rc="${PIPESTATUS[0]}"
     else
-        pnpm exec jest "${args[@]}" "${workers}" --findRelatedTests "$@"
+        pnpm exec jest "${args[@]}" "${workers}" --findRelatedTests "$@" 2>&1 | tee "${jest_log}"
+        rc="${PIPESTATUS[0]}"
     fi
+    set -e
+    if (( rc != 0 )); then
+        retry_quarantined_jest_batch "${jest_log}" "${rc}" && rc=0 || true
+    fi
+    rm -f "${jest_log}"
+    return "${rc}"
 }
 
 cd "${project}"
@@ -313,11 +359,38 @@ if [[ ${#targets[@]} -gt 0 ]]; then
                     rel_target="${target#./}"
                     [[ "${project}" == "." ]] || rel_target="${project}/${rel_target}"
                     traced_maps+=("${ENACT_FOOTPRINT_DIR}/jest-traced-${n}.json")
+                    t_log="$(mktemp "${TMPDIR:-/tmp}/enact-jest-trace-log.XXXXXX")"
+                    t_rc=0
+                    set +e
                     "${ENACT_EXE:-enact}" trace run --outcomes --shared-tmpdir --no-fingerprint --node-functions \
                         --reach-file "${ENACT_FOOTPRINT_DIR}/jest-traced-${n}.json" \
                         -t "${rel_target}" -- \
                         pnpm exec jest "${args[@]}" --runInBand --reporters=default "--reporters=${GRAFANA_ROOT}/helpers/jest-attribution.cjs" \
-                        --passWithNoTests --runTestsByPath "${target}" || status=1
+                        --passWithNoTests --runTestsByPath "${target}" 2>&1 | tee "${t_log}"
+                    t_rc="${PIPESTATUS[0]}"
+                    set -e
+                    if (( t_rc != 0 )); then
+                        t_candidates=""
+                        if t_candidates="$(flake_check_jest_failures "${t_log}")" && [[ -n "${t_candidates}" ]]; then
+                            t_tid="$(printf '%s\n' "${t_candidates}" | head -n 1 | cut -f2)"
+                            r_start="$(date +%s)"
+                            r_rc=0
+                            "${ENACT_EXE:-enact}" trace run --outcomes --shared-tmpdir --no-fingerprint --node-functions \
+                                --reach-file "${ENACT_FOOTPRINT_DIR}/jest-traced-${n}.json" \
+                                -t "${rel_target}" -- \
+                                pnpm exec jest "${args[@]}" --runInBand --reporters=default "--reporters=${GRAFANA_ROOT}/helpers/jest-attribution.cjs" \
+                                --passWithNoTests --runTestsByPath "${target}" || r_rc=$?
+                            r_end="$(date +%s)"
+                            if (( r_rc == 0 )); then
+                                flake_log_retry_outcome passed "${t_tid}" "${t_rc}" "${r_rc}" "$((r_end - r_start))"
+                                t_rc=0
+                            else
+                                flake_log_retry_outcome failed "${t_tid}" "${t_rc}" "${r_rc}" "$((r_end - r_start))"
+                            fi
+                        fi
+                    fi
+                    rm -f "${t_log}"
+                    (( t_rc != 0 )) && status=1
                 done
                 if [[ ${#deferred_targets[@]} -gt 0 ]]; then
                     record_deferred_targets "${traced_maps[@]}" -- "${deferred_targets[@]}"
@@ -337,4 +410,17 @@ if [[ "${shard_index}" -gt 1 ]]; then
     echo "jest.sh: shard ${shard_index}/${shard_total} may draw no test file (more shards than files): jest then passes it, running nothing" >&2
     args+=(--passWithNoTests)
 fi
-exec pnpm exec jest "${args[@]}" "${workers}" "--shard=${shard_index}/${shard_total}"
+if [[ "${JEST_LIST:-}" == 1 ]]; then
+    exec pnpm exec jest "${args[@]}" "${workers}" "--shard=${shard_index}/${shard_total}"
+fi
+whole_log="$(mktemp "${TMPDIR:-/tmp}/enact-jest-whole-log.XXXXXX")"
+whole_rc=0
+set +e
+pnpm exec jest "${args[@]}" "${workers}" "--shard=${shard_index}/${shard_total}" 2>&1 | tee "${whole_log}"
+whole_rc="${PIPESTATUS[0]}"
+set -e
+if (( whole_rc != 0 )); then
+    retry_quarantined_jest_batch "${whole_log}" "${whole_rc}" && whole_rc=0 || true
+fi
+rm -f "${whole_log}"
+exit "${whole_rc}"
