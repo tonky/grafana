@@ -99,3 +99,5 @@ func cmdNotFound(c *cli.Context, command string) {
 	)
 	os.Exit(1)
 }
+
+// bench go-mod-proxy live proof
