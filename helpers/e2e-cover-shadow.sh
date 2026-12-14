@@ -164,10 +164,13 @@ stop_and_flush_server() {
 }
 
 run_playwright() {
-    if [[ -x node_modules/.bin/playwright ]]; then
-        node_modules/.bin/playwright test "$@"
+    if [[ -x ./node_modules/.bin/playwright ]]; then
+        PATH="${PWD}/node_modules/.bin:${PATH}" \
+            NODE_OPTIONS="${NODE_OPTIONS:+$NODE_OPTIONS }-C @grafana-app/source" \
+            ./node_modules/.bin/playwright test --reporter=list "$@"
     else
-        pnpm exec playwright test "$@"
+        NODE_OPTIONS="${NODE_OPTIONS:+$NODE_OPTIONS }-C @grafana-app/source" \
+            pnpm exec playwright test --reporter=list "$@"
     fi
 }
 
