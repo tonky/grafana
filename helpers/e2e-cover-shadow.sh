@@ -237,8 +237,9 @@ python3 helpers/e2e-cover-shadow.py merge \
     --output "${out_path}" \
     "${spec_jsons[@]}"
 
-# Emit compact gzip+base64 payload on stdout so CI job logs carry the per-shard shadow map
-# cleanly without needing extra workflow artifact changes.
-b64_blob="$(gzip -c "${out_path}" | base64 | tr -d '\n')"
-echo "[e2e-cover-shadow-b64] ${b64_blob}"
+# Emit compact gzip+base64 payload in 4096-char chunks on stdout so CI job logs never
+# hit the 64 KiB single-line truncation limit.
+echo "[e2e-cover-shadow-b64-begin]"
+gzip -c "${out_path}" | base64 | tr -d '\n' | fold -w 4096 | sed 's/^/[e2e-cover-shadow-b64-chunk] /'
+echo "[e2e-cover-shadow-b64-end]"
 exit "${overall_rc}"
