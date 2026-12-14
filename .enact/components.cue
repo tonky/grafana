@@ -862,7 +862,7 @@ pipeline: {
 		e2e: {
 			title: "End-to-end tests (Playwright)", kind: "verification", domain: "verification", root: "e2e-playwright"
 			environment_file: ".enact/env/e2e/enve.cue"
-			watch_paths: [".enact/env/e2e/**", "e2e-playwright/**", "playwright.config.ts", "playwright.storybook.config.ts", "helpers/playwright.sh", "helpers/e2e-build.sh", "helpers/e2e-build-plugins.sh"]
+			watch_paths: [".enact/env/e2e/**", "e2e-playwright/**", "playwright.config.ts", "playwright.storybook.config.ts", "helpers/playwright.sh", "helpers/e2e-build.sh", "helpers/e2e-build-plugins.sh", "helpers/e2e-cover-shadow.sh", "helpers/e2e-cover-shadow.py"]
 			depends_on:  ["backend", "frontend", "@grafana-plugins/grafana-azure-monitor-datasource", "@grafana-plugins/grafana-testdata-datasource", "@grafana-plugins/graphite"]
 			resources:   {cpus: 4, memory_mb: 4608}
 			shards:      20
