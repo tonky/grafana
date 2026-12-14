@@ -130,10 +130,10 @@ jobs:
       run: |
         set -euo pipefail
         case "$(uname -m)" in
-          aarch64|arm64) P=linux-aarch64; S_enact="3b921ecfd2aadbe9bd3d905379762c875eb4488faacf56b5d14c6260c226e97c"; S_enve="ff69a7cda4c0a1556ece20cff3620d755409d639a6a624c7691b8e0c7c58fc04"; S_loader="b4d8377a65c99a03b06d0da899d1dd6c1da3c2be3422dbfa59ebc7cb5fbc137b" ;;
-          *) P=linux-x86_64; S_enact="a367559196b44737f8fcd468bf3b119c60e1e7f9ed9ed84e1cb2659c6716de43"; S_enve="7d0a340510538d9119551ab8a7257dc3584c8ce6b017e1133ca880aa1bcd346d"; S_loader="52acb83d16b2d4bd3531fd53bcf4a89df9e779c83026e2840e58f8737dc9b540" ;;
+          aarch64|arm64) P=linux-aarch64; S_enact="022a5be4d56184324b3ad3ff65070f81ae72f446213e773e23eff2bf089c1ff6"; S_enve="ff69a7cda4c0a1556ece20cff3620d755409d639a6a624c7691b8e0c7c58fc04"; S_loader="faa554098ac5d9450846971d398d16c4c0eec2ff0671c18863f43371cb9c78a4" ;;
+          *) P=linux-x86_64; S_enact="c4251f4ccf01a1cd1e241328fc72ea2a09a01c814b2cd26bbd47809d3aaab42f"; S_enve="7d0a340510538d9119551ab8a7257dc3584c8ce6b017e1133ca880aa1bcd346d"; S_loader="6d5e698b8087853d429e1c1d6f5f263523c018a201162cbdf307e705a56107c6" ;;
         esac
-        tag="enact-bin-9faebed56856c5f0-cb-e21ae1a1dc65"
+        tag="enact-bin-180e6d5e3f699cb5-cb-e21ae1a1dc65"
         base="https://github.com/tonky/grafana/releases/download/$tag"
         dest="${ENACT_BINARIES_DIR:?}/$P"
         mkdir -p "$dest"
@@ -405,9 +405,56 @@ jobs:
       env:
         ENACT_HANDOFF_ARTIFACT: enact-reach-map
         GH_TOKEN: ${{ github.token }}
+    - name: Start Local R2 Go Module Proxy
+      id: go_mod_r2_proxy
+      if: ${{ (contains(matrix.technology, 'go') && runner.environment == 'github-hosted' && steps.runner_caches.outputs.host == '' && runner.os == 'Linux' && runner.arch == 'X64' && vars.ENACT_GO_MOD_PACK_DISABLE != 'true' && vars.ENACT_GO_MOD_PROXY == 'true') && !steps.skip.outputs.hit && steps.outputs-host-recover.outputs.cache-hit != 'true' }}
+      continue-on-error: true
+      run: |-
+        set -eu
+        enact_bin="$(command -v enact)"
+        ready_file="$RUNNER_TEMP/enact-go-mod-proxy.url"
+        pid_file="$RUNNER_TEMP/enact-go-mod-proxy.pid"
+        log_file="$RUNNER_TEMP/enact-go-mod-proxy.log"
+        rm -f "$ready_file" "$pid_file" "$log_file"
+        "$enact_bin" ci go-mod-proxy serve \
+          --pointer "${GO_MOD_PROXY_POINTER:-protected-go-mod-proxy}" \
+          --listen 127.0.0.1:0 \
+          --ready-file "$ready_file" \
+          --pid-file "$pid_file" </dev/null >"$log_file" 2>&1 &
+        bg_pid=$!
+        i=0
+        while [ "$i" -lt 150 ]; do
+          if [ -s "$ready_file" ]; then
+            proxy_url="$(cat "$ready_file" | tr -d '\r\n')"
+            case "$proxy_url" in
+              http://127.0.0.1:*)
+                printf 'GOPROXY=%s,off\nGOSUMDB=off\n' "$proxy_url" >> "$GITHUB_ENV"
+                printf 'proxy=ok\n' >> "$GITHUB_OUTPUT"
+                echo "enact go-mod-proxy: ready at $proxy_url (pid=$bg_pid)"
+                exit 0
+                ;;
+            esac
+          fi
+          if ! kill -0 "$bg_pid" 2>/dev/null; then
+            break
+          fi
+          sleep 0.1
+          i=$((i + 1))
+        done
+        echo "::warning::enact go-mod-proxy failed to start; falling back to go_mod_pack" >&2
+        [ -f "$log_file" ] && tail -n 20 "$log_file" >&2 || true
+        kill -TERM "$bg_pid" 2>/dev/null || true
+        printf 'proxy=fallback\n' >> "$GITHUB_OUTPUT"
+      env:
+        ENACT_CACHE_PUBLIC_URL: https://grafana-cache.tonky.dev
+        GO_MOD_PACK_GEN_ROOT: /tmp/go/pkg/.enact-go-mod-pack
+        GO_MOD_PACK_REF: refs/heads/${{ github.event.repository.default_branch }}
+        GO_MOD_PACK_SCOPE: go-mod-download
+        GO_MOD_PACK_WORKFLOW: grafana - Warm Hosted L1 Caches
+        GO_MOD_PROXY_POINTER: ${{ vars.ENACT_GO_MOD_PROXY_POINTER || 'protected-go-mod-proxy' }}
     - name: Restore R2 Go Module Pack
       id: go_mod_r2_pack
-      if: ${{ (contains(matrix.technology, 'go') && runner.environment == 'github-hosted' && steps.runner_caches.outputs.host == '' && runner.os == 'Linux' && runner.arch == 'X64' && vars.ENACT_GO_MOD_PACK_DISABLE != 'true') && !steps.skip.outputs.hit && steps.outputs-host-recover.outputs.cache-hit != 'true' }}
+      if: ${{ (contains(matrix.technology, 'go') && runner.environment == 'github-hosted' && steps.runner_caches.outputs.host == '' && runner.os == 'Linux' && runner.arch == 'X64' && vars.ENACT_GO_MOD_PACK_DISABLE != 'true' && steps.go_mod_r2_proxy.outputs.proxy != 'ok') && !steps.skip.outputs.hit && steps.outputs-host-recover.outputs.cache-hit != 'true' }}
       continue-on-error: true
       timeout-minutes: 4
       run: |-
@@ -1021,6 +1068,24 @@ jobs:
         name: go-cacheprog-stats-${{ matrix.task_id }}
         path: ${{ runner.temp }}/enact-go-cacheprog-stats.jsonl
         retention-days: "1"
+    - name: Stop Local R2 Go Module Proxy
+      id: go_mod_r2_proxy_stop
+      if: ${{ (always() && steps.go_mod_r2_proxy.outputs.proxy == 'ok') && !steps.skip.outputs.hit && steps.outputs-host-recover.outputs.cache-hit != 'true' }}
+      continue-on-error: true
+      run: |-
+        set -eu
+        pid_file="$RUNNER_TEMP/enact-go-mod-proxy.pid"
+        log_file="$RUNNER_TEMP/enact-go-mod-proxy.log"
+        if [ -s "$pid_file" ]; then
+          pid="$(cat "$pid_file" | tr -d '\r\n')"
+          kill -TERM "$pid" 2>/dev/null || true
+          i=0
+          while [ "$i" -lt 20 ] && kill -0 "$pid" 2>/dev/null; do
+            sleep 0.1
+            i=$((i + 1))
+          done
+        fi
+        [ -f "$log_file" ] && tail -n 20 "$log_file" >&2 || true
     - name: Check Package Caches for New Entries
       id: cache_delta
       if: ${{ (!cancelled() && (steps.runner_caches.outputs.host == '' && steps.python_l1_cache.outputs.cache-hit != 'true' || steps.runner_caches.outputs.host == '' && steps.node_l1_cache.outputs.cache-hit != 'true') && env.ENACT_SAVE_EVENT == 'true' && (matrix.shard_index == '' || matrix.shard_index == 1 || matrix.shard_index == '1') && (github.event_name == 'schedule' || (github.event_name == 'push' || github.event_name == 'workflow_dispatch') && github.ref_type == 'branch' && (github.ref_name == github.event.repository.default_branch || github.ref_name == 'enact' || github.ref_name == 'opt/components'))) && !steps.skip.outputs.hit && steps.outputs-host-recover.outputs.cache-hit != 'true' }}
