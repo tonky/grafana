@@ -168,6 +168,17 @@ require_built() {
     touch "${platform_stamp}"
 }
 
+# Opt-in Lever 1 E2E coverage shadow collection (dev-mode / shadow capture only).
+# Runs AFTER require_built so plugins-bundled stamps and built artifacts are verified identically
+# to normal playwright.sh, and writes under .enact/state/diagnostics/grafana-e2e/*/results/
+# so CI's existing `Upload Telemetry` step uploads each shard's shadow map cleanly.
+if [[ "${ENACT_E2E_COVER_SHADOW:-0}" == "1" && ${#targets[@]} -gt 0 ]]; then
+    require_built
+    exec helpers/e2e-cover-shadow.sh --use-existing-bin \
+        --out ".enact/state/diagnostics/grafana-e2e/cover-shadow/results/shard-${shard_index}.json" \
+        "${targets[@]}"
+fi
+
 ensure_server() {
     local port build_start build_end server_start server_end
     port="$(allocate_port)"
