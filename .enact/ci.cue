@@ -50,6 +50,16 @@ pipeline: schema.#Pipeline & {
 			jobs:       ["build-catalog-plugins"]
 		}
 	}
+	caches: "jest-transform-cache": {
+		name:    "Jest transform cache"
+		paths:   [".enact/state/jest-cache"]
+		key:     ["jest.config.js", "tsconfig.json", "pnpm-lock.yaml"]
+		version: "1"
+		used_by: {
+			components: ["frontend"]
+			jobs:       ["test"]
+		}
+	}
 	// CI's matrix jobs install the pnpm workspace (pnpm-lock.yaml) before the frontend's tasks.
 	toolchain: node: package_manager: "pnpm"
 	ci: {
