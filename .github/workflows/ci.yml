@@ -489,10 +489,10 @@ jobs:
       run: |
         set -euo pipefail
         case "$(uname -m)" in
-          aarch64|arm64) P=linux-aarch64; S_enact="19e7cf9ff612c577119d1415368ecf6ef1780ee59507acbce0d62ad0e6ed59b6"; S_enve="ff69a7cda4c0a1556ece20cff3620d755409d639a6a624c7691b8e0c7c58fc04"; S_loader="98028be9f0abb2289a72ed8e0f22e0d2aa3e81f1955cfd02edf6a7076163fe49" ;;
-          *) P=linux-x86_64; S_enact="62b566de948df32dc27f165a9856df11a5b34ba2ea3d027860f932a3311b53b1"; S_enve="7d0a340510538d9119551ab8a7257dc3584c8ce6b017e1133ca880aa1bcd346d"; S_loader="30a41075663c0beb05ee6f830360195db9753dad75eb025d616fa2a3d10600f3" ;;
+          aarch64|arm64) P=linux-aarch64; S_enact="3b921ecfd2aadbe9bd3d905379762c875eb4488faacf56b5d14c6260c226e97c"; S_enve="ff69a7cda4c0a1556ece20cff3620d755409d639a6a624c7691b8e0c7c58fc04"; S_loader="b4d8377a65c99a03b06d0da899d1dd6c1da3c2be3422dbfa59ebc7cb5fbc137b" ;;
+          *) P=linux-x86_64; S_enact="a367559196b44737f8fcd468bf3b119c60e1e7f9ed9ed84e1cb2659c6716de43"; S_enve="7d0a340510538d9119551ab8a7257dc3584c8ce6b017e1133ca880aa1bcd346d"; S_loader="52acb83d16b2d4bd3531fd53bcf4a89df9e779c83026e2840e58f8737dc9b540" ;;
         esac
-        tag="enact-bin-20612ad5ce181f77-cb-e21ae1a1dc65"
+        tag="enact-bin-9faebed56856c5f0-cb-e21ae1a1dc65"
         base="https://github.com/tonky/grafana/releases/download/$tag"
         dest="${ENACT_BINARIES_DIR:?}/$P"
         mkdir -p "$dest"
@@ -936,7 +936,7 @@ jobs:
         ENACT_EVENT_BEFORE: ${{ github.event.before }}
         ENACT_FORCE_NO_CACHE: ${{ inputs.no_cache == 'true' || vars.ENACT_NO_CACHE == 'true' || contains(github.event.pull_request.title, '[no-cache]') || contains(github.event.pull_request.body, '[no-cache]') || contains(github.event.pull_request.labels.*.name, 'no-cache') }}
         ENACT_FORCE_RERUN: ${{ contains(github.event.pull_request.title, '[rerun]') || contains(github.event.pull_request.body, '[rerun]') || contains(github.event.pull_request.labels.*.name, 'rerun') || contains(github.event.pull_request.labels.*.name, 'showcase') || startsWith(github.head_ref, 'showcase/') || startsWith(github.ref_name, 'showcase/') }}
-        ENACT_GATE_BINARY_DIGESTS_JSON: "{\"aarch64-linux\":\"sha256:19e7cf9ff612c577119d1415368ecf6ef1780ee59507acbce0d62ad0e6ed59b6\",\"x86_64-linux\":\"sha256:62b566de948df32dc27f165a9856df11a5b34ba2ea3d027860f932a3311b53b1\"}"
+        ENACT_GATE_BINARY_DIGESTS_JSON: "{\"aarch64-linux\":\"sha256:3b921ecfd2aadbe9bd3d905379762c875eb4488faacf56b5d14c6260c226e97c\",\"x86_64-linux\":\"sha256:a367559196b44737f8fcd468bf3b119c60e1e7f9ed9ed84e1cb2659c6716de43\"}"
         ENACT_GATE_HEAD_REPOSITORY_ID: ${{ github.event.pull_request.head.repo.id || github.repository_id }}
         ENACT_GATE_REPOSITORY_ID: ${{ github.repository_id }}
         ENACT_INPUT_ALL: ${{ inputs.all }}
@@ -1059,10 +1059,10 @@ jobs:
       run: |
         set -euo pipefail
         case "$(uname -m)" in
-          aarch64|arm64) P=linux-aarch64; S_enact="19e7cf9ff612c577119d1415368ecf6ef1780ee59507acbce0d62ad0e6ed59b6"; S_enve="ff69a7cda4c0a1556ece20cff3620d755409d639a6a624c7691b8e0c7c58fc04"; S_loader="98028be9f0abb2289a72ed8e0f22e0d2aa3e81f1955cfd02edf6a7076163fe49" ;;
-          *) P=linux-x86_64; S_enact="62b566de948df32dc27f165a9856df11a5b34ba2ea3d027860f932a3311b53b1"; S_enve="7d0a340510538d9119551ab8a7257dc3584c8ce6b017e1133ca880aa1bcd346d"; S_loader="30a41075663c0beb05ee6f830360195db9753dad75eb025d616fa2a3d10600f3" ;;
+          aarch64|arm64) P=linux-aarch64; S_enact="3b921ecfd2aadbe9bd3d905379762c875eb4488faacf56b5d14c6260c226e97c"; S_enve="ff69a7cda4c0a1556ece20cff3620d755409d639a6a624c7691b8e0c7c58fc04"; S_loader="b4d8377a65c99a03b06d0da899d1dd6c1da3c2be3422dbfa59ebc7cb5fbc137b" ;;
+          *) P=linux-x86_64; S_enact="a367559196b44737f8fcd468bf3b119c60e1e7f9ed9ed84e1cb2659c6716de43"; S_enve="7d0a340510538d9119551ab8a7257dc3584c8ce6b017e1133ca880aa1bcd346d"; S_loader="52acb83d16b2d4bd3531fd53bcf4a89df9e779c83026e2840e58f8737dc9b540" ;;
         esac
-        tag="enact-bin-20612ad5ce181f77-cb-e21ae1a1dc65"
+        tag="enact-bin-9faebed56856c5f0-cb-e21ae1a1dc65"
         base="https://github.com/tonky/grafana/releases/download/$tag"
         dest="${ENACT_BINARIES_DIR:?}/$P"
         mkdir -p "$dest"
@@ -1445,7 +1445,7 @@ jobs:
         fi
         echo "enact-gate: all required stages passed"
       env:
-        ENACT_GATE_BINARY_DIGESTS_JSON: "{\"aarch64-linux\":\"sha256:19e7cf9ff612c577119d1415368ecf6ef1780ee59507acbce0d62ad0e6ed59b6\",\"x86_64-linux\":\"sha256:62b566de948df32dc27f165a9856df11a5b34ba2ea3d027860f932a3311b53b1\"}"
+        ENACT_GATE_BINARY_DIGESTS_JSON: "{\"aarch64-linux\":\"sha256:3b921ecfd2aadbe9bd3d905379762c875eb4488faacf56b5d14c6260c226e97c\",\"x86_64-linux\":\"sha256:a367559196b44737f8fcd468bf3b119c60e1e7f9ed9ed84e1cb2659c6716de43\"}"
         ENACT_GATE_DETECT_RESULT: ${{ needs.detect.result }}
         ENACT_GATE_EMPTY_PLAN: ${{ needs.detect.outputs.empty_plan }}
         ENACT_GATE_EXPECTED: ${{ needs.detect.outputs.gate_expected }}
@@ -1522,10 +1522,10 @@ jobs:
       run: |
         set -euo pipefail
         case "$(uname -m)" in
-          aarch64|arm64) P=linux-aarch64; S_enact="19e7cf9ff612c577119d1415368ecf6ef1780ee59507acbce0d62ad0e6ed59b6"; S_enve="ff69a7cda4c0a1556ece20cff3620d755409d639a6a624c7691b8e0c7c58fc04"; S_loader="98028be9f0abb2289a72ed8e0f22e0d2aa3e81f1955cfd02edf6a7076163fe49" ;;
-          *) P=linux-x86_64; S_enact="62b566de948df32dc27f165a9856df11a5b34ba2ea3d027860f932a3311b53b1"; S_enve="7d0a340510538d9119551ab8a7257dc3584c8ce6b017e1133ca880aa1bcd346d"; S_loader="30a41075663c0beb05ee6f830360195db9753dad75eb025d616fa2a3d10600f3" ;;
+          aarch64|arm64) P=linux-aarch64; S_enact="3b921ecfd2aadbe9bd3d905379762c875eb4488faacf56b5d14c6260c226e97c"; S_enve="ff69a7cda4c0a1556ece20cff3620d755409d639a6a624c7691b8e0c7c58fc04"; S_loader="b4d8377a65c99a03b06d0da899d1dd6c1da3c2be3422dbfa59ebc7cb5fbc137b" ;;
+          *) P=linux-x86_64; S_enact="a367559196b44737f8fcd468bf3b119c60e1e7f9ed9ed84e1cb2659c6716de43"; S_enve="7d0a340510538d9119551ab8a7257dc3584c8ce6b017e1133ca880aa1bcd346d"; S_loader="52acb83d16b2d4bd3531fd53bcf4a89df9e779c83026e2840e58f8737dc9b540" ;;
         esac
-        tag="enact-bin-20612ad5ce181f77-cb-e21ae1a1dc65"
+        tag="enact-bin-9faebed56856c5f0-cb-e21ae1a1dc65"
         base="https://github.com/tonky/grafana/releases/download/$tag"
         dest="${ENACT_BINARIES_DIR:?}/$P"
         mkdir -p "$dest"
@@ -1888,10 +1888,10 @@ jobs:
       run: |
         set -euo pipefail
         case "$(uname -m)" in
-          aarch64|arm64) P=linux-aarch64; S_enact="19e7cf9ff612c577119d1415368ecf6ef1780ee59507acbce0d62ad0e6ed59b6"; S_enve="ff69a7cda4c0a1556ece20cff3620d755409d639a6a624c7691b8e0c7c58fc04"; S_loader="98028be9f0abb2289a72ed8e0f22e0d2aa3e81f1955cfd02edf6a7076163fe49" ;;
-          *) P=linux-x86_64; S_enact="62b566de948df32dc27f165a9856df11a5b34ba2ea3d027860f932a3311b53b1"; S_enve="7d0a340510538d9119551ab8a7257dc3584c8ce6b017e1133ca880aa1bcd346d"; S_loader="30a41075663c0beb05ee6f830360195db9753dad75eb025d616fa2a3d10600f3" ;;
+          aarch64|arm64) P=linux-aarch64; S_enact="3b921ecfd2aadbe9bd3d905379762c875eb4488faacf56b5d14c6260c226e97c"; S_enve="ff69a7cda4c0a1556ece20cff3620d755409d639a6a624c7691b8e0c7c58fc04"; S_loader="b4d8377a65c99a03b06d0da899d1dd6c1da3c2be3422dbfa59ebc7cb5fbc137b" ;;
+          *) P=linux-x86_64; S_enact="a367559196b44737f8fcd468bf3b119c60e1e7f9ed9ed84e1cb2659c6716de43"; S_enve="7d0a340510538d9119551ab8a7257dc3584c8ce6b017e1133ca880aa1bcd346d"; S_loader="52acb83d16b2d4bd3531fd53bcf4a89df9e779c83026e2840e58f8737dc9b540" ;;
         esac
-        tag="enact-bin-20612ad5ce181f77-cb-e21ae1a1dc65"
+        tag="enact-bin-9faebed56856c5f0-cb-e21ae1a1dc65"
         base="https://github.com/tonky/grafana/releases/download/$tag"
         dest="${ENACT_BINARIES_DIR:?}/$P"
         mkdir -p "$dest"
@@ -2041,10 +2041,10 @@ jobs:
       run: |
         set -euo pipefail
         case "$(uname -m)" in
-          aarch64|arm64) P=linux-aarch64; S_enact="19e7cf9ff612c577119d1415368ecf6ef1780ee59507acbce0d62ad0e6ed59b6"; S_enve="ff69a7cda4c0a1556ece20cff3620d755409d639a6a624c7691b8e0c7c58fc04"; S_loader="98028be9f0abb2289a72ed8e0f22e0d2aa3e81f1955cfd02edf6a7076163fe49" ;;
-          *) P=linux-x86_64; S_enact="62b566de948df32dc27f165a9856df11a5b34ba2ea3d027860f932a3311b53b1"; S_enve="7d0a340510538d9119551ab8a7257dc3584c8ce6b017e1133ca880aa1bcd346d"; S_loader="30a41075663c0beb05ee6f830360195db9753dad75eb025d616fa2a3d10600f3" ;;
+          aarch64|arm64) P=linux-aarch64; S_enact="3b921ecfd2aadbe9bd3d905379762c875eb4488faacf56b5d14c6260c226e97c"; S_enve="ff69a7cda4c0a1556ece20cff3620d755409d639a6a624c7691b8e0c7c58fc04"; S_loader="b4d8377a65c99a03b06d0da899d1dd6c1da3c2be3422dbfa59ebc7cb5fbc137b" ;;
+          *) P=linux-x86_64; S_enact="a367559196b44737f8fcd468bf3b119c60e1e7f9ed9ed84e1cb2659c6716de43"; S_enve="7d0a340510538d9119551ab8a7257dc3584c8ce6b017e1133ca880aa1bcd346d"; S_loader="52acb83d16b2d4bd3531fd53bcf4a89df9e779c83026e2840e58f8737dc9b540" ;;
         esac
-        tag="enact-bin-20612ad5ce181f77-cb-e21ae1a1dc65"
+        tag="enact-bin-9faebed56856c5f0-cb-e21ae1a1dc65"
         base="https://github.com/tonky/grafana/releases/download/$tag"
         dest="${ENACT_BINARIES_DIR:?}/$P"
         mkdir -p "$dest"
@@ -2241,27 +2241,9 @@ jobs:
     env:
       ENACT_JOB_SPARSE_CONE: |-
         .enact
-        .enact/env/go-js
         .github
-        apps/dashboard/Makefile
-        apps/dashboard/go.mod
-        apps/dashboard/go.sum
-        apps/dashboard/pkg/apis
-        apps/dashboard/pkg/migration
         bin
         cue.mod
-        devenv/docker/blocks/mysql_tests
-        devenv/docker/blocks/postgres_tests
-        helpers/dashboard-golden.sh
-        public/app/features/dashboard
-        public/app/features/dashboard-scene
-        public/app/features/dashboard-scene/serialization/transformSaveModelV1ToV2.test.ts
-        public/app/features/dashboard-scene/serialization/transformSaveModelV2ToV1.test.ts
-        public/app/features/dashboard-scene/v2schema/dashboardV2Schema.corpus.test.ts
-        public/app/features/dashboard/api/ResponseTransformersToBackend.test.ts
-        public/app/features/dashboard/state/DashboardMigratorSingleVersion.test.ts
-        public/app/features/dashboard/state/DashboardMigratorToBackend.devDashboards.test.ts
-        public/app/features/dashboard/state/DashboardMigratorToBackend.test.ts
     permissions:
       actions: write
       contents: read
@@ -2294,10 +2276,10 @@ jobs:
       run: |
         set -euo pipefail
         case "$(uname -m)" in
-          aarch64|arm64) P=linux-aarch64; S_enact="19e7cf9ff612c577119d1415368ecf6ef1780ee59507acbce0d62ad0e6ed59b6"; S_enve="ff69a7cda4c0a1556ece20cff3620d755409d639a6a624c7691b8e0c7c58fc04"; S_loader="98028be9f0abb2289a72ed8e0f22e0d2aa3e81f1955cfd02edf6a7076163fe49" ;;
-          *) P=linux-x86_64; S_enact="62b566de948df32dc27f165a9856df11a5b34ba2ea3d027860f932a3311b53b1"; S_enve="7d0a340510538d9119551ab8a7257dc3584c8ce6b017e1133ca880aa1bcd346d"; S_loader="30a41075663c0beb05ee6f830360195db9753dad75eb025d616fa2a3d10600f3" ;;
+          aarch64|arm64) P=linux-aarch64; S_enact="3b921ecfd2aadbe9bd3d905379762c875eb4488faacf56b5d14c6260c226e97c"; S_enve="ff69a7cda4c0a1556ece20cff3620d755409d639a6a624c7691b8e0c7c58fc04"; S_loader="b4d8377a65c99a03b06d0da899d1dd6c1da3c2be3422dbfa59ebc7cb5fbc137b" ;;
+          *) P=linux-x86_64; S_enact="a367559196b44737f8fcd468bf3b119c60e1e7f9ed9ed84e1cb2659c6716de43"; S_enve="7d0a340510538d9119551ab8a7257dc3584c8ce6b017e1133ca880aa1bcd346d"; S_loader="52acb83d16b2d4bd3531fd53bcf4a89df9e779c83026e2840e58f8737dc9b540" ;;
         esac
-        tag="enact-bin-20612ad5ce181f77-cb-e21ae1a1dc65"
+        tag="enact-bin-9faebed56856c5f0-cb-e21ae1a1dc65"
         base="https://github.com/tonky/grafana/releases/download/$tag"
         dest="${ENACT_BINARIES_DIR:?}/$P"
         mkdir -p "$dest"
@@ -2369,39 +2351,18 @@ jobs:
     - name: Ensure enve & enact CLI on PATH
       id: setup-runner
       run: enact ci setup-runner
-    - parallel:
-      - name: Restore Node dependency cache
-        id: node_l1_cache
-        if: ${{ steps.runner_caches.outputs.host == '' }}
-        continue-on-error: true
-        uses: actions/cache/restore@v6
-        with:
-          key: ${{ runner.os }}-${{ runner.arch }}-node-v4-${{ hashFiles('package.json', 'pnpm-lock.yaml', 'enve.lock', 'pnpm-workspace.yaml') }}
-          path: |-
-            .enact/state/pnpm-store
-            .enact/state/pnpm-cache
-            node_modules/.cache
-          restore-keys: ${{ runner.os }}-${{ runner.arch }}-node-v4-
-      - name: Restore Go module seed cache
-        id: go_mod_l1_cache
-        if: hashFiles('**/go.mod', '**/go.sum', 'go.work', 'go.work.sum') != '' && steps.runner_caches.outputs.host == ''
-        continue-on-error: true
-        uses: actions/cache/restore@v6
-        with:
-          key: ${{ runner.os }}-${{ runner.arch }}-go-mod-seed-${{ hashFiles('**/go.mod', '**/go.sum', 'go.work', 'go.work.sum') }}
-          path: /tmp/go/pkg/mod
-          restore-keys: ${{ runner.os }}-${{ runner.arch }}-go-mod-seed-
-      - name: Restore Go build seed cache
-        id: go_l1_cache
-        if: hashFiles('go.mod', 'go.sum', 'go.work', 'go.work.sum', 'enve.lock') != '' && steps.runner_caches.outputs.host == '' && github.event_name == 'workflow_dispatch'
-        continue-on-error: true
-        uses: actions/cache/restore@v6
-        with:
-          key: ${{ runner.os }}-${{ runner.arch }}-go-seed-${{ hashFiles('go.mod', 'go.sum', 'go.work', 'go.work.sum', 'enve.lock') }}-${{ github.sha }}
-          path: /tmp/go-build
-          restore-keys: |-
-            ${{ runner.os }}-${{ runner.arch }}-go-seed-${{ hashFiles('go.mod', 'go.sum', 'go.work', 'go.work.sum', 'enve.lock') }}-
-            ${{ runner.os }}-${{ runner.arch }}-go-seed-
+    - name: Restore Node dependency cache
+      id: node_l1_cache
+      if: ${{ steps.runner_caches.outputs.host == '' }}
+      continue-on-error: true
+      uses: actions/cache/restore@v6
+      with:
+        key: ${{ runner.os }}-${{ runner.arch }}-node-v4-${{ hashFiles('package.json', 'pnpm-lock.yaml', 'enve.lock', 'pnpm-workspace.yaml') }}
+        path: |-
+          .enact/state/pnpm-store
+          .enact/state/pnpm-cache
+          node_modules/.cache
+        restore-keys: ${{ runner.os }}-${{ runner.arch }}-node-v4-
     - name: Record Restored Package Caches
       if: steps.runner_caches.outputs.host == '' && steps.node_l1_cache.outputs.cache-hit != 'true' && (github.event_name == 'schedule' || (github.event_name == 'push' || github.event_name == 'workflow_dispatch') && github.ref_type == 'branch' && github.ref_name == github.event.repository.default_branch)
       continue-on-error: true
@@ -2414,7 +2375,7 @@ jobs:
         ENACT_CACHE_HITS: node_l1_cache=${{ steps.node_l1_cache.outputs.cache-hit }}
         ENACT_CACHE_OUTCOMES_FILE: ${{ runner.temp }}/enact-cache-outcomes.jsonl
     - name: Pull Dependencies via enve
-      if: ${{ steps.node_l1_cache.outputs.cache-hit != 'true' || steps.go_mod_l1_cache.outputs.cache-hit != 'true' && hashFiles('**/go.mod', '**/go.sum') != '' || steps.go_l1_cache.outputs.cache-hit != 'true' && hashFiles('**/go.mod', '**/go.sum') != '' && github.event_name == 'workflow_dispatch' }}
+      if: ${{ steps.node_l1_cache.outputs.cache-hit != 'true' }}
       run: enact ci deps pull --remote signed
       env:
         AWS_ACCESS_KEY_ID: ${{ secrets.R2_READ_ACCESS_KEY_ID || env.R2_READ_ACCESS_KEY_ID }}
@@ -2432,209 +2393,13 @@ jobs:
         ENACT_R2_BUCKET: ${{ secrets.R2_BUCKET || env.R2_BUCKET }}
         ENVE_CACHE_CONCURRENCY: "16"
     - name: Check enve Stores into the Host Cache
-      if: ${{ steps.runner_caches.outputs.host != '' && (steps.node_l1_cache.outputs.cache-hit != 'true' || steps.go_mod_l1_cache.outputs.cache-hit != 'true' && hashFiles('**/go.mod', '**/go.sum') != '' || steps.go_l1_cache.outputs.cache-hit != 'true' && hashFiles('**/go.mod', '**/go.sum') != '' && github.event_name == 'workflow_dispatch') }}
+      if: ${{ steps.runner_caches.outputs.host != '' && steps.node_l1_cache.outputs.cache-hit != 'true' }}
       run: enact ci check-store
     - name: Install Project Dependencies
       if: ${{ steps.node_l1_cache.outputs.cache-hit != 'true' }}
       run: enact ci deps install node --manager pnpm
       env:
         ENACT_ENVIRONMENT_FILE: .enact/env/js/enve.cue
-    - name: Warm Go Module Cache
-      id: go_mod_l1_seed
-      if: ${{ steps.go_mod_l1_cache.outputs.cache-hit != 'true' && hashFiles('**/go.mod', '**/go.sum') != '' }}
-      continue-on-error: true
-      run: |-
-        set -eu
-        run_go() {
-          if command -v enve >/dev/null 2>&1 && [ -f "enve.lock" ]; then
-            enve run --locked -- sh -eu
-          else
-            sh -eu
-          fi
-        }
-        run_go <<'ENACT_GO_SEED_EOF'
-        echo ">>> Downloading Go modules..."
-        list_go_dirs() {
-          if [ -f go.work ]; then
-            if command -v jq >/dev/null 2>&1; then
-              work_json=$(go work edit -json)
-              raw_dirs=$(printf '%s\n' "$work_json" | jq -r '.Use[]?.DiskPath')
-            else
-              raw_dirs=$(awk '
-                {
-                  sub(/\r$/, ""); sub(/\/\/.*/, ""); gsub(/^[ \t]+|[ \t]+$/, "")
-                  if ($0 == "") next
-                  if (in_use) {
-                    if ($0 == ")") { in_use = 0; next }
-                    if (sub(/\)$/, "")) { gsub(/^[ \t]+|[ \t]+$/, ""); in_use = 0; if ($0 == "") next }
-                    entry = $0
-                  } else if ($0 ~ /^use[ \t]*\(/) {
-                    sub(/^use[ \t]*\(/, ""); gsub(/^[ \t]+|[ \t]+$/, "")
-                    if ($0 == "") { in_use = 1; next }
-                    if (sub(/\)$/, "")) { gsub(/^[ \t]+|[ \t]+$/, ""); if ($0 == "") next; entry = $0 }
-                    else { in_use = 1; entry = $0 }
-                  } else if ($0 ~ /^use[ \t]+/) {
-                    sub(/^use[ \t]+/, ""); gsub(/^[ \t]+|[ \t]+$/, "")
-                    if ($0 == "") next
-                    entry = $0
-                  } else { next }
-                  if (entry ~ /^".*"$/ || entry ~ /^`.*`$/) entry = substr(entry, 2, length(entry) - 2)
-                  print entry
-                }
-                END { if (in_use) exit 2 }
-              ' go.work)
-            fi
-            norm_dirs=$(printf '%s\n' "$raw_dirs" | awk '
-              {
-                sub(/\r$/, "")
-                if ($0 == "") next
-                while ($0 ~ /^\.\//) sub(/^\.\//, "")
-                while (length($0) > 1 && $0 ~ /\/$/) sub(/\/$/, "")
-                if ($0 == "" || $0 == ".") $0 = "."
-                if (!seen[$0]++) print $0
-              }
-            ')
-            printf '%s\n' "$norm_dirs" | while IFS= read -r dir; do
-              [ -n "$dir" ] || continue
-              if [ ! -f "$dir/go.mod" ]; then
-                echo "::error::go.work declared member '$dir' is missing go.mod" >&2
-                exit 1
-              fi
-              printf '%s\n' "$dir"
-            done
-          elif [ -f go.mod ]; then
-            printf '.\n'
-          else
-            raw_mods=$(find . -maxdepth 4 -name go.mod -not -path '*/node_modules/*' -not -path '*/.git/*' -not -path '*/vendor/*' -not -path '*/testdata/*')
-            [ -n "$raw_mods" ] || return 0
-            printf '%s\n' "$raw_mods" | LC_ALL=C sort | while IFS= read -r mod; do
-              [ -n "$mod" ] || continue
-              dirname "$mod"
-            done
-          fi
-        }
-        dirs_file=$(mktemp)
-        trap 'rm -f "$dirs_file"' EXIT
-        list_go_dirs > "$dirs_file"
-        if [ ! -s "$dirs_file" ]; then
-          echo "::error::No Go modules found to warm." >&2
-          exit 1
-        fi
-        while IFS= read -r dir; do
-          [ -n "$dir" ] || continue
-          (cd "$dir" && go mod download)
-        done < "$dirs_file"
-        echo ">>> Go module cache warm complete."
-        ENACT_GO_SEED_EOF
-    - name: Trim Go module download zips
-      if: (github.event_name == 'schedule' || (github.event_name == 'push' || github.event_name == 'workflow_dispatch') && github.ref_type == 'branch' && github.ref_name == github.event.repository.default_branch) && hashFiles('**/go.mod', '**/go.sum', 'go.work', 'go.work.sum') != '' && steps.runner_caches.outputs.host == '' && steps.go_mod_l1_seed.outcome == 'success'
-      continue-on-error: true
-      run: |-
-        if [ -n "${ENACT_GO_MOD_CACHE_HOME_REL:-}" ]; then
-          mod_cache="$HOME/$ENACT_GO_MOD_CACHE_HOME_REL"
-        elif [ -n "${ENACT_GO_MOD_CACHE:-}" ]; then
-          mod_cache="$ENACT_GO_MOD_CACHE"
-        else
-          mod_cache="${GOMODCACHE:-$HOME/go/pkg/mod}"
-        fi
-        find "$mod_cache/cache/download" -type f -name '*.zip' -delete 2>/dev/null || true
-      env:
-        ENACT_GO_MOD_CACHE: /tmp/go/pkg/mod
-    - name: Save Go module seed cache
-      id: go_mod_l1_save
-      if: ((github.event_name == 'schedule' || (github.event_name == 'push' || github.event_name == 'workflow_dispatch') && github.ref_type == 'branch' && github.ref_name == github.event.repository.default_branch) && hashFiles('**/go.mod', '**/go.sum', 'go.work', 'go.work.sum') != '' && steps.runner_caches.outputs.host == '' && steps.go_mod_l1_seed.outcome == 'success') && (github.event_name == 'schedule' || (github.event_name == 'push' || github.event_name == 'workflow_dispatch') && github.ref_type == 'branch' && github.ref_name == github.event.repository.default_branch) && steps.go_mod_l1_cache.outputs.cache-hit != 'true'
-      continue-on-error: true
-      uses: actions/cache/save@v6
-      with:
-        key: ${{ steps.go_mod_l1_cache.outputs.cache-primary-key }}
-        path: /tmp/go/pkg/mod
-    - name: Warm Go Build Cache
-      id: go_build_l1_seed
-      if: ${{ steps.go_l1_cache.outputs.cache-hit != 'true' && hashFiles('**/go.mod', '**/go.sum') != '' && github.event_name == 'workflow_dispatch' && steps.go_mod_l1_seed.outcome != 'failure' }}
-      continue-on-error: true
-      run: |-
-        set -eu
-        run_go() {
-          if command -v enve >/dev/null 2>&1 && [ -f "enve.lock" ]; then
-            enve run --locked -- sh -eu
-          else
-            sh -eu
-          fi
-        }
-        run_go <<'ENACT_GO_SEED_EOF'
-        echo ">>> Pre-compiling Go packages and tests into GOCACHE (go test -vet=off -exec=true)..."
-        list_go_dirs() {
-          if [ -f go.work ]; then
-            if command -v jq >/dev/null 2>&1; then
-              work_json=$(go work edit -json)
-              raw_dirs=$(printf '%s\n' "$work_json" | jq -r '.Use[]?.DiskPath')
-            else
-              raw_dirs=$(awk '
-                {
-                  sub(/\r$/, ""); sub(/\/\/.*/, ""); gsub(/^[ \t]+|[ \t]+$/, "")
-                  if ($0 == "") next
-                  if (in_use) {
-                    if ($0 == ")") { in_use = 0; next }
-                    if (sub(/\)$/, "")) { gsub(/^[ \t]+|[ \t]+$/, ""); in_use = 0; if ($0 == "") next }
-                    entry = $0
-                  } else if ($0 ~ /^use[ \t]*\(/) {
-                    sub(/^use[ \t]*\(/, ""); gsub(/^[ \t]+|[ \t]+$/, "")
-                    if ($0 == "") { in_use = 1; next }
-                    if (sub(/\)$/, "")) { gsub(/^[ \t]+|[ \t]+$/, ""); if ($0 == "") next; entry = $0 }
-                    else { in_use = 1; entry = $0 }
-                  } else if ($0 ~ /^use[ \t]+/) {
-                    sub(/^use[ \t]+/, ""); gsub(/^[ \t]+|[ \t]+$/, "")
-                    if ($0 == "") next
-                    entry = $0
-                  } else { next }
-                  if (entry ~ /^".*"$/ || entry ~ /^`.*`$/) entry = substr(entry, 2, length(entry) - 2)
-                  print entry
-                }
-                END { if (in_use) exit 2 }
-              ' go.work)
-            fi
-            norm_dirs=$(printf '%s\n' "$raw_dirs" | awk '
-              {
-                sub(/\r$/, "")
-                if ($0 == "") next
-                while ($0 ~ /^\.\//) sub(/^\.\//, "")
-                while (length($0) > 1 && $0 ~ /\/$/) sub(/\/$/, "")
-                if ($0 == "" || $0 == ".") $0 = "."
-                if (!seen[$0]++) print $0
-              }
-            ')
-            printf '%s\n' "$norm_dirs" | while IFS= read -r dir; do
-              [ -n "$dir" ] || continue
-              if [ ! -f "$dir/go.mod" ]; then
-                echo "::error::go.work declared member '$dir' is missing go.mod" >&2
-                exit 1
-              fi
-              printf '%s\n' "$dir"
-            done
-          elif [ -f go.mod ]; then
-            printf '.\n'
-          else
-            raw_mods=$(find . -maxdepth 4 -name go.mod -not -path '*/node_modules/*' -not -path '*/.git/*' -not -path '*/vendor/*' -not -path '*/testdata/*')
-            [ -n "$raw_mods" ] || return 0
-            printf '%s\n' "$raw_mods" | LC_ALL=C sort | while IFS= read -r mod; do
-              [ -n "$mod" ] || continue
-              dirname "$mod"
-            done
-          fi
-        }
-        dirs_file=$(mktemp)
-        trap 'rm -f "$dirs_file"' EXIT
-        list_go_dirs > "$dirs_file"
-        if [ ! -s "$dirs_file" ]; then
-          echo "::error::No Go modules found to warm." >&2
-          exit 1
-        fi
-        while IFS= read -r dir; do
-          [ -n "$dir" ] || continue
-          (cd "$dir" && go test -vet=off -exec=true ./...)
-        done < "$dirs_file"
-        echo ">>> Go build cache warm complete."
-        ENACT_GO_SEED_EOF
     - name: Check Package Caches for New Entries
       id: cache_delta
       if: ${{ !cancelled() && steps.runner_caches.outputs.host == '' && steps.node_l1_cache.outputs.cache-hit != 'true' && (github.event_name == 'schedule' || (github.event_name == 'push' || github.event_name == 'workflow_dispatch') && github.ref_type == 'branch' && github.ref_name == github.event.repository.default_branch) && (github.event_name == 'schedule' || (github.event_name == 'push' || github.event_name == 'workflow_dispatch') && github.ref_type == 'branch' && github.ref_name == github.event.repository.default_branch) }}
@@ -2646,90 +2411,13 @@ jobs:
           node_l1_cache .enact/state/pnpm-cache
           node_l1_cache node_modules/.cache
         ENACT_CACHE_HITS: node_l1_cache=${{ steps.node_l1_cache.outputs.cache-hit }}
-    - parallel:
-      - name: Save Node dependency cache
-        if: ((github.event_name == 'schedule' || (github.event_name == 'push' || github.event_name == 'workflow_dispatch') && github.ref_type == 'branch' && github.ref_name == github.event.repository.default_branch) && steps.cache_delta.outputs.node_l1_cache == 'true' && steps.runner_caches.outputs.host == '') && (github.event_name == 'schedule' || (github.event_name == 'push' || github.event_name == 'workflow_dispatch') && github.ref_type == 'branch' && github.ref_name == github.event.repository.default_branch) && steps.node_l1_cache.outputs.cache-hit != 'true'
-        continue-on-error: true
-        uses: actions/cache/save@v6
-        with:
-          key: ${{ steps.node_l1_cache.outputs.cache-primary-key }}
-          path: |-
-            .enact/state/pnpm-store
-            .enact/state/pnpm-cache
-            node_modules/.cache
-      - name: Save Go build seed cache
-        id: go_l1_save
-        if: (((github.event_name == 'schedule' || (github.event_name == 'push' || github.event_name == 'workflow_dispatch') && github.ref_type == 'branch' && github.ref_name == github.event.repository.default_branch) && hashFiles('go.mod', 'go.sum', 'go.work', 'go.work.sum', 'enve.lock') != '' && steps.runner_caches.outputs.host == '' && steps.go_build_l1_seed.outcome == 'success') && (github.event_name == 'schedule' || (github.event_name == 'push' || github.event_name == 'workflow_dispatch') && github.ref_type == 'branch' && github.ref_name == github.event.repository.default_branch || !startsWith(steps.go_l1_cache.outputs.cache-matched-key, format('{0}-{1}-go-seed-{2}-', runner.os, runner.arch, hashFiles('go.mod', 'go.sum', 'go.work', 'go.work.sum', 'enve.lock'))))) && (github.event_name == 'schedule' || (github.event_name == 'push' || github.event_name == 'workflow_dispatch') && github.ref_type == 'branch' && github.ref_name == github.event.repository.default_branch) && steps.go_l1_cache.outputs.cache-hit != 'true'
-        continue-on-error: true
-        uses: actions/cache/save@v6
-        with:
-          key: ${{ steps.go_l1_cache.outputs.cache-primary-key }}
-          path: /tmp/go-build
-    - name: Prune Superseded Go Seed Caches
-      id: go_l1_seed_prune
-      if: steps.go_l1_save.outcome == 'success'
+    - name: Save Node dependency cache
+      if: ((github.event_name == 'schedule' || (github.event_name == 'push' || github.event_name == 'workflow_dispatch') && github.ref_type == 'branch' && github.ref_name == github.event.repository.default_branch) && steps.cache_delta.outputs.node_l1_cache == 'true' && steps.runner_caches.outputs.host == '') && (github.event_name == 'schedule' || (github.event_name == 'push' || github.event_name == 'workflow_dispatch') && github.ref_type == 'branch' && github.ref_name == github.event.repository.default_branch) && steps.node_l1_cache.outputs.cache-hit != 'true'
       continue-on-error: true
-      run: |-
-        set -eu
-        if ! command -v gh >/dev/null 2>&1; then
-          echo "::warning::gh CLI unavailable; skipping older Go seed cache pruning."
-          exit 0
-        fi
-        if [ -z "${GITHUB_REF:-}" ] || [ -z "${ENACT_GO_SEED_KEEP_KEY:-}" ]; then
-          echo "::warning::Missing GITHUB_REF or ENACT_GO_SEED_KEEP_KEY; skipping older Go seed cache pruning."
-          exit 0
-        fi
-        if ! confirmed=$(gh api "repos/${GITHUB_REPOSITORY}/actions/caches?ref=${GITHUB_REF}&key=${ENACT_GO_SEED_KEEP_KEY}&per_page=100" \
-          --jq '[.actions_caches[] | select(.key == env.ENACT_GO_SEED_KEEP_KEY)] | length' 2>/dev/null); then
-          echo "::warning::Could not verify published Go seed cache via gh api; skipping older cache pruning."
-          exit 0
-        fi
-        if [ "${confirmed:-0}" -lt 1 ]; then
-          echo "::warning::New Go seed cache ${ENACT_GO_SEED_KEEP_KEY} not confirmed on ${GITHUB_REF}; skipping older cache pruning."
-          exit 0
-        fi
-        keep="${ENACT_GO_SEED_KEEP_COUNT:-2}"
-        keep_older=$((keep > 1 ? keep - 1 : 0))
-        ids=$(gh api "repos/${GITHUB_REPOSITORY}/actions/caches?ref=${GITHUB_REF}&key=${ENACT_GO_SEED_PREFIX}&sort=created_at&direction=desc&per_page=100" \
-          --jq ".actions_caches | map(select(.key != env.ENACT_GO_SEED_KEEP_KEY)) | .[$keep_older:] | .[].id" 2>/dev/null || true)
-        if [ -z "$ids" ]; then
-          echo "No older ${ENACT_GO_SEED_PREFIX}* caches on ${GITHUB_REF} to prune."
-          exit 0
-        fi
-        for id in $ids; do
-          echo "Pruning superseded Go seed cache id=$id (ref=${GITHUB_REF}, prefix=${ENACT_GO_SEED_PREFIX})"
-          gh cache delete "$id" >/dev/null 2>&1 || gh api -X DELETE "repos/${GITHUB_REPOSITORY}/actions/caches/$id" >/dev/null 2>&1 || true
-        done
-      env:
-        ENACT_GO_SEED_KEEP_COUNT: "2"
-        ENACT_GO_SEED_KEEP_KEY: ${{ steps.go_l1_cache.outputs.cache-primary-key }}
-        ENACT_GO_SEED_PREFIX: ${{ runner.os }}-${{ runner.arch }}-go-seed-
-        GH_TOKEN: ${{ github.token }}
-    - name: Report Go Seed Cache Outcome
-      id: go_l1_seed_report
-      if: ${{ !cancelled() && hashFiles('**/go.mod', '**/go.sum') != '' }}
-      run: |-
-        set -eu
-        mod_ready=0
-        build_ready=0
-        if [ "${ENACT_GO_MOD_HIT:-}" = "true" ] || [ "${ENACT_GO_MOD_SAVE:-}" = "success" ]; then mod_ready=1; fi
-        if [ "${ENACT_GO_BUILD_HIT:-}" = "true" ] || [ "${ENACT_GO_BUILD_SAVE:-}" = "success" ]; then build_ready=1; fi
-        if [ "${ENACT_GO_MOD_SEED:-}" = "failure" ]; then
-          echo "::warning title=Go module seed failed::go_mod_l1_seed failed (hit=${ENACT_GO_MOD_HIT:-false}, save=${ENACT_GO_MOD_SAVE:-skipped})."
-        fi
-        if [ "${ENACT_GO_BUILD_SEED:-}" = "failure" ]; then
-          echo "::warning title=Go build seed failed::go_build_l1_seed failed (hit=${ENACT_GO_BUILD_HIT:-false}, save=${ENACT_GO_BUILD_SAVE:-skipped})."
-        fi
-        echo "Go L1 seed summary: mod_ready=$mod_ready (hit=${ENACT_GO_MOD_HIT:-false}, seed=${ENACT_GO_MOD_SEED:-skipped}, save=${ENACT_GO_MOD_SAVE:-skipped}), build_ready=$build_ready (hit=${ENACT_GO_BUILD_HIT:-false}, seed=${ENACT_GO_BUILD_SEED:-skipped}, save=${ENACT_GO_BUILD_SAVE:-skipped})"
-        if [ "${ENACT_EVENT_NAME:-}" = "workflow_dispatch" ] && [ "$mod_ready" = "0" ] && [ "$build_ready" = "0" ]; then
-          echo "::error title=Go L1 seed produced no cache::Neither Go module nor Go build cache hit or saved during workflow_dispatch."
-          exit 1
-        fi
-      env:
-        ENACT_EVENT_NAME: ${{ github.event_name }}
-        ENACT_GO_BUILD_HIT: ${{ steps.go_l1_cache.outputs.cache-hit }}
-        ENACT_GO_BUILD_SAVE: ${{ steps.go_l1_save.outcome }}
-        ENACT_GO_BUILD_SEED: ${{ steps.go_build_l1_seed.outcome }}
-        ENACT_GO_MOD_HIT: ${{ steps.go_mod_l1_cache.outputs.cache-hit }}
-        ENACT_GO_MOD_SAVE: ${{ steps.go_mod_l1_save.outcome }}
-        ENACT_GO_MOD_SEED: ${{ steps.go_mod_l1_seed.outcome }}
+      uses: actions/cache/save@v6
+      with:
+        key: ${{ steps.node_l1_cache.outputs.cache-primary-key }}
+        path: |-
+          .enact/state/pnpm-store
+          .enact/state/pnpm-cache
+          node_modules/.cache
