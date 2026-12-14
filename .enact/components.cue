@@ -577,7 +577,7 @@ pipeline: {
 				}
 				tasks: [{command: "make build-go GO_BUILD_TRIMPATH_FLAG=", timeout: "30m"}]
 			}
-			jobs: test: {pr_pass_reuse: true, tasks: [{command: "helpers/go-test.sh backend {shard_index} {shard_total} @{targets_file}", timeout: "45m"}]}
+			jobs: test: {worker: "github", pr_pass_reuse: true, tasks: [{command: "helpers/go-test.sh backend {shard_index} {shard_total} @{targets_file}", timeout: "45m"}]}
 			target_scope: {
 				fallback:           "none"
 				tests:              ["{pkg,apps}/**/*_test.go"]
@@ -617,6 +617,9 @@ pipeline: {
 				// Keep postgres/mysql integration shards on the dedicated self-hosted fleet (ibp8/l7/mac1)
 				// so wave-2 DB shards never spill onto the 20-slot GitHub hosted pool and starve e2e:test /
 				// backend:test / integration-sqlite while self-hosted hosts sit idle (#21).
+				if db == "sqlite" {
+					worker: "github"
+				}
 				if db != "sqlite" {
 					worker: "dedicated"
 				}
