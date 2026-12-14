@@ -614,6 +614,12 @@ pipeline: {
 					recorder:         "trace"
 					record_resources: {cpus: 4, memory_mb: 7168}
 				}
+				// Keep postgres/mysql integration shards on the dedicated self-hosted fleet (ibp8/l7/mac1)
+				// so wave-2 DB shards never spill onto the 20-slot GitHub hosted pool and starve e2e:test /
+				// backend:test / integration-sqlite while self-hosted hosts sit idle (#21).
+				if db != "sqlite" {
+					worker: "dedicated"
+				}
 				services: dbServices
 				jobs: test: {pr_pass_reuse: true, tasks: [{command: "helpers/go-test.sh integration {shard_index} {shard_total} @{targets_file}", timeout: "60m", if db != "sqlite" {env: GRAFANA_TEST_DB: db}}]}
 				target_scope: {
