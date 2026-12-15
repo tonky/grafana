@@ -134,24 +134,42 @@ jobs:
           print(f"Validated seed map: specs={len(specs)} digest={digest} rev={ptr['source_revision']}")
           PY
 
-          map_key="e2e-cover/v1/maps/${SEED_SHA256}.json"
-          ptr_key="e2e-cover/v1/pointers/${E2E_COVER_BRANCH}.json"
+          # Normalize ENACT_R2_BUCKET (may be a full https://<host>/<bucket>[/<prefix>] URL, s3://<bucket>[/<prefix>], or <bucket>[/<prefix>]).
+          read -r r2_bucket r2_prefix < <(python3 - "${ENACT_R2_BUCKET}" <<'PY'
+          import sys
+          from urllib.parse import urlparse
+          raw = sys.argv[1].strip().rstrip("/")
+          if raw.startswith("http://") or raw.startswith("https://"):
+              path = urlparse(raw).path.lstrip("/")
+          elif raw.startswith("s3://"):
+              path = raw[5:].lstrip("/")
+          else:
+              path = raw.lstrip("/")
+          parts = path.split("/", 1)
+          bucket = parts[0]
+          prefix = parts[1].strip("/") if len(parts) > 1 else ""
+          print(bucket, prefix)
+          PY
+          )
+          key_prefix="${r2_prefix:+${r2_prefix}/}"
+          map_key="${key_prefix}e2e-cover/v1/maps/${SEED_SHA256}.json"
+          ptr_key="${key_prefix}e2e-cover/v1/pointers/${E2E_COVER_BRANCH}.json"
 
           aws s3api put-object \
-            --bucket "${ENACT_R2_BUCKET}" \
+            --bucket "${r2_bucket}" \
             --key "${map_key}" \
             --body "${map_file}" \
             --content-type "application/json" >/dev/null
 
           if [ "${FORCE_SEED_OVERWRITE}" = "true" ]; then
             aws s3api put-object \
-              --bucket "${ENACT_R2_BUCKET}" \
+              --bucket "${r2_bucket}" \
               --key "${ptr_key}" \
               --body "${ptr_file}" \
               --content-type "application/json" >/dev/null
           else
             aws s3api put-object \
-              --bucket "${ENACT_R2_BUCKET}" \
+              --bucket "${r2_bucket}" \
               --key "${ptr_key}" \
               --body "${ptr_file}" \
               --content-type "application/json" \
@@ -251,10 +269,10 @@ jobs:
           fi
 
           artifacts_json=$(gh_api_retry --paginate "repos/${GITHUB_REPOSITORY}/actions/runs/${run_id}/artifacts?per_page=100")
-          e2e_arts=$(printf '%s' "$artifacts_json" | jq -sc '[.[].artifacts[] | select((.name | startswith("telemetry-e2e-test-shard-")) and (.expired | not)) | {id, name, size_in_bytes}]')
+          e2e_arts=$(printf '%s' "$artifacts_json" | jq -sc '[.[].artifacts[] | select((.name == "telemetry-e2e-test" or (.name | startswith("telemetry-e2e-test-shard-"))) and (.expired | not)) | {id, name, size_in_bytes}]')
           art_count=$(printf '%s' "$e2e_arts" | jq 'length')
           if [ "${art_count:-0}" -eq 0 ]; then
-            echo "enact-e2e-cover-promote: run ${run_id} has no telemetry-e2e-test-shard-* artifacts; nothing to promote."
+            echo "enact-e2e-cover-promote: run ${run_id} has no telemetry-e2e-test* artifacts; nothing to promote."
             exit 0
           fi
 
@@ -353,7 +371,25 @@ jobs:
             build_identity="linux-amd64-go${go_pin}"
           fi
 
-          ptr_key="e2e-cover/v1/pointers/${E2E_COVER_BRANCH}.json"
+          # Normalize ENACT_R2_BUCKET (may be https://<host>/<bucket>[/<prefix>], s3://<bucket>[/<prefix>], or <bucket>[/<prefix>]).
+          read -r r2_bucket r2_prefix < <(python3 - "${ENACT_R2_BUCKET}" <<'PY'
+          import sys
+          from urllib.parse import urlparse
+          raw = sys.argv[1].strip().rstrip("/")
+          if raw.startswith("http://") or raw.startswith("https://"):
+              path = urlparse(raw).path.lstrip("/")
+          elif raw.startswith("s3://"):
+              path = raw[5:].lstrip("/")
+          else:
+              path = raw.lstrip("/")
+          parts = path.split("/", 1)
+          bucket = parts[0]
+          prefix = parts[1].strip("/") if len(parts) > 1 else ""
+          print(bucket, prefix)
+          PY
+          )
+          key_prefix="${r2_prefix:+${r2_prefix}/}"
+          ptr_key="${key_prefix}e2e-cover/v1/pointers/${E2E_COVER_BRANCH}.json"
 
           # CAS retry loop (up to 3 attempts on concurrent 412 PreconditionFailed).
           for cas_try in 1 2 3; do
@@ -365,7 +401,7 @@ jobs:
 
             base_etag=""
             base_digest=""
-            if head_json=$(aws s3api get-object --bucket "${ENACT_R2_BUCKET}" --key "${ptr_key}" "$cur_ptr" 2>/dev/null); then
+            if head_json=$(aws s3api get-object --bucket "${r2_bucket}" --key "${ptr_key}" "$cur_ptr" 2>/dev/null); then
               base_etag=$(printf '%s' "$head_json" | jq -r '.ETag // empty')
               base_digest=$(jq -r '.map_digest // empty' "$cur_ptr")
               base_map_key=$(jq -r '.map_key // empty' "$cur_ptr")
@@ -373,7 +409,7 @@ jobs:
                 echo "::error::corrupt existing R2 pointer at ${ptr_key}" >&2
                 exit 1
               fi
-              aws s3api get-object --bucket "${ENACT_R2_BUCKET}" --key "${base_map_key}" "$cur_map" >/dev/null
+              aws s3api get-object --bucket "${r2_bucket}" --key "${key_prefix}${base_map_key#/}" "$cur_map" >/dev/null
               printf '%s  %s\n' "${base_digest}" "${cur_map}" | sha256sum -c -
               cp "$cur_ptr" "$next_ptr"
             fi
@@ -412,19 +448,19 @@ jobs:
             done
 
             cp "${step_base_map}" "${next_map}"
-            new_map_key="$(jq -r '.map_key' "${next_ptr}")"
+            new_map_key="${key_prefix}$(jq -r '.map_key' "${next_ptr}" | sed 's|^/||')"
             new_digest="$(jq -r '.map_digest' "${next_ptr}")"
             new_specs="$(jq -r '.spec_count' "${next_ptr}")"
 
             aws s3api put-object \
-              --bucket "${ENACT_R2_BUCKET}" \
+              --bucket "${r2_bucket}" \
               --key "${new_map_key}" \
               --body "${next_map}" \
               --content-type "application/json" >/dev/null
 
             if [ -n "$base_etag" ]; then
               if aws s3api put-object \
-                --bucket "${ENACT_R2_BUCKET}" \
+                --bucket "${r2_bucket}" \
                 --key "${ptr_key}" \
                 --body "${next_ptr}" \
                 --content-type "application/json" \
@@ -434,7 +470,7 @@ jobs:
               fi
             else
               if aws s3api put-object \
-                --bucket "${ENACT_R2_BUCKET}" \
+                --bucket "${r2_bucket}" \
                 --key "${ptr_key}" \
                 --body "${next_ptr}" \
                 --content-type "application/json" \
