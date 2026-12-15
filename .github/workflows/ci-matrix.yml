@@ -132,10 +132,10 @@ jobs:
       run: |
         set -euo pipefail
         case "$(uname -m)" in
-          aarch64|arm64) P=linux-aarch64; S_enact="8c5daf225748906368826a5a40d80139bd0cb89f49687f34c1e4793f4329650a"; S_enve="ff69a7cda4c0a1556ece20cff3620d755409d639a6a624c7691b8e0c7c58fc04"; S_loader="3b8c1c0b23b7c6d05adbd020f03aa80b56b7a94794bc5c5ae0e7a54b3f96d962" ;;
-          *) P=linux-x86_64; S_enact="792b6d546ddec1c74cf50aeb6f92a0ec781f08184f5098008b6744da1b3cebd5"; S_enve="7d0a340510538d9119551ab8a7257dc3584c8ce6b017e1133ca880aa1bcd346d"; S_loader="0575cdf78eae4b6300fce5cbe7537b33adc259e941dd95867f313c41290767b2" ;;
+          aarch64|arm64) P=linux-aarch64; S_enact="45c890b6e623c96a91216b34f186f65e580a4bae4b70ea5c534fe970ca95f6be"; S_enve="ff69a7cda4c0a1556ece20cff3620d755409d639a6a624c7691b8e0c7c58fc04"; S_loader="afda9e7e8e28dced84205793d4c85b6fe3e1a35d1e4bb6f7d9b65c503fff70c2" ;;
+          *) P=linux-x86_64; S_enact="f64276ce73a675debb9b590fe1c7fd4f62117c0267d6cc04e0ef249e9af57417"; S_enve="7d0a340510538d9119551ab8a7257dc3584c8ce6b017e1133ca880aa1bcd346d"; S_loader="f5c157d13116c442d874cb6c128cc2249796486ccaf63644e1d962651c269d0c" ;;
         esac
-        tag="enact-bin-0f27779b16ffd4f8-cb-e21ae1a1dc65"
+        tag="enact-bin-868e3b22d687e616-cb-e21ae1a1dc65"
         base="https://github.com/tonky/grafana/releases/download/$tag"
         dest="${ENACT_BINARIES_DIR:?}/$P"
         mkdir -p "$dest"
@@ -343,7 +343,7 @@ jobs:
       if: ${{ (toJson(matrix.output_keys) != 'null') && !steps.skip.outputs.hit && steps.outputs-host-recover.outputs.cache-hit != 'true' }}
       run: |-
         cat > "$ENACT_OUTPUTS_PRODUCERS_FILE" <<'PRODUCERS_JSON'
-        {"backend--build":{"job":"backend:build","paths":"bin/grafana\nbin/grafana-cover\n.enact/state/outputs/backend--build.key\n.enact/state/outputs/backend--build.manifest-v1.json"},"e2e--build-catalog-plugins":{"job":"e2e:build-catalog-plugins","paths":"e2e-playwright/test-plugins/*/dist\ndata/plugins-bundled\n.enact/state/outputs/e2e--build-catalog-plugins.key\n.enact/state/outputs/e2e--build-catalog-plugins.manifest-v1.json"},"frontend--build":{"job":"frontend:build","paths":"public/build\npublic/build-swagger\npublic/app/plugins/datasource/*/dist\n.enact/state/outputs/frontend--build.key\n.enact/state/outputs/frontend--build.manifest-v1.json"}}
+        {"backend--build":{"job":"backend:build","paths":"bin/grafana\n.enact/state/outputs/backend--build.key\n.enact/state/outputs/backend--build.manifest-v1.json"},"backend--build-cover":{"job":"backend:build-cover","paths":"bin/grafana-cover\n.enact/state/outputs/backend--build-cover.key\n.enact/state/outputs/backend--build-cover.manifest-v1.json"},"e2e--build-catalog-plugins":{"job":"e2e:build-catalog-plugins","paths":"e2e-playwright/test-plugins/*/dist\ndata/plugins-bundled\n.enact/state/outputs/e2e--build-catalog-plugins.key\n.enact/state/outputs/e2e--build-catalog-plugins.manifest-v1.json"},"frontend--build":{"job":"frontend:build","paths":"public/build\npublic/build-swagger\npublic/app/plugins/datasource/*/dist\n.enact/state/outputs/frontend--build.key\n.enact/state/outputs/frontend--build.manifest-v1.json"}}
         PRODUCERS_JSON
       env:
         ENACT_OUTPUTS_PRODUCERS_FILE: ${{ runner.temp }}/enact-outputs-producers.json
@@ -518,9 +518,19 @@ jobs:
           key: enact-outputs-backend--build-${{ runner.os }}-${{ runner.arch }}-${{ matrix.output_keys['backend--build'] }}
           path: |-
             bin/grafana
-            bin/grafana-cover
             .enact/state/outputs/backend--build.key
             .enact/state/outputs/backend--build.manifest-v1.json
+      - name: Restore Built Outputs (backend:build-cover)
+        id: outputs-backend--build-cover
+        if: ${{ (matrix.output_keys['backend--build-cover'] != '' && steps.outputs-host.outputs['backend--build-cover'] != 'true' && steps.outputs-remote.outputs['backend--build-cover'] != 'true') && !steps.skip.outputs.hit && steps.outputs-host-recover.outputs.cache-hit != 'true' }}
+        continue-on-error: true
+        uses: actions/cache/restore@v6
+        with:
+          key: enact-outputs-backend--build-cover-${{ runner.os }}-${{ runner.arch }}-${{ matrix.output_keys['backend--build-cover'] }}
+          path: |-
+            bin/grafana-cover
+            .enact/state/outputs/backend--build-cover.key
+            .enact/state/outputs/backend--build-cover.manifest-v1.json
       - name: Restore Built Outputs (e2e:build-catalog-plugins)
         id: outputs-e2e--build-catalog-plugins
         if: ${{ (matrix.output_keys['e2e--build-catalog-plugins'] != '' && steps.outputs-host.outputs['e2e--build-catalog-plugins'] != 'true' && steps.outputs-remote.outputs['e2e--build-catalog-plugins'] != 'true') && !steps.skip.outputs.hit && steps.outputs-host-recover.outputs.cache-hit != 'true' }}
@@ -583,7 +593,7 @@ jobs:
       if: ${{ (toJson(matrix.output_keys) != 'null') && !steps.skip.outputs.hit && steps.outputs-host-recover.outputs.cache-hit != 'true' }}
       run: |-
         set -eu
-        for slug in backend--build e2e--build-catalog-plugins frontend--build; do
+        for slug in backend--build backend--build-cover e2e--build-catalog-plugins frontend--build; do
           rm -rf "$RUNNER_TEMP/enact-outputs-$slug"
         done
     - parallel:
@@ -595,6 +605,14 @@ jobs:
         with:
           name: enact-outputs-backend--build-${{ runner.os }}-${{ runner.arch }}
           path: ${{ runner.temp }}/enact-outputs-backend--build
+      - name: Restore Built Outputs Artifact (backend:build-cover)
+        id: outputs-artifact-backend--build-cover
+        if: ${{ (matrix.output_keys['backend--build-cover'] != '' && steps.outputs-host.outputs['backend--build-cover'] != 'true' && steps.outputs-remote.outputs['backend--build-cover'] != 'true' && (steps.outputs-backend--build-cover.outputs.cache-hit != 'true' || steps.outputs-github-verify.outputs['backend--build-cover'] != 'true')) && !steps.skip.outputs.hit && steps.outputs-host-recover.outputs.cache-hit != 'true' }}
+        continue-on-error: true
+        uses: actions/download-artifact@v8
+        with:
+          name: enact-outputs-backend--build-cover-${{ runner.os }}-${{ runner.arch }}
+          path: ${{ runner.temp }}/enact-outputs-backend--build-cover
       - name: Restore Built Outputs Artifact (e2e:build-catalog-plugins)
         id: outputs-artifact-e2e--build-catalog-plugins
         if: ${{ (matrix.output_keys['e2e--build-catalog-plugins'] != '' && steps.outputs-host.outputs['e2e--build-catalog-plugins'] != 'true' && steps.outputs-remote.outputs['e2e--build-catalog-plugins'] != 'true' && (steps.outputs-e2e--build-catalog-plugins.outputs.cache-hit != 'true' || steps.outputs-github-verify.outputs['e2e--build-catalog-plugins'] != 'true')) && !steps.skip.outputs.hit && steps.outputs-host-recover.outputs.cache-hit != 'true' }}
@@ -620,20 +638,26 @@ jobs:
         cp -a "$stage"/. .
         fi
         rm -rf "$stage"
-        stage="$RUNNER_TEMP/enact-outputs-"e2e--build-catalog-plugins
+        stage="$RUNNER_TEMP/enact-outputs-"backend--build-cover
         if [ "${ENACT_ARTIFACT_OUTCOME_1:-}" = "success" ] && [ -d "$stage" ] && [ -n "$(ls -A "$stage" 2>/dev/null)" ]; then
         cp -a "$stage"/. .
         fi
         rm -rf "$stage"
-        stage="$RUNNER_TEMP/enact-outputs-"frontend--build
+        stage="$RUNNER_TEMP/enact-outputs-"e2e--build-catalog-plugins
         if [ "${ENACT_ARTIFACT_OUTCOME_2:-}" = "success" ] && [ -d "$stage" ] && [ -n "$(ls -A "$stage" 2>/dev/null)" ]; then
+        cp -a "$stage"/. .
+        fi
+        rm -rf "$stage"
+        stage="$RUNNER_TEMP/enact-outputs-"frontend--build
+        if [ "${ENACT_ARTIFACT_OUTCOME_3:-}" = "success" ] && [ -d "$stage" ] && [ -n "$(ls -A "$stage" 2>/dev/null)" ]; then
         cp -a "$stage"/. .
         fi
         rm -rf "$stage"
       env:
         ENACT_ARTIFACT_OUTCOME_0: ${{ steps.outputs-artifact-backend--build.outcome }}
-        ENACT_ARTIFACT_OUTCOME_1: ${{ steps.outputs-artifact-e2e--build-catalog-plugins.outcome }}
-        ENACT_ARTIFACT_OUTCOME_2: ${{ steps.outputs-artifact-frontend--build.outcome }}
+        ENACT_ARTIFACT_OUTCOME_1: ${{ steps.outputs-artifact-backend--build-cover.outcome }}
+        ENACT_ARTIFACT_OUTCOME_2: ${{ steps.outputs-artifact-e2e--build-catalog-plugins.outcome }}
+        ENACT_ARTIFACT_OUTCOME_3: ${{ steps.outputs-artifact-frontend--build.outcome }}
     - name: Require Built Outputs
       if: ${{ (toJson(matrix.output_keys) != 'null') && !steps.skip.outputs.hit && steps.outputs-host-recover.outputs.cache-hit != 'true' }}
       run: enact ci host-outputs require
@@ -988,7 +1012,7 @@ jobs:
         echo "::error::recording shard '$scope' succeeded but emitted neither a non-empty native footprint *.bin in .enact/state/cache/trace-reach.d/ nor ${RUNNER_TEMP:-}/enact-no-delta.json" >&2
         exit 1
       env:
-        ENACT_GATE_NON_RECORDING_SCOPES: backend-build backend-codegen backend-lint base-lint e2e feature-toggles frontend-build frontend-lint frontend-typecheck go-lint-config go-root grafana-alerting-lint grafana-alerting-typecheck grafana-api-clients-lint grafana-api-clients-typecheck grafana-data-lint grafana-data-typecheck grafana-e2e-selectors-lint grafana-e2e-selectors-typecheck grafana-eslint-plugin-lint grafana-eslint-plugin-typecheck grafana-flamegraph-lint grafana-flamegraph-typecheck grafana-i18n-lint grafana-i18n-typecheck grafana-o11y-ds-frontend-lint grafana-o11y-ds-frontend-typecheck grafana-openapi-lint grafana-plugin-compat-lint grafana-plugin-compat-typecheck grafana-plugin-configs grafana-plugins-grafana-azure-monitor-datasource-lint grafana-plugins-grafana-azure-monitor-datasource-typecheck grafana-plugins-grafana-testdata-datasource-lint grafana-plugins-grafana-testdata-datasource-typecheck grafana-plugins-graphite-lint grafana-plugins-graphite-typecheck grafana-runtime-lint grafana-runtime-typecheck grafana-schema grafana-sql-lint grafana-sql-typecheck grafana-test-utils-lint grafana-test-utils-typecheck grafana-ui-lint grafana-ui-typecheck js-lint-config js-root npm-packaging openapi-codegen repository themes-codegen
+        ENACT_GATE_NON_RECORDING_SCOPES: backend-build backend-build-cover backend-codegen backend-lint base-lint e2e feature-toggles frontend-build frontend-lint frontend-typecheck go-lint-config go-root grafana-alerting-lint grafana-alerting-typecheck grafana-api-clients-lint grafana-api-clients-typecheck grafana-data-lint grafana-data-typecheck grafana-e2e-selectors-lint grafana-e2e-selectors-typecheck grafana-eslint-plugin-lint grafana-eslint-plugin-typecheck grafana-flamegraph-lint grafana-flamegraph-typecheck grafana-i18n-lint grafana-i18n-typecheck grafana-o11y-ds-frontend-lint grafana-o11y-ds-frontend-typecheck grafana-openapi-lint grafana-plugin-compat-lint grafana-plugin-compat-typecheck grafana-plugin-configs grafana-plugins-grafana-azure-monitor-datasource-lint grafana-plugins-grafana-azure-monitor-datasource-typecheck grafana-plugins-grafana-testdata-datasource-lint grafana-plugins-grafana-testdata-datasource-typecheck grafana-plugins-graphite-lint grafana-plugins-graphite-typecheck grafana-runtime-lint grafana-runtime-typecheck grafana-schema grafana-sql-lint grafana-sql-typecheck grafana-test-utils-lint grafana-test-utils-typecheck grafana-ui-lint grafana-ui-typecheck js-lint-config js-root npm-packaging openapi-codegen repository themes-codegen
         ENACT_RECORDING_SCOPE: ${{ matrix.task_id }}
     - name: Diagnose Cgroup OOM on Failure
       if: ${{ (failure()) && !steps.skip.outputs.hit && steps.outputs-host-recover.outputs.cache-hit != 'true' }}
