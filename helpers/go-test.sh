@@ -20,20 +20,35 @@ set -euo pipefail
 source "$(dirname "${BASH_SOURCE[0]}")/lib.sh"
 source "$(dirname "${BASH_SOURCE[0]}")/flake-retry.sh"
 
-# Derive a cgroup-aware Go soft memory limit when running inside a memory-capped Linux container
-# without an explicit GOMEMLIMIT, so heavy Go integration binaries (e.g. pkg/tests/apis/iam/user)
-# and the Go linker collect garbage before tripping the container OOM killer.
-if [[ -z "${GOMEMLIMIT:-}" && -r /sys/fs/cgroup/memory.max ]]; then
-    cg_mem_max="$(cat /sys/fs/cgroup/memory.max 2>/dev/null || true)"
-    if [[ "${cg_mem_max}" =~ ^[0-9]+$ ]] && (( cg_mem_max >= 1073741824 )); then
-        # Leave extra headroom for mysqld/postgres when running DB-backed integration suites.
-        gomem_pct=75
-        if [[ "${1:-}" == "integration" && "${GRAFANA_TEST_DB:-sqlite}" != "sqlite" ]]; then
-            gomem_pct=62
-        fi
-        export GOMEMLIMIT="$(( cg_mem_max * gomem_pct / 100 / 1048576 ))MiB"
+# Never export a global GOMEMLIMIT into `go` / `go tool link` (linking Grafana's ~327 MB
+# integration binaries needs ~1.4-1.6 GiB live heap and enters a GC death spiral under tight
+# GOMEMLIMIT). Instead, capture any explicit caller override, unset global GOMEMLIMIT, and pass
+# per-worker `GOMEMLIMIT = (memory.max - 768 MiB) * 0.8 / workers` ONLY to `.test` binaries via
+# `go test -exec "env GOMEMLIMIT=..."` (and direct `env GOMEMLIMIT=...` for prebuilt monoliths).
+CALLER_GOMEMLIMIT="${GOMEMLIMIT:-}"
+unset GOMEMLIMIT
+
+detect_worker_gomemlimit() {
+    local workers="${1:-1}"
+    (( workers < 1 )) && workers=1
+    if [[ -n "${CALLER_GOMEMLIMIT}" ]]; then
+        echo "${CALLER_GOMEMLIMIT}"
+        return 0
     fi
-fi
+    if [[ -r /sys/fs/cgroup/memory.max ]]; then
+        local cg_mem_max
+        cg_mem_max="$(cat /sys/fs/cgroup/memory.max 2>/dev/null || true)"
+        if [[ "${cg_mem_max}" =~ ^[0-9]+$ ]] && (( cg_mem_max >= 1073741824 )); then
+            local reserve_bytes=$(( 768 * 1048576 ))
+            local avail_bytes=$(( cg_mem_max - reserve_bytes ))
+            (( avail_bytes < 536870912 )) && avail_bytes=536870912
+            local per_worker_mib=$(( avail_bytes * 80 / 100 / workers / 1048576 ))
+            (( per_worker_mib < 512 )) && per_worker_mib=512
+            echo "${per_worker_mib}MiB"
+            return 0
+        fi
+    fi
+}
 
 # Opt-in R2-backed GOCACHEPROG for GitHub-hosted runners only (never self-hosted, where
 # /cache/repo/go/build is already local & warmed; gated off by default until canary-proven).
@@ -472,7 +487,14 @@ case "${suite}" in
             exit $?
         fi
         worker_gmp="$(detect_worker_gomaxprocs "${db_workers}")"
-        echo "go-test.sh: running ${db} integration suite across ${db_workers} dynamic-queue DB worker(s) (${_total_units} unit(s), worker GOMAXPROCS=${worker_gmp})" >&2
+        worker_gomemlimit="$(detect_worker_gomemlimit "${db_workers}")"
+        go_exec_flag=()
+        bin_env_prefix=()
+        if [[ -n "${worker_gomemlimit}" ]]; then
+            go_exec_flag=(-exec "env GOMEMLIMIT=${worker_gomemlimit}")
+            bin_env_prefix=(env "GOMEMLIMIT=${worker_gomemlimit}")
+        fi
+        echo "go-test.sh: running ${db} integration suite across ${db_workers} dynamic-queue DB worker(s) (${_total_units} unit(s), worker GOMAXPROCS=${worker_gmp}, test GOMEMLIMIT=${worker_gomemlimit:-unset})" >&2
         multi_tmp="$(mktemp -d "${TMPDIR:-/tmp}/enact-db-workers.XXXXXX")"
         trap 'rm -rf "${multi_tmp}"' EXIT
         # Order known heaviest packages first (LPT) so they launch at t=0 instead of at the tail.
@@ -553,18 +575,18 @@ case "${suite}" in
                         item="${pkg_import}::${tname}"
                         u_fallback_pkg="${pkg_import}"
                         if [[ ${#go_json_flag[@]} -gt 0 ]]; then
-                            ( set -o pipefail; cd "${rel_dir}" && "${bin_path}" -test.v -test.count=1 -test.timeout=12m -test.run "^${tname}\$" -test.skip "${skip}" 9>&- 2>&1 | go tool test2json -t -p "${pkg_import}" ) >"${u_log}" || u_rc=$?
+                            ( set -o pipefail; cd "${rel_dir}" && ${bin_env_prefix[@]+"${bin_env_prefix[@]}"} "${bin_path}" -test.v -test.count=1 -test.timeout=12m -test.run "^${tname}\$" -test.skip "${skip}" 9>&- 2>&1 | go tool test2json -t -p "${pkg_import}" ) >"${u_log}" || u_rc=$?
                         else
-                            ( cd "${rel_dir}" && "${bin_path}" ${ENACT_TEST_VERBOSE:+-test.v} -test.count=1 -test.timeout=12m -test.run "^${tname}\$" -test.skip "${skip}" 9>&- ) >"${u_log}" 2>&1 || u_rc=$?
+                            ( cd "${rel_dir}" && ${bin_env_prefix[@]+"${bin_env_prefix[@]}"} "${bin_path}" ${ENACT_TEST_VERBOSE:+-test.v} -test.count=1 -test.timeout=12m -test.run "^${tname}\$" -test.skip "${skip}" 9>&- ) >"${u_log}" 2>&1 || u_rc=$?
                         fi
                     elif [[ "${kind}" == W ]]; then
                         item="${rest}"
                         u_fallback_pkg="${item}"
-                        go test -vet=off -count=1 -p=1 ${go_json_flag[@]+"${go_json_flag[@]}"} ${ENACT_TEST_VERBOSE:+-v} -timeout=12m -run '^TestIntegration' -skip "${skip}" "${item}" 9>&- >"${u_log}" 2>&1 || u_rc=$?
+                        go test -vet=off -count=1 -p=1 ${go_exec_flag[@]+"${go_exec_flag[@]}"} ${go_json_flag[@]+"${go_json_flag[@]}"} ${ENACT_TEST_VERBOSE:+-v} -timeout=12m -run '^TestIntegration' -skip "${skip}" "${item}" 9>&- >"${u_log}" 2>&1 || u_rc=$?
                     else
                         item="${rest}"
                         u_fallback_pkg="${item}"
-                        run_named_chunks "9" go test -vet=off -count=1 -p=1 ${go_json_flag[@]+"${go_json_flag[@]}"} ${ENACT_TEST_VERBOSE:+-v} -timeout=12m -skip "${skip}" -- "${item}" >"${u_log}" 2>&1 || u_rc=$?
+                        run_named_chunks "9" go test -vet=off -count=1 -p=1 ${go_exec_flag[@]+"${go_exec_flag[@]}"} ${go_json_flag[@]+"${go_json_flag[@]}"} ${ENACT_TEST_VERBOSE:+-v} -timeout=12m -skip "${skip}" -- "${item}" >"${u_log}" 2>&1 || u_rc=$?
                     fi
                     cat "${u_log}"
                     if (( u_rc != 0 )); then
@@ -577,12 +599,12 @@ case "${suite}" in
                                 r_rc=0
                                 if [[ "${kind}" == T ]]; then
                                     if [[ ${#go_json_flag[@]} -gt 0 ]]; then
-                                        ( set -o pipefail; cd "${rel_dir}" && "${bin_path}" -test.v -test.count=1 -test.timeout=12m -test.run "^${r_tname}\$" -test.skip "${skip}" 9>&- 2>&1 | go tool test2json -t -p "${r_pkg}" ) || r_rc=$?
+                                        ( set -o pipefail; cd "${rel_dir}" && ${bin_env_prefix[@]+"${bin_env_prefix[@]}"} "${bin_path}" -test.v -test.count=1 -test.timeout=12m -test.run "^${r_tname}\$" -test.skip "${skip}" 9>&- 2>&1 | go tool test2json -t -p "${r_pkg}" ) || r_rc=$?
                                     else
-                                        ( cd "${rel_dir}" && "${bin_path}" ${ENACT_TEST_VERBOSE:+-test.v} -test.count=1 -test.timeout=12m -test.run "^${r_tname}\$" -test.skip "${skip}" 9>&- ) || r_rc=$?
+                                        ( cd "${rel_dir}" && ${bin_env_prefix[@]+"${bin_env_prefix[@]}"} "${bin_path}" ${ENACT_TEST_VERBOSE:+-test.v} -test.count=1 -test.timeout=12m -test.run "^${r_tname}\$" -test.skip "${skip}" 9>&- ) || r_rc=$?
                                     fi
                                 else
-                                    go test -vet=off -count=1 -p=1 ${go_json_flag[@]+"${go_json_flag[@]}"} ${ENACT_TEST_VERBOSE:+-v} -timeout=12m -run "^${r_tname}\$" -skip "${skip}" "${r_pkg}" 9>&- || r_rc=$?
+                                    go test -vet=off -count=1 -p=1 ${go_exec_flag[@]+"${go_exec_flag[@]}"} ${go_json_flag[@]+"${go_json_flag[@]}"} ${ENACT_TEST_VERBOSE:+-v} -timeout=12m -run "^${r_tname}\$" -skip "${skip}" "${r_pkg}" 9>&- || r_rc=$?
                                 fi
                                 r_end="$(date +%s)"
                                 if (( r_rc == 0 )); then
