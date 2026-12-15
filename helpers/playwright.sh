@@ -279,6 +279,279 @@ if check_direct_playwright; then
 fi
 log_phase install_check done "prepared=${ENACT_PREPARED:-none} modules_yaml=${modules_yaml} mode=${playwright_mode} reason=${playwright_reason}"
 
+run_playwright_cmd() {
+    if [[ "${playwright_mode}" == "direct" ]]; then
+        # Use the staged root Playwright binary directly so pnpm never triggers a
+        # redundant workspace install when node_modules is already linked.
+        PATH="${PWD}/node_modules/.bin:${PATH}" \
+            NODE_OPTIONS="${NODE_OPTIONS:+$NODE_OPTIONS }-C @grafana-app/source" \
+            ./node_modules/.bin/playwright "$@"
+    else
+        NODE_OPTIONS="${NODE_OPTIONS:+$NODE_OPTIONS }-C @grafana-app/source" \
+            pnpm exec playwright "$@"
+    fi
+}
+
+# Opt-in incremental per-shard E2E Go-coverage recording (`enact ci e2e-cover plan-owed` + `record-delta`).
+# Runs ONLY 1–2 owed specs per shard (<= 10% cap) serially against a dedicated `-cover` server with
+# isolated GOCOVERDIR + explicit boot baseline, writing compact `*.e2e-cover-delta.json` artifacts
+# under `.enact/state/diagnostics/grafana-e2e/cover-deltas/` (ZERO stdout base64 dumps).
+# Remaining ~90% of shard specs continue through the normal batched `playwright.sh` path untouched.
+is_truthy_env() {
+    case "$(printf '%s' "${1:-}" | tr '[:upper:]' '[:lower:]')" in
+        1|true|yes) return 0 ;;
+        *) return 1 ;;
+    esac
+}
+
+run_owed_cover_recording() {
+    local rev coverpkg goos goarch go_ver map_path candidate
+    rev="${GITHUB_SHA:-$(git rev-parse HEAD 2>/dev/null || echo unknown)}"
+    coverpkg="${ENACT_E2E_COVERPKG:-./pkg/...,./apps/...}"
+    goos="$(go env GOOS)"
+    goarch="$(go env GOARCH)"
+    go_ver="$(go env GOVERSION 2>/dev/null || echo go-unknown)"
+
+    local shard_specs_file="${work}/e2e-cover-shard-specs.txt"
+    local owed_specs_file="${work}/e2e-cover-owed-specs.txt"
+    local normal_specs_file="${work}/e2e-cover-normal-specs.txt"
+    printf '%s\n' "${targets[@]}" > "${shard_specs_file}"
+
+    map_path=""
+    if [[ "${GITHUB_ACTIONS:-}" == "true" ]]; then
+        if [[ -n "${ENACT_E2E_COVER_MAP:-}" && -f "${ENACT_E2E_COVER_MAP}" ]]; then
+            map_path="${ENACT_E2E_COVER_MAP}"
+        else
+            local base_url="${ENACT_CACHE_PUBLIC_URL:-https://grafana-cache.tonky.dev}"
+            local branch="${ENACT_E2E_COVER_BRANCH:-enact}"
+            base_url="${base_url%/}"
+            local ptr_file="${work}/e2e-cover-pointer.json"
+            local r2_map_file="${work}/e2e-cover-r2-map.json"
+            if curl -fsSL --connect-timeout 3 --max-time 10 "${base_url}/e2e-cover/v1/pointers/${branch}.json" -o "${ptr_file}" 2>/dev/null; then
+                local map_key expected_digest actual_digest
+                map_key="$(python3 -c 'import json,sys; d=json.load(open(sys.argv[1])); print(d.get("map_key",""))' "${ptr_file}" 2>/dev/null || true)"
+                expected_digest="$(python3 -c 'import json,sys; d=json.load(open(sys.argv[1])); print(d.get("map_digest",""))' "${ptr_file}" 2>/dev/null || true)"
+                if [[ -n "${map_key}" && -n "${expected_digest}" ]] && curl -fsSL --connect-timeout 3 --max-time 20 "${base_url}/${map_key#/}" -o "${r2_map_file}" 2>/dev/null; then
+                    actual_digest="$(python3 -c 'import hashlib,sys; print(hashlib.sha256(open(sys.argv[1],"rb").read()).hexdigest())' "${r2_map_file}")"
+                    if [[ "${actual_digest}" == "${expected_digest}" ]]; then
+                        map_path="${r2_map_file}"
+                    else
+                        echo "playwright.sh: [e2e-cover] R2 map SHA-256 mismatch (got=${actual_digest} want=${expected_digest}); treating as cold" >&2
+                        rm -f "${r2_map_file}"
+                    fi
+                fi
+            fi
+        fi
+    else
+        for candidate in \
+            "${ENACT_E2E_COVER_MAP:-}" \
+            ".enact/state/e2e-cover/map.json" \
+            "${HOME}/.cache/enact-lab/grafana-e2e-cover-map.json"
+        do
+            if [[ -n "${candidate}" && -f "${candidate}" ]]; then
+                map_path="${candidate}"
+                break
+            fi
+        done
+    fi
+
+    local plan_cmd=(
+        enact ci e2e-cover plan-owed
+        --shard-specs-file "${shard_specs_file}"
+        --revision "${rev}"
+        --max-fraction "${ENACT_E2E_COVER_MAX_FRACTION:-0.10}"
+        --max-per-shard "${ENACT_E2E_COVER_MAX_PER_SHARD:-2}"
+        --owed-out "${owed_specs_file}"
+        --normal-out "${normal_specs_file}"
+    )
+    if [[ -n "${map_path}" ]]; then
+        plan_cmd+=(--map "${map_path}")
+    fi
+
+    if ! "${plan_cmd[@]}"; then
+        echo "playwright.sh: [e2e-cover] plan-owed failed; continuing with normal execution" >&2
+        return 0
+    fi
+
+    local owed_specs=()
+    local line
+    while IFS= read -r line; do
+        [[ -n "${line}" ]] && owed_specs+=("${line}")
+    done < "${owed_specs_file}"
+
+    if [[ ${#owed_specs[@]} -eq 0 ]]; then
+        log_phase e2e_cover_record skipped "reason=no_owed_specs"
+        return 0
+    fi
+
+    if [[ "${built_verified}" -eq 0 ]]; then
+        require_built
+        built_verified=1
+    fi
+
+    # Reuse pre-built `./bin/grafana-cover` from `backend:build` outputs (0s extra cost per shard),
+    # falling back to building it locally with exact Makefile ldflags only if absent.
+    local cover_bin="./bin/grafana-cover"
+    if [[ ! -x "${cover_bin}" ]]; then
+        cover_bin="./bin/${goos}/${goarch}/grafana-cover"
+        if [[ ! -x "${cover_bin}" ]]; then
+            local b0 b1
+            b0="$(date +%s)"
+            log_phase e2e_cover_build start "coverpkg=${coverpkg}"
+            helpers/e2e-build-cover.sh "${cover_bin}"
+            b1="$(date +%s)"
+            log_phase e2e_cover_build done "duration_s=$((b1 - b0))"
+        fi
+    else
+        log_phase e2e_cover_build skipped "reason=prebuilt_backend_output"
+    fi
+
+    local orig_bin_backup="${work}/orig-grafana-bin"
+    cp -p ./bin/grafana "${orig_bin_backup}"
+    restore_normal_bin() {
+        if [[ -f "${orig_bin_backup}" ]]; then
+            mv -f "${orig_bin_backup}" ./bin/grafana 2>/dev/null || true
+        fi
+    }
+
+    local cover_rundir="" cover_wrapper_pid=""
+    start_cover_server() {
+        local label="$1" covdir="$2" port="$3"
+        cover_rundir=".enact/state/grafana-e2e/cover-${shard_index}-${label}-$$"
+        rm -rf "${cover_rundir}"
+        mkdir -p "${covdir}" "$(dirname "${cover_rundir}")"
+        DOCKER_HOST="unix://${work}/no-docker.sock" \
+            GOCOVERDIR="${covdir}" \
+            PORT="${port}" \
+            GF_SERVER_HTTP_PORT="${port}" \
+            GF_SERVER_ROOT_URL="http://127.0.0.1:${port}/" \
+            RUNDIR="${cover_rundir}" \
+            ./scripts/grafana-server/start-server >"${work}/cover-server-${label}.log" 2>&1 &
+        cover_wrapper_pid=$!
+        local deadline=$(( $(date +%s) + ${ENACT_GRAFANA_READY_TIMEOUT_S:-90} ))
+        while [[ "$(date +%s)" -lt "${deadline}" ]]; do
+            if ! kill -0 "${cover_wrapper_pid}" 2>/dev/null; then
+                tail -n 40 "${work}/cover-server-${label}.log" >&2 || true
+                return 1
+            fi
+            if curl -fsS --connect-timeout 2 --max-time 2 "http://127.0.0.1:${port}/api/health" >/dev/null 2>&1; then
+                return 0
+            fi
+            sleep 1
+        done
+        tail -n 40 "${work}/cover-server-${label}.log" >&2 || true
+        return 1
+    }
+
+    stop_and_flush_cover_server() {
+        local gpid=""
+        if [[ -n "${cover_rundir}" && -f "${cover_rundir}/pid" ]]; then
+            gpid="$(cat "${cover_rundir}/pid" 2>/dev/null || true)"
+        fi
+        if [[ -n "${gpid}" ]]; then
+            kill -TERM "${gpid}" 2>/dev/null || true
+            local i
+            for i in $(seq 1 30); do
+                kill -0 "${gpid}" 2>/dev/null || break
+                sleep 1
+            done
+            kill -0 "${gpid}" 2>/dev/null && kill -KILL "${gpid}" 2>/dev/null || true
+        fi
+        if [[ -n "${cover_wrapper_pid}" ]]; then
+            kill -TERM "${cover_wrapper_pid}" 2>/dev/null || true
+            wait "${cover_wrapper_pid}" 2>/dev/null || true
+            cover_wrapper_pid=""
+        fi
+        [[ -n "${cover_rundir}" ]] && rm -rf "${cover_rundir}" || true
+        cover_rundir=""
+    }
+
+    cp -f "${cover_bin}" ./bin/grafana
+
+    # 1. Capture explicit boot-only baseline GOCOVERDIR.
+    local boot_cov="${work}/e2e-cover-boot"
+    local boot_port
+    boot_port="$(allocate_port)"
+    log_phase e2e_cover_boot start "port=${boot_port}"
+    if ! start_cover_server boot "${boot_cov}" "${boot_port}"; then
+        stop_and_flush_cover_server
+        restore_normal_bin
+        echo "playwright.sh: [e2e-cover] boot server failed to start" >&2
+        return 1
+    fi
+    stop_and_flush_cover_server
+    log_phase e2e_cover_boot done
+
+    # 2. Run each owed spec serially with isolated GOCOVERDIR + record-delta.
+    local delta_dir=".enact/state/diagnostics/grafana-e2e/cover-deltas"
+    mkdir -p "${delta_dir}"
+    local idx=0 spec scov sport s0 s1 s_rc s_status delta_out
+    owed_rc=0
+    for spec in "${owed_specs[@]}"; do
+        idx=$((idx + 1))
+        scov="${work}/e2e-cover-spec-${idx}"
+        sport="$(allocate_port)"
+        s0="$(date +%s)"
+        log_phase e2e_cover_spec start "idx=${idx}/${#owed_specs[@]} spec=${spec} port=${sport}"
+        if ! start_cover_server "spec-${idx}" "${scov}" "${sport}"; then
+            stop_and_flush_cover_server
+            restore_normal_bin
+            return 1
+        fi
+        s_rc=0
+        GRAFANA_URL="http://127.0.0.1:${sport}" PLAYWRIGHT_WORKERS=1 \
+            run_playwright_cmd test --grep-invert @cloud-plugins --reporter=list --workers=1 \
+                "--output=${work}/owed-${idx}-results" "${spec}" || s_rc=$?
+        stop_and_flush_cover_server
+        s1="$(date +%s)"
+        if [[ "${s_rc}" -eq 0 ]]; then
+            s_status="ok"
+            rm -rf "${work}/owed-${idx}-results"
+        else
+            s_status="exit_${s_rc}"
+            (( owed_rc == 0 )) && owed_rc="${s_rc}"
+            mkdir -p "${work}/results/owed-${idx}"
+            if [[ -d "${work}/owed-${idx}-results" ]]; then
+                mv "${work}/owed-${idx}-results"/* "${work}/results/owed-${idx}/" 2>/dev/null || true
+                rm -rf "${work}/owed-${idx}-results"
+            fi
+        fi
+        delta_out="${delta_dir}/shard-${shard_index}-spec-${idx}.e2e-cover-delta.json"
+        enact ci e2e-cover record-delta \
+            --cov-dir "${scov}" \
+            --boot-cov-dir "${boot_cov}" \
+            --spec "${spec}" \
+            --out "${delta_out}" \
+            --module-prefix "github.com/grafana/grafana/" \
+            --revision "${rev}" \
+            --coverpkg "${coverpkg}" \
+            --build-identity "${goos}-${goarch}-${go_ver}" \
+            --shard-id "shard-${shard_index}-of-${shard_total}" \
+            --producing-job "${GITHUB_JOB:-e2e:test}" \
+            --run-id "${GITHUB_RUN_ID:-0}" \
+            --run-attempt "${GITHUB_RUN_ATTEMPT:-1}" \
+            --duration-s "$((s1 - s0))" \
+            --status "${s_status}" || echo "playwright.sh: [e2e-cover] record-delta failed for ${spec}" >&2
+        log_phase e2e_cover_spec done "idx=${idx}/${#owed_specs[@]} spec=${spec} status=${s_status} duration_s=$((s1 - s0))"
+    done
+
+    restore_normal_bin
+
+    # 3. Replace targets with remaining normal specs (zero `-cover` overhead).
+    targets=()
+    while IFS= read -r line; do
+        [[ -n "${line}" ]] && targets+=("${line}")
+    done < "${normal_specs_file}"
+    if [[ ${#targets[@]} -eq 0 ]]; then
+        exit "${owed_rc}"
+    fi
+}
+
+owed_rc=0
+if is_truthy_env "${ENACT_E2E_COVER_RECORD:-}" && [[ "${GITHUB_ACTIONS:-}" == "true" || "${ENACT_E2E_COVER_RECORD_LOCAL:-}" == "1" ]] && [[ ${#targets[@]} -gt 0 && "${all_unauthenticated}" -eq 0 ]]; then
+    run_owed_cover_recording
+fi
+
 if [[ -z "${GRAFANA_URL:-}" ]]; then
     if [[ "${all_unauthenticated}" -eq 1 || "${GRAFANA_E2E_SKIP_SERVER:-}" == "1" ]]; then
         export GRAFANA_URL="http://127.0.0.1:3001"
@@ -342,19 +615,6 @@ fi
 if [[ "${all_unauthenticated}" -eq 1 ]]; then
     base_args+=(--project=unauthenticated)
 fi
-
-run_playwright_cmd() {
-    if [[ "${playwright_mode}" == "direct" ]]; then
-        # Use the staged root Playwright binary directly so pnpm never triggers a
-        # redundant workspace install when node_modules is already linked.
-        PATH="${PWD}/node_modules/.bin:${PATH}" \
-            NODE_OPTIONS="${NODE_OPTIONS:+$NODE_OPTIONS }-C @grafana-app/source" \
-            ./node_modules/.bin/playwright "$@"
-    else
-        NODE_OPTIONS="${NODE_OPTIONS:+$NODE_OPTIONS }-C @grafana-app/source" \
-            pnpm exec playwright "$@"
-    fi
-}
 
 # Authenticated shards share one playwright/.auth/<user>.json storageState per Playwright
 # invocation. Grafana's default token_rotation_interval_minutes is 10m; once a long shard
@@ -497,5 +757,8 @@ else
     done
 fi
 pw_end="$(date +%s)"
+if [[ "${pw_rc}" -eq 0 && "${owed_rc}" -ne 0 ]]; then
+    pw_rc="${owed_rc}"
+fi
 log_phase playwright_test done "mode=${playwright_mode} status=${pw_rc} batches=${batch_count} auth_refreshes=${batch_count} duration_s=$((pw_end - pw_start))"
 exit "${pw_rc}"

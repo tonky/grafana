@@ -59,6 +59,7 @@ permissions:
 env:
   ACTIONS_ALLOW_USE_UNSECURE_NODE_VERSION: "true"
   COREPACK_ENABLE_DOWNLOAD_PROMPT: "0"
+  ENACT_CACHE_PUBLIC_URL: https://grafana-cache.tonky.dev
   ENACT_CONE_0: |-
     .air.toml
     .citools
@@ -152,6 +153,7 @@ env:
     scripts/modowners
     scripts/openapi3
     tools
+  ENACT_E2E_GO_TIA_DISABLE: ${{ vars.ENACT_E2E_GO_TIA_DISABLE || '' }}
   ENACT_PR_PASS_REUSE: "on"
   ENACT_REMOTE_SAVE_EVENT: ${{ github.event_name == 'push' || github.event_name == 'workflow_dispatch' }}
   ENACT_SAVE_EVENT: ${{ github.event_name == 'push' || github.event_name == 'pull_request' || github.event_name == 'workflow_dispatch' }}
@@ -1719,7 +1721,7 @@ jobs:
         AWS_SECRET_ACCESS_KEY: ${{ secrets.R2_READ_SECRET_ACCESS_KEY || env.R2_READ_SECRET_ACCESS_KEY }}
         ENACT_CACHE_S3_ENDPOINT: ${{ secrets.R2_ENDPOINT || env.R2_ENDPOINT }}
         ENACT_CACHE_WRITE: read_only
-        ENACT_OUTPUTS_PRODUCER_SPECS: "[{\"component\":\"backend\",\"job\":\"build\",\"slug\":\"backend--build\",\"arch_independent\":false,\"runs_on\":[\"ubuntu-26.04\"],\"output_paths\":\"bin/grafana\\n.enact/state/outputs/backend--build.key\\n.enact/state/outputs/backend--build.manifest-v1.json\",\"environment_file\":\".enact/env/go/enve.cue\",\"is_go\":true},{\"component\":\"e2e\",\"job\":\"build-catalog-plugins\",\"slug\":\"e2e--build-catalog-plugins\",\"arch_independent\":false,\"runs_on\":[\"ubuntu-26.04\"],\"output_paths\":\"e2e-playwright/test-plugins/*/dist\\ndata/plugins-bundled\\n.enact/state/outputs/e2e--build-catalog-plugins.key\\n.enact/state/outputs/e2e--build-catalog-plugins.manifest-v1.json\",\"environment_file\":\".enact/env/go-js/enve.cue\",\"is_go\":false},{\"component\":\"frontend\",\"job\":\"build\",\"slug\":\"frontend--build\",\"arch_independent\":false,\"runs_on\":[\"ubuntu-26.04\"],\"output_paths\":\"public/build\\npublic/build-swagger\\npublic/app/plugins/datasource/*/dist\\n.enact/state/outputs/frontend--build.key\\n.enact/state/outputs/frontend--build.manifest-v1.json\",\"environment_file\":\".enact/env/js/enve.cue\",\"is_go\":false}]"
+        ENACT_OUTPUTS_PRODUCER_SPECS: "[{\"component\":\"backend\",\"job\":\"build\",\"slug\":\"backend--build\",\"arch_independent\":false,\"runs_on\":[\"ubuntu-26.04\"],\"output_paths\":\"bin/grafana\\nbin/grafana-cover\\n.enact/state/outputs/backend--build.key\\n.enact/state/outputs/backend--build.manifest-v1.json\",\"environment_file\":\".enact/env/go/enve.cue\",\"is_go\":true},{\"component\":\"e2e\",\"job\":\"build-catalog-plugins\",\"slug\":\"e2e--build-catalog-plugins\",\"arch_independent\":false,\"runs_on\":[\"ubuntu-26.04\"],\"output_paths\":\"e2e-playwright/test-plugins/*/dist\\ndata/plugins-bundled\\n.enact/state/outputs/e2e--build-catalog-plugins.key\\n.enact/state/outputs/e2e--build-catalog-plugins.manifest-v1.json\",\"environment_file\":\".enact/env/go-js/enve.cue\",\"is_go\":false},{\"component\":\"frontend\",\"job\":\"build\",\"slug\":\"frontend--build\",\"arch_independent\":false,\"runs_on\":[\"ubuntu-26.04\"],\"output_paths\":\"public/build\\npublic/build-swagger\\npublic/app/plugins/datasource/*/dist\\n.enact/state/outputs/frontend--build.key\\n.enact/state/outputs/frontend--build.manifest-v1.json\",\"environment_file\":\".enact/env/js/enve.cue\",\"is_go\":false}]"
         ENACT_OUTPUTS_PUBLISHER_RECORDS: ${{ vars.ENACT_OUTPUTS_PUBLISHER_RECORDS }}
         ENACT_OUTPUTS_REMOTE_PUBLIC_URL: https://grafana-cache.tonky.dev
         ENACT_PIPELINE_CUE: .enact
@@ -3003,9 +3005,11 @@ jobs:
           .enact/env/e2e
           helpers/playwright.sh
           helpers/e2e-build.sh
+          helpers/e2e-build-cover.sh
           helpers/e2e-build-plugins.sh
           helpers/e2e-cover-shadow.sh
           helpers/e2e-cover-shadow.py
+          helpers/e2e-cover-select.sh
           docs/sources/visualizations/panels-visualizations/query-transform-data/transform-data/index.md
           pkg/services/featuremgmt
           public/app
@@ -3385,9 +3389,11 @@ jobs:
           .enact/env/e2e
           helpers/playwright.sh
           helpers/e2e-build.sh
+          helpers/e2e-build-cover.sh
           helpers/e2e-build-plugins.sh
           helpers/e2e-cover-shadow.sh
           helpers/e2e-cover-shadow.py
+          helpers/e2e-cover-select.sh
           docs/sources/visualizations/panels-visualizations/query-transform-data/transform-data/index.md
           pkg/services/featuremgmt
           public/app

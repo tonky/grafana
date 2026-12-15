@@ -59,6 +59,8 @@ permissions:
 env:
   ACTIONS_ALLOW_USE_UNSECURE_NODE_VERSION: "true"
   COREPACK_ENABLE_DOWNLOAD_PROMPT: "0"
+  ENACT_CACHE_PUBLIC_URL: https://grafana-cache.tonky.dev
+  ENACT_E2E_GO_TIA_DISABLE: ${{ vars.ENACT_E2E_GO_TIA_DISABLE || '' }}
   ENACT_PR_PASS_REUSE: "on"
   ENACT_REMOTE_SAVE_EVENT: ${{ github.event_name == 'push' || github.event_name == 'workflow_dispatch' }}
   ENACT_SAVE_EVENT: ${{ github.event_name == 'push' || github.event_name == 'pull_request' || github.event_name == 'workflow_dispatch' }}
@@ -341,7 +343,7 @@ jobs:
       if: ${{ (toJson(matrix.output_keys) != 'null') && !steps.skip.outputs.hit && steps.outputs-host-recover.outputs.cache-hit != 'true' }}
       run: |-
         cat > "$ENACT_OUTPUTS_PRODUCERS_FILE" <<'PRODUCERS_JSON'
-        {"backend--build":{"job":"backend:build","paths":"bin/grafana\n.enact/state/outputs/backend--build.key\n.enact/state/outputs/backend--build.manifest-v1.json"},"e2e--build-catalog-plugins":{"job":"e2e:build-catalog-plugins","paths":"e2e-playwright/test-plugins/*/dist\ndata/plugins-bundled\n.enact/state/outputs/e2e--build-catalog-plugins.key\n.enact/state/outputs/e2e--build-catalog-plugins.manifest-v1.json"},"frontend--build":{"job":"frontend:build","paths":"public/build\npublic/build-swagger\npublic/app/plugins/datasource/*/dist\n.enact/state/outputs/frontend--build.key\n.enact/state/outputs/frontend--build.manifest-v1.json"}}
+        {"backend--build":{"job":"backend:build","paths":"bin/grafana\nbin/grafana-cover\n.enact/state/outputs/backend--build.key\n.enact/state/outputs/backend--build.manifest-v1.json"},"e2e--build-catalog-plugins":{"job":"e2e:build-catalog-plugins","paths":"e2e-playwright/test-plugins/*/dist\ndata/plugins-bundled\n.enact/state/outputs/e2e--build-catalog-plugins.key\n.enact/state/outputs/e2e--build-catalog-plugins.manifest-v1.json"},"frontend--build":{"job":"frontend:build","paths":"public/build\npublic/build-swagger\npublic/app/plugins/datasource/*/dist\n.enact/state/outputs/frontend--build.key\n.enact/state/outputs/frontend--build.manifest-v1.json"}}
         PRODUCERS_JSON
       env:
         ENACT_OUTPUTS_PRODUCERS_FILE: ${{ runner.temp }}/enact-outputs-producers.json
@@ -516,6 +518,7 @@ jobs:
           key: enact-outputs-backend--build-${{ runner.os }}-${{ runner.arch }}-${{ matrix.output_keys['backend--build'] }}
           path: |-
             bin/grafana
+            bin/grafana-cover
             .enact/state/outputs/backend--build.key
             .enact/state/outputs/backend--build.manifest-v1.json
       - name: Restore Built Outputs (e2e:build-catalog-plugins)
@@ -1073,6 +1076,7 @@ jobs:
             .enact/state/runs/*/services/*.log
             .enact/state/diagnostics/grafana-e2e/*/results/**
             .enact/state/diagnostics/grafana-e2e/*/grafana-server.log
+            .enact/state/diagnostics/grafana-e2e/cover-deltas/*.e2e-cover-delta.json
           retention-days: "1"
       - name: Upload Recorded Footprints
         if: ${{ (success() && (github.event_name == 'push' && github.ref_name == github.event.repository.default_branch || github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository && github.head_ref != github.event.repository.default_branch || github.event_name == 'workflow_dispatch' && inputs.warm_reach == 'true' && inputs.control_pin_required != 'true' && github.ref_name == github.event.repository.default_branch)) && !steps.skip.outputs.hit && steps.outputs-host-recover.outputs.cache-hit != 'true' }}
