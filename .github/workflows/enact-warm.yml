@@ -4077,6 +4077,11 @@ jobs:
           first_err="$(head -n 1 "$err_file")"
         fi
         echo "::warning::Warm missing-outputs cache restore failed (go_mod_r2_pack=${{ steps.go_mod_r2_pack.outcome }}, go_mod_r2_pack_export=${{ steps.go_mod_r2_pack_export.outcome }}, go_cacheprog_probe=${{ steps.go_cacheprog_probe.outcome }}, go_cacheprog_packs_stage=${{ steps.go_cacheprog_packs_stage.outcome }}, go_cacheprog_verify=${{ steps.go_cacheprog_verify.outcome }}, go_cacheprog_packs=${{ steps.go_cacheprog_packs.outcome }}): ${first_err:-see failed restore step logs}"
+    - name: Install Project Dependencies
+      if: ${{ (matrix.component == 'e2e' || matrix.component == 'frontend') && hashFiles('package.json') != '' }}
+      run: enact ci deps install node --manager pnpm
+      env:
+        ENACT_ENVIRONMENT_FILE: .enact/env/js/enve.cue
     - name: Build Missing Output Producer
       run: enact run --pipeline .enact --all --no-cache -c "$ENACT_OUTPUT_TARGET_SCOPE"
       env:
