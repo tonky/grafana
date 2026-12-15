@@ -1,0 +1,153 @@
+name: enact-e2e-nightly-audit
+
+on:
+  schedule:
+    # Daily 04:00 UTC (staggered after 03:30 UTC enact-warm.yml).
+    - cron: '0 4 * * *'
+  workflow_dispatch:
+    inputs:
+      lookback_hours:
+        description: "Hours of merged enact PRs to cross-reference against full E2E"
+        required: false
+        default: "24"
+        type: string
+      dispatch_full_e2e:
+        description: "Dispatch ci.yml full E2E audit on enact HEAD"
+        required: false
+        default: true
+        type: boolean
+
+concurrency:
+  group: enact-e2e-nightly-audit-${{ github.ref }}
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+  actions: write
+
+jobs:
+  nightly-e2e-audit:
+    name: Nightly Full-E2E Recall Audit
+    runs-on: ubuntu-26.04
+    timeout-minutes: 30
+    env:
+      ENACT_BIN_TAG: enact-bin-868e3b22d687e616-cb-e21ae1a1dc65
+      ENACT_BIN_SHA256: f64276ce73a675debb9b590fe1c7fd4f62117c0267d6cc04e0ef249e9af57417
+      ENACT_CACHE_PUBLIC_URL: https://grafana-cache.tonky.dev
+      LOOKBACK_HOURS: ${{ inputs.lookback_hours || '24' }}
+      DISPATCH_FULL_E2E: ${{ github.event_name == 'workflow_dispatch' && (inputs.dispatch_full_e2e && 'true' || 'false') || 'true' }}
+    steps:
+      - name: Checkout enact HEAD
+        uses: actions/checkout@de0fac2e4500dabe0009e67214ff5f5447ce83dd # v6.0.2
+        with:
+          ref: enact
+          fetch-depth: 50
+
+      - name: Fetch and verify enact binary
+        run: |
+          set -euo pipefail
+          mkdir -p "$RUNNER_TEMP/enact-bin"
+          base="https://github.com/${GITHUB_REPOSITORY}/releases/download/${ENACT_BIN_TAG}"
+          curl -fsSL --retry 4 --retry-all-errors --retry-delay 2 --connect-timeout 20 --max-time 120 \
+            "$base/enact-linux-x86_64" -o "$RUNNER_TEMP/enact-bin/enact"
+          printf '%s  %s\n' "${ENACT_BIN_SHA256}" "$RUNNER_TEMP/enact-bin/enact" | sha256sum -c -
+          chmod +x "$RUNNER_TEMP/enact-bin/enact"
+          echo "$RUNNER_TEMP/enact-bin" >> "$GITHUB_PATH"
+
+      - name: Cross-reference last 24h merged PR pruned sets and live R2 map freshness
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          mkdir -p "$RUNNER_TEMP/nightly-audit"
+          python3 - "$RUNNER_TEMP/nightly-audit/pruned-ledger.json" "$LOOKBACK_HOURS" "$GITHUB_REPOSITORY" <<'PY'
+          import datetime, json, os, subprocess, sys, urllib.request
+
+          out_path, hours_s, repo = sys.argv[1:4]
+          hours = max(1, int(hours_s))
+          cutoff = datetime.datetime.now(datetime.timezone.utc) - datetime.timedelta(hours=hours)
+
+          # Inspect live R2 pointer + freshness.
+          ptr_url = os.environ["ENACT_CACHE_PUBLIC_URL"].rstrip("/") + "/e2e-cover/v1/pointers/enact.json"
+          ptr = json.loads(urllib.request.urlopen(ptr_url, timeout=15).read().decode("utf-8"))
+
+          # Fetch recently merged PRs targeting enact.
+          raw_prs = subprocess.check_output(
+              ["gh", "api", "--paginate", f"repos/{repo}/pulls?state=closed&base=enact&sort=updated&direction=desc&per_page=30"],
+              text=True,
+          )
+          prs = []
+          for pr in json.loads(raw_prs):
+              merged_at = pr.get("merged_at")
+              if not merged_at:
+                  continue
+              dt = datetime.datetime.fromisoformat(merged_at.replace("Z", "+00:00"))
+              if dt < cutoff:
+                  continue
+              num = pr["number"]
+              files_json = subprocess.check_output(
+                  ["gh", "api", "--paginate", f"repos/{repo}/pulls/{num}/files?per_page=100"],
+                  text=True,
+              )
+              go_files = [
+                  f["filename"]
+                  for f in json.loads(files_json)
+                  if f["filename"].endswith(".go") and not f["filename"].endswith("_test.go")
+                  and (f["filename"].startswith("pkg/") or f["filename"].startswith("apps/"))
+              ]
+              if not go_files:
+                  continue
+              proc = subprocess.run(
+                  ["bash", "helpers/e2e-cover-select.sh", *go_files],
+                  capture_output=True,
+                  text=True,
+              )
+              selected = [l.strip() for l in proc.stdout.splitlines() if l.strip()]
+              prs.append({
+                  "pr": num,
+                  "title": pr.get("title", ""),
+                  "merged_at": merged_at,
+                  "merge_commit_sha": pr.get("merge_commit_sha"),
+                  "go_files": go_files,
+                  "selected_count": len(selected),
+                  "selector_stderr": proc.stderr.strip().splitlines()[-1] if proc.stderr.strip() else "",
+                  "selected_specs": selected,
+              })
+
+          report = {
+              "generated_at": datetime.datetime.now(datetime.timezone.utc).isoformat(),
+              "lookback_hours": hours,
+              "pointer": ptr,
+              "merged_go_prs": prs,
+          }
+          with open(out_path, "w", encoding="utf-8") as fh:
+              json.dump(report, fh, indent=2)
+          summary = os.environ.get("GITHUB_STEP_SUMMARY")
+          if summary:
+              with open(summary, "a", encoding="utf-8") as sf:
+                  sf.write(f"## Nightly E2E Coverage Recall Audit (last {hours}h)\n\n")
+                  sf.write(f"- **R2 Pointer:** `{ptr.get('map_digest')}` (`spec_count={ptr.get('spec_count')}`, rev `{ptr.get('source_revision')}`)\n")
+                  sf.write(f"- **Merged Go PRs audited:** `{len(prs)}`\n\n")
+                  for item in prs:
+                      sf.write(f"- PR `#{item['pr']}` (`{len(item['go_files'])}` Go files): `{item['selector_stderr']}`\n")
+          print(f"Audited {len(prs)} merged Go PR(s) against live R2 pointer {ptr.get('map_digest')}")
+          PY
+
+      - name: Upload nightly pruned-set audit ledger
+        uses: actions/upload-artifact@bbbca2ddaa5d8feaa63e36b76fdaad77386f024f # v7.0.0
+        with:
+          name: nightly-e2e-pruned-ledger
+          path: ${{ runner.temp }}/nightly-audit/pruned-ledger.json
+          retention-days: 14
+
+      - name: Trigger full unpruned E2E audit run on enact HEAD
+        if: env.DISPATCH_FULL_E2E == 'true'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          # Trigger ci.yml on enact with warm_reach=false; on workflow_dispatch without
+          # Enact-Scope, e2e:test runs the full 233-spec suite on enact HEAD so any recall
+          # regression missed by PR pruning surfaces as a nightly audit failure.
+          gh workflow run ci.yml -R "${GITHUB_REPOSITORY}" --ref enact -f warm_reach=false
+          echo "Dispatched full E2E audit on ci.yml@enact"

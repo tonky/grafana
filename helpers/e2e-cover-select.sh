@@ -121,9 +121,24 @@ if [[ $# -eq 0 ]]; then
     exit 0
 fi
 
-# 2. Fetch and SHA-256 verify the protected R2 coverage map in CI; allow checkout/$HOME-local
-#    map paths strictly for non-CI local dev or explicit dev_mode override (`ENACT_E2E_COVER_MAP`).
+# 2. Fetch and SHA-256 verify the protected R2 coverage map in CI (caching by digest in
+#    ENACT_HOST_CACHE when available, re-verifying SHA-256 on every read). Reject local
+#    ENACT_E2E_COVER_MAP overrides in CI unless ENACT_DEV_MODE is explicitly truthy
+#    (`1322-codex-promotion-provenance`).
 map_path=""
+expected_coverpkg="${ENACT_E2E_COVERPKG:-./pkg/...,./apps/...}"
+
+is_dev_mode() {
+    case "$(printf '%s' "${ENACT_DEV_MODE:-}" | tr '[:upper:]' '[:lower:]')" in
+        1|true|yes) return 0 ;;
+        *) return 1 ;;
+    esac
+}
+
+sha256_file() {
+    python3 -c 'import hashlib,sys; print(hashlib.sha256(open(sys.argv[1],"rb").read()).hexdigest())' "$1"
+}
+
 fetch_verified_r2_map() {
     local base_url="${ENACT_CACHE_PUBLIC_URL:-https://grafana-cache.tonky.dev}"
     local branch="${ENACT_E2E_COVER_BRANCH:-enact}"
@@ -136,33 +151,72 @@ fetch_verified_r2_map() {
         echo "[e2e-cover-select] protected R2 pointer unavailable at ${ptr_url} (cold bootstrap -> fail closed)" >&2
         return 1
     fi
-    local map_key expected_digest
-    map_key="$(python3 -c 'import json,sys; d=json.load(open(sys.argv[1])); print(d.get("map_key",""))' "${ptr_file}" 2>/dev/null || true)"
-    expected_digest="$(python3 -c 'import json,sys; d=json.load(open(sys.argv[1])); print(d.get("map_digest",""))' "${ptr_file}" 2>/dev/null || true)"
+    local map_key expected_digest ptr_branch ptr_coverpkg
+    read -r map_key expected_digest ptr_branch ptr_coverpkg < <(python3 - "${ptr_file}" <<'PY' 2>/dev/null || true
+import json, sys
+d = json.load(open(sys.argv[1], encoding="utf-8"))
+print(
+    d.get("map_key", ""),
+    d.get("map_digest", ""),
+    d.get("branch", ""),
+    d.get("coverpkg", ""),
+)
+PY
+    )
     if [[ -z "${map_key}" || -z "${expected_digest}" ]]; then
         echo "[e2e-cover-select] invalid R2 pointer JSON at ${ptr_url} -> fail closed" >&2
         return 1
     fi
+    if [[ "${ptr_branch}" != "${branch}" ]]; then
+        echo "[e2e-cover-select] R2 pointer branch mismatch: got=${ptr_branch} want=${branch} -> fail closed" >&2
+        return 1
+    fi
+    if [[ -n "${ptr_coverpkg}" && "${ptr_coverpkg}" != "${expected_coverpkg}" ]]; then
+        echo "[e2e-cover-select] R2 pointer coverpkg mismatch: got=${ptr_coverpkg} want=${expected_coverpkg} -> fail closed" >&2
+        return 1
+    fi
+
+    # B0 host-cache lookup by content digest (always re-verifying SHA-256 on read).
+    local host_cache_file=""
+    if [[ -n "${ENACT_HOST_CACHE:-}" && -d "${ENACT_HOST_CACHE}" ]]; then
+        host_cache_file="${ENACT_HOST_CACHE}/e2e-cover/maps/${expected_digest}.json"
+        if [[ -f "${host_cache_file}" && ! -L "${host_cache_file}" ]]; then
+            if [[ "$(sha256_file "${host_cache_file}")" == "${expected_digest}" ]]; then
+                map_path="${host_cache_file}"
+                return 0
+            fi
+            rm -f "${host_cache_file}" 2>/dev/null || true
+        fi
+    fi
+
     local map_url="${base_url}/${map_key#/}"
     if ! curl -fsSL --connect-timeout 3 --max-time 20 "${map_url}" -o "${map_file}" 2>/dev/null; then
         echo "[e2e-cover-select] failed to download R2 map ${map_url} -> fail closed" >&2
         return 1
     fi
     local actual_digest
-    actual_digest="$(python3 -c 'import hashlib,sys; print(hashlib.sha256(open(sys.argv[1],"rb").read()).hexdigest())' "${map_file}")"
+    actual_digest="$(sha256_file "${map_file}")"
     if [[ "${actual_digest}" != "${expected_digest}" ]]; then
         echo "[e2e-cover-select] R2 map SHA-256 mismatch: got=${actual_digest} want=${expected_digest} -> fail closed" >&2
         rm -f "${map_file}"
         return 1
+    fi
+    if [[ -n "${host_cache_file}" ]]; then
+        mkdir -p "$(dirname "${host_cache_file}")" 2>/dev/null || true
+        cp "${map_file}" "${host_cache_file}.tmp.$$" 2>/dev/null && mv -f "${host_cache_file}.tmp.$$" "${host_cache_file}" 2>/dev/null || true
     fi
     map_path="${map_file}"
     return 0
 }
 
 if [[ "${GITHUB_ACTIONS:-}" == "true" ]]; then
-    if [[ -n "${ENACT_E2E_COVER_MAP:-}" && -f "${ENACT_E2E_COVER_MAP}" ]]; then
-        # Explicit dev_mode override only; never silently read workspace/$HOME paths in CI.
-        map_path="${ENACT_E2E_COVER_MAP}"
+    if [[ -n "${ENACT_E2E_COVER_MAP:-}" ]]; then
+        if is_dev_mode && [[ -f "${ENACT_E2E_COVER_MAP}" ]]; then
+            map_path="${ENACT_E2E_COVER_MAP}"
+        else
+            echo "[e2e-cover-select] rejecting CI local map override ENACT_E2E_COVER_MAP outside ENACT_DEV_MODE=1 -> using protected R2 pointer" >&2
+            fetch_verified_r2_map || map_path=""
+        fi
     else
         fetch_verified_r2_map || map_path=""
     fi
@@ -179,14 +233,18 @@ else
     done
 fi
 
-# 3. Derive expected build identity (`linux-amd64-go<version>`) from `.enact/env/go/enve.cue`
-#    (matching `$(go env GOOS)-$(go env GOARCH)-$(go env GOVERSION)` on hosted x86_64 E2E runners).
+# 3. Derive expected build identity (`linux-amd64-go<version>`) from `.enact/env/go/enve.cue`.
+#    Fail closed to full_component if build identity cannot be determined (`1322-codex-promotion-provenance`).
 build_identity="${ENACT_E2E_BUILD_IDENTITY:-}"
 if [[ -z "${build_identity}" && -f ".enact/env/go/enve.cue" ]]; then
     go_pin="$(sed -n 's/.*pkgs\.go[[:space:]]*&[[:space:]]*{version:[[:space:]]*"\([^"]*\)".*/\1/p' .enact/env/go/enve.cue | head -n 1 || true)"
     if [[ -n "${go_pin}" ]]; then
         build_identity="linux-amd64-go${go_pin}"
     fi
+fi
+if [[ -z "${build_identity}" ]]; then
+    emit_all_specs "missing expected build_identity (fail closed)"
+    exit 0
 fi
 
 diff_args=()
