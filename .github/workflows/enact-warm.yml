@@ -153,7 +153,6 @@ env:
     scripts/modowners
     scripts/openapi3
     tools
-  ENACT_E2E_COVER_RECORD: ${{ vars.ENACT_E2E_COVER_RECORD || '' }}
   ENACT_E2E_GO_TIA_DISABLE: ${{ vars.ENACT_E2E_GO_TIA_DISABLE || '' }}
   ENACT_PR_PASS_REUSE: "on"
   ENACT_REMOTE_SAVE_EVENT: ${{ github.event_name == 'push' || github.event_name == 'workflow_dispatch' }}

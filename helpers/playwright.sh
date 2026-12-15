@@ -543,7 +543,7 @@ run_owed_cover_recording() {
 }
 
 owed_rc=0
-if is_truthy_env "${ENACT_E2E_COVER_RECORD:-}" && [[ ${#targets[@]} -gt 0 && "${all_unauthenticated}" -eq 0 ]]; then
+if is_truthy_env "${ENACT_E2E_COVER_RECORD:-}" && [[ "${GITHUB_ACTIONS:-}" == "true" || "${ENACT_E2E_COVER_RECORD_LOCAL:-}" == "1" ]] && [[ ${#targets[@]} -gt 0 && "${all_unauthenticated}" -eq 0 ]]; then
     run_owed_cover_recording
 fi
 

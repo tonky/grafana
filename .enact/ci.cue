@@ -34,7 +34,6 @@ pipeline: schema.#Pipeline & {
 		ENACT_PR_PASS_REUSE:      "on"
 		ENACT_CACHE_PUBLIC_URL:   "https://grafana-cache.tonky.dev"
 		ENACT_E2E_GO_TIA_DISABLE: "${{ vars.ENACT_E2E_GO_TIA_DISABLE || '' }}"
-		ENACT_E2E_COVER_RECORD:   "${{ vars.ENACT_E2E_COVER_RECORD || '' }}"
 	}
 	workspace_scope: {
 		include: [".enact", "cue.mod", "enve.cue", "enve.lock", "helpers"]
