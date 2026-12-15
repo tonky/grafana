@@ -1,0 +1,451 @@
+name: enact-e2e-cover-promote
+
+on:
+  push:
+    branches:
+      - enact
+  workflow_dispatch:
+    inputs:
+      mode:
+        description: "promote (post-merge delta CAS promotion) or seed (initial protected baseline upload)"
+        required: false
+        default: "promote"
+        type: choice
+        options:
+          - promote
+          - seed
+      merge_sha:
+        description: "Optional merge commit SHA on enact for mode=promote (defaults to github.sha)"
+        required: false
+        default: ""
+        type: string
+      seed_asset_url:
+        description: "Pinned GitHub Release asset URL on this repo for mode=seed"
+        required: false
+        default: ""
+        type: string
+      seed_sha256:
+        description: "Expected 64-char hex SHA-256 of the canonical seed map JSON for mode=seed"
+        required: false
+        default: ""
+        type: string
+      force_seed_overwrite:
+        description: "Allow overwriting an existing pointer in mode=seed"
+        required: false
+        default: false
+        type: boolean
+
+concurrency:
+  group: enact-e2e-cover-promote-${{ github.ref }}
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+  actions: read
+
+jobs:
+  promote-e2e-cover:
+    name: Promote E2E Go Coverage Map
+    environment: enact-publisher
+    runs-on: ubuntu-26.04
+    timeout-minutes: 15
+    env:
+      ENACT_BIN_TAG: enact-bin-868e3b22d687e616-cb-e21ae1a1dc65
+      ENACT_BIN_SHA256: f64276ce73a675debb9b590fe1c7fd4f62117c0267d6cc04e0ef249e9af57417
+      MODE: ${{ github.event_name == 'workflow_dispatch' && inputs.mode || 'promote' }}
+      TARGET_SHA: ${{ inputs.merge_sha || github.sha }}
+      SEED_ASSET_URL: ${{ inputs.seed_asset_url || '' }}
+      SEED_SHA256: ${{ inputs.seed_sha256 || '' }}
+      FORCE_SEED_OVERWRITE: ${{ inputs.force_seed_overwrite && 'true' || 'false' }}
+      E2E_COVER_BRANCH: enact
+      E2E_COVER_COVERPKG: ./pkg/...,./apps/...
+    steps:
+      - name: Guard protected branch
+        run: |
+          set -euo pipefail
+          if [ "${GITHUB_REF}" != "refs/heads/${E2E_COVER_BRANCH}" ]; then
+            echo "::error::enact-e2e-cover-promote requires refs/heads/${E2E_COVER_BRANCH} (got '${GITHUB_REF}')" >&2
+            exit 1
+          fi
+
+      - name: Seed initial protected E2E coverage map to R2
+        if: env.MODE == 'seed'
+        env:
+          AWS_ACCESS_KEY_ID: ${{ secrets.R2_ACCESS_KEY_ID }}
+          AWS_ENDPOINT_URL: ${{ secrets.R2_ENDPOINT }}
+          AWS_REGION: auto
+          AWS_SECRET_ACCESS_KEY: ${{ secrets.R2_SECRET_ACCESS_KEY }}
+          ENACT_R2_BUCKET: ${{ secrets.R2_BUCKET }}
+        run: |
+          set -euo pipefail
+          expected_prefix="https://github.com/${GITHUB_REPOSITORY}/releases/download/"
+          case "${SEED_ASSET_URL}" in
+            "${expected_prefix}"*) ;;
+            *)
+              echo "::error::seed_asset_url must start with ${expected_prefix} (got '${SEED_ASSET_URL}')" >&2
+              exit 1
+              ;;
+          esac
+          case "${SEED_SHA256}" in
+            ""|*[!0-9a-fA-F]*)
+              echo "::error::seed_sha256 must be a 64-char hex SHA-256" >&2
+              exit 1
+              ;;
+          esac
+          if [ "${#SEED_SHA256}" -ne 64 ]; then
+            echo "::error::seed_sha256 must be a 64-char hex SHA-256" >&2
+            exit 1
+          fi
+
+          work="${RUNNER_TEMP}/e2e-cover-seed"
+          rm -rf "$work"
+          mkdir -p "$work"
+          map_file="${work}/map.json"
+          ptr_file="${work}/pointer.json"
+
+          curl -fsSL --retry 4 --retry-all-errors --retry-delay 2 --connect-timeout 20 --max-time 180 \
+            "${SEED_ASSET_URL}" -o "${map_file}"
+          printf '%s  %s\n' "${SEED_SHA256}" "${map_file}" | sha256sum -c -
+
+          python3 - "${map_file}" "${ptr_file}" "${E2E_COVER_BRANCH}" "${SEED_SHA256}" "${E2E_COVER_COVERPKG}" <<'PY'
+          import json, sys, time
+          map_path, ptr_path, branch, digest, expected_coverpkg = sys.argv[1:6]
+          m = json.load(open(map_path, encoding="utf-8"))
+          if m.get("schema_version") != 1:
+              raise SystemExit(f"unexpected schema_version: {m.get('schema_version')}")
+          if m.get("coverpkg") != expected_coverpkg:
+              raise SystemExit(f"unexpected coverpkg: {m.get('coverpkg')} != {expected_coverpkg}")
+          specs = m.get("specs") or {}
+          if not specs:
+              raise SystemExit("seed map has 0 specs")
+          ptr = {
+              "schema_version": 1,
+              "branch": branch,
+              "map_digest": digest,
+              "map_key": f"e2e-cover/v1/maps/{digest}.json",
+              "source_revision": m.get("source_revision", ""),
+              "coverpkg": m["coverpkg"],
+              "spec_count": len(specs),
+              "updated_at_unix": int(time.time()),
+          }
+          with open(ptr_path, "w", encoding="utf-8") as fh:
+              json.dump(ptr, fh, indent=2)
+              fh.write("\n")
+          print(f"Validated seed map: specs={len(specs)} digest={digest} rev={ptr['source_revision']}")
+          PY
+
+          map_key="e2e-cover/v1/maps/${SEED_SHA256}.json"
+          ptr_key="e2e-cover/v1/pointers/${E2E_COVER_BRANCH}.json"
+
+          aws s3api put-object \
+            --bucket "${ENACT_R2_BUCKET}" \
+            --key "${map_key}" \
+            --body "${map_file}" \
+            --content-type "application/json" >/dev/null
+
+          if [ "${FORCE_SEED_OVERWRITE}" = "true" ]; then
+            aws s3api put-object \
+              --bucket "${ENACT_R2_BUCKET}" \
+              --key "${ptr_key}" \
+              --body "${ptr_file}" \
+              --content-type "application/json" >/dev/null
+          else
+            aws s3api put-object \
+              --bucket "${ENACT_R2_BUCKET}" \
+              --key "${ptr_key}" \
+              --body "${ptr_file}" \
+              --content-type "application/json" \
+              --if-none-match "*" >/dev/null
+          fi
+          echo "Seeded protected R2 pointer ${ptr_key} -> ${map_key}"
+
+      - name: Fetch and verify enact binary
+        if: env.MODE == 'promote'
+        timeout-minutes: 5
+        run: |
+          set -euo pipefail
+          case "${ENACT_BIN_SHA256}" in
+            ""|*[!0-9a-fA-F]*)
+              echo "::error::ENACT_BIN_SHA256 must be a pinned 64-char hex SHA-256" >&2
+              exit 1
+              ;;
+          esac
+          if [ "${#ENACT_BIN_SHA256}" -ne 64 ]; then
+            echo "::error::ENACT_BIN_SHA256 must be a pinned 64-char hex SHA-256" >&2
+            exit 1
+          fi
+          mkdir -p bin/linux-x86_64
+          base="https://github.com/${GITHUB_REPOSITORY}/releases/download/${ENACT_BIN_TAG}"
+          curl -fsSL --retry 4 --retry-all-errors --retry-delay 2 --connect-timeout 20 --max-time 120 \
+            "$base/enact-linux-x86_64" -o bin/linux-x86_64/enact
+          printf '%s  bin/linux-x86_64/enact\n' "${ENACT_BIN_SHA256}" | sha256sum -c -
+          chmod +x bin/linux-x86_64/enact
+
+      - name: Verify gate attestation and promote PR E2E coverage deltas to R2
+        if: env.MODE == 'promote'
+        env:
+          AWS_ACCESS_KEY_ID: ${{ secrets.R2_ACCESS_KEY_ID }}
+          AWS_ENDPOINT_URL: ${{ secrets.R2_ENDPOINT }}
+          AWS_REGION: auto
+          AWS_SECRET_ACCESS_KEY: ${{ secrets.R2_SECRET_ACCESS_KEY }}
+          ENACT_R2_BUCKET: ${{ secrets.R2_BUCKET }}
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          gh_api_retry() {
+            local attempt=1
+            local tmp_out
+            tmp_out=$(mktemp)
+            while true; do
+              if gh api "$@" > "$tmp_out"; then
+                cat "$tmp_out"
+                rm -f "$tmp_out"
+                return 0
+              fi
+              if [ "$attempt" -ge 3 ]; then
+                rm -f "$tmp_out"
+                return 1
+              fi
+              sleep $((attempt * 2))
+              attempt=$((attempt + 1))
+            done
+          }
+
+          case "${TARGET_SHA}" in
+            ""|*[!0-9a-fA-F]*)
+              echo "::error::TARGET_SHA must be a 40-char hex commit SHA (got '${TARGET_SHA}')" >&2
+              exit 1
+              ;;
+          esac
+          if [ "${#TARGET_SHA}" -ne 40 ]; then
+            echo "::error::TARGET_SHA must be a 40-char hex commit SHA (got '${TARGET_SHA}')" >&2
+            exit 1
+          fi
+
+          commit_json=$(gh_api_retry "repos/${GITHUB_REPOSITORY}/commits/${TARGET_SHA}")
+          pr_head_sha=$(printf '%s' "$commit_json" | jq -r '.parents[1].sha // empty')
+          if [ -z "$pr_head_sha" ]; then
+            pr_head_sha=$(gh_api_retry "repos/${GITHUB_REPOSITORY}/commits/${TARGET_SHA}/pulls" \
+              --jq '[.[] | select(.merged_at != null)] | first | .head.sha // empty')
+          fi
+          if [ -z "$pr_head_sha" ]; then
+            echo "enact-e2e-cover-promote: no merged PR head SHA for ${TARGET_SHA}; nothing to promote."
+            exit 0
+          fi
+
+          runs_json=$(gh_api_retry "repos/${GITHUB_REPOSITORY}/actions/runs?head_sha=${pr_head_sha}&event=pull_request&per_page=100")
+          run_entry=$(printf '%s' "$runs_json" | jq -c '[.workflow_runs[] | select(.path == ".github/workflows/ci.yml" and .status == "completed" and .conclusion == "success")] | sort_by(.run_number, .run_attempt) | last // empty')
+          if [ -z "$run_entry" ]; then
+            echo "::error::no green .github/workflows/ci.yml pull_request run found for PR head ${pr_head_sha}" >&2
+            exit 1
+          fi
+          run_id=$(printf '%s' "$run_entry" | jq -r '.id')
+          run_attempt=$(printf '%s' "$run_entry" | jq -r '.run_attempt')
+
+          # Verify green enact-gate on this run attempt (same fail-closed boundary as enact-promote).
+          jobs_json=$(gh_api_retry --paginate "repos/${GITHUB_REPOSITORY}/actions/runs/${run_id}/attempts/${run_attempt}/jobs?per_page=30")
+          gate_ok=$(printf '%s' "$jobs_json" | jq -s '[.[].jobs[] | select(.name == "enact-gate" and .conclusion == "success")] | length')
+          if [ "${gate_ok:-0}" -ne 1 ]; then
+            echo "::error::run ${run_id} attempt ${run_attempt} expected 1 green enact-gate job, got ${gate_ok:-0}" >&2
+            exit 1
+          fi
+
+          artifacts_json=$(gh_api_retry --paginate "repos/${GITHUB_REPOSITORY}/actions/runs/${run_id}/artifacts?per_page=100")
+          e2e_arts=$(printf '%s' "$artifacts_json" | jq -sc '[.[].artifacts[] | select((.name | startswith("telemetry-e2e-test-shard-")) and (.expired | not)) | {id, name, size_in_bytes}]')
+          art_count=$(printf '%s' "$e2e_arts" | jq 'length')
+          if [ "${art_count:-0}" -eq 0 ]; then
+            echo "enact-e2e-cover-promote: run ${run_id} has no telemetry-e2e-test-shard-* artifacts; nothing to promote."
+            exit 0
+          fi
+
+          work="${RUNNER_TEMP}/e2e-cover-promote"
+          rm -rf "$work"
+          mkdir -p "$work/zips" "$work/deltas"
+
+          # Download telemetry-e2e-test-shard-* artifacts and extract ONLY *.e2e-cover-delta.json
+          # with bounded size & path-traversal checks, grouping by attested (run_id, run_attempt).
+          python3 - "$work" "$e2e_arts" "$GITHUB_REPOSITORY" "$run_id" "$run_attempt" "$pr_head_sha" <<'PY'
+          import hashlib, json, os, subprocess, sys, zipfile
+
+          work, arts_raw, repo, run_id_s, max_attempt_s, pr_head_sha = sys.argv[1:7]
+          run_id = int(run_id_s)
+          max_attempt = int(max_attempt_s)
+          arts = json.loads(arts_raw)
+
+          by_attempt = {}
+          total_deltas = 0
+
+          for art in arts:
+              art_id = int(art["id"])
+              art_name = art["name"]
+              size = int(art.get("size_in_bytes") or 0)
+              if size <= 0 or size > 32 * 1024 * 1024:
+                  print(f"skipping out-of-bounds artifact {art_name} ({size} bytes)", file=sys.stderr)
+                  continue
+              zip_path = os.path.join(work, "zips", f"{art_id}.zip")
+              with open(zip_path, "wb") as fh:
+                  subprocess.run(
+                      ["gh", "api", f"repos/{repo}/actions/artifacts/{art_id}/zip"],
+                      check=True,
+                      stdout=fh,
+                  )
+              with zipfile.ZipFile(zip_path) as zf:
+                  for info in zf.infolist():
+                      name = info.filename
+                      if not name.endswith(".e2e-cover-delta.json"):
+                          continue
+                      if name.startswith("/") or ".." in name.split("/"):
+                          raise SystemExit(f"unsafe zip entry {name} in artifact {art_id}")
+                      if info.file_size <= 0 or info.file_size > 16 * 1024 * 1024:
+                          raise SystemExit(f"delta size out of bounds: {name} ({info.file_size})")
+                      data = zf.read(info)
+                      parsed = json.loads(data)
+                      ev = parsed.get("evidence") or {}
+                      ev_run_id = int(ev.get("run_id") or 0)
+                      ev_attempt = int(ev.get("run_attempt") or 0)
+                      ev_rev = ev.get("source_revision") or ""
+                      if ev_run_id != run_id or ev_attempt < 1 or ev_attempt > max_attempt:
+                          raise SystemExit(
+                              f"delta provenance out of bounds in {art_name}/{name}: "
+                              f"run_id={ev_run_id} attempt={ev_attempt} (expected run_id={run_id} attempt<= {max_attempt})"
+                          )
+                      if ev_rev != pr_head_sha:
+                          print(
+                              f"skipping legacy merge-ref delta {art_name}/{name}: rev={ev_rev} != pr_head_sha={pr_head_sha}",
+                              file=sys.stderr,
+                          )
+                          continue
+                      sha = hashlib.sha256(data).hexdigest()
+                      att_dir = os.path.join(work, "deltas", f"attempt-{ev_attempt}")
+                      os.makedirs(att_dir, exist_ok=True)
+                      out_name = f"art-{art_id}-{os.path.basename(name)}"
+                      with open(os.path.join(att_dir, out_name), "wb") as out_fh:
+                          out_fh.write(data)
+                      by_attempt.setdefault(ev_attempt, []).append({
+                          "artifact_id": art_id,
+                          "sha256": sha,
+                          "producing_job": ev.get("producing_job") or "entry",
+                          "run_id": run_id,
+                          "run_attempt": ev_attempt,
+                      })
+                      total_deltas += 1
+
+          manifest = {"total_deltas": total_deltas, "attempts": sorted(by_attempt.keys())}
+          for att, records in by_attempt.items():
+              with open(os.path.join(work, "deltas", f"attested-attempt-{att}.json"), "w", encoding="utf-8") as fh:
+                  json.dump(records, fh, indent=2)
+          with open(os.path.join(work, "manifest.json"), "w", encoding="utf-8") as fh:
+              json.dump(manifest, fh, indent=2)
+          print(f"Extracted {total_deltas} attested e2e-cover delta(s) across attempts {manifest['attempts']}")
+          PY
+
+          total_deltas=$(jq -r '.total_deltas' "$work/manifest.json")
+          if [ "${total_deltas:-0}" -eq 0 ]; then
+            echo "enact-e2e-cover-promote: 0 promotable e2e-cover deltas found for run ${run_id}; exiting cleanly."
+            exit 0
+          fi
+
+          # Derive expected build_identity from .enact/env/go/enve.cue on TARGET_SHA via GitHub API.
+          go_enve_b64=$(gh_api_retry "repos/${GITHUB_REPOSITORY}/contents/.enact/env/go/enve.cue?ref=${TARGET_SHA}" --jq '.content // empty' | tr -d '\n')
+          go_pin=$(printf '%s' "$go_enve_b64" | base64 -d | sed -n 's/.*pkgs\.go[[:space:]]*&[[:space:]]*{version:[[:space:]]*"\([^"]*\)".*/\1/p' | head -n 1 || true)
+          build_identity=""
+          if [ -n "$go_pin" ]; then
+            build_identity="linux-amd64-go${go_pin}"
+          fi
+
+          ptr_key="e2e-cover/v1/pointers/${E2E_COVER_BRANCH}.json"
+
+          # CAS retry loop (up to 3 attempts on concurrent 412 PreconditionFailed).
+          for cas_try in 1 2 3; do
+            cur_ptr="${work}/current-pointer.json"
+            cur_map="${work}/current-map.json"
+            next_map="${work}/next-map.json"
+            next_ptr="${work}/next-pointer.json"
+            rm -f "$cur_ptr" "$cur_map" "$next_map" "$next_ptr"
+
+            base_etag=""
+            base_digest=""
+            if head_json=$(aws s3api get-object --bucket "${ENACT_R2_BUCKET}" --key "${ptr_key}" "$cur_ptr" 2>/dev/null); then
+              base_etag=$(printf '%s' "$head_json" | jq -r '.ETag // empty')
+              base_digest=$(jq -r '.map_digest // empty' "$cur_ptr")
+              base_map_key=$(jq -r '.map_key // empty' "$cur_ptr")
+              if [ -z "$base_digest" ] || [ -z "$base_map_key" ]; then
+                echo "::error::corrupt existing R2 pointer at ${ptr_key}" >&2
+                exit 1
+              fi
+              aws s3api get-object --bucket "${ENACT_R2_BUCKET}" --key "${base_map_key}" "$cur_map" >/dev/null
+              printf '%s  %s\n' "${base_digest}" "${cur_map}" | sha256sum -c -
+              cp "$cur_ptr" "$next_ptr"
+            fi
+
+            step_base_map="$cur_map"
+            step_base_digest="$base_digest"
+            for att in $(jq -r '.attempts[]' "$work/manifest.json"); do
+              step_out_map="${work}/merged-attempt-${att}.json"
+              cmd=(
+                ./bin/linux-x86_64/enact ci e2e-cover promote-deltas
+                --deltas-dir "${work}/deltas/attempt-${att}"
+                --revision "${pr_head_sha}"
+                --coverpkg "${E2E_COVER_COVERPKG}"
+                --expected-run-id "${run_id}"
+                --expected-run-attempt "${att}"
+                --attested-artifacts "${work}/deltas/attested-attempt-${att}.json"
+                --branch "${E2E_COVER_BRANCH}"
+                --out "${step_out_map}"
+                --pointer-out "${next_ptr}"
+              )
+              if [ -n "$build_identity" ]; then
+                cmd+=(--expected-build-identity "${build_identity}")
+              fi
+              if [ -f "$step_base_map" ]; then
+                cmd+=(--base-map "${step_base_map}")
+              fi
+              if [ -n "$step_base_digest" ]; then
+                cmd+=(--expected-base-digest "${step_base_digest}")
+              fi
+              if [ -n "$base_etag" ]; then
+                cmd+=(--expected-base-etag "${base_etag}")
+              fi
+              "${cmd[@]}"
+              step_base_map="${step_out_map}"
+              step_base_digest="$(jq -r '.map_digest' "${next_ptr}")"
+            done
+
+            cp "${step_base_map}" "${next_map}"
+            new_map_key="$(jq -r '.map_key' "${next_ptr}")"
+            new_digest="$(jq -r '.map_digest' "${next_ptr}")"
+            new_specs="$(jq -r '.spec_count' "${next_ptr}")"
+
+            aws s3api put-object \
+              --bucket "${ENACT_R2_BUCKET}" \
+              --key "${new_map_key}" \
+              --body "${next_map}" \
+              --content-type "application/json" >/dev/null
+
+            if [ -n "$base_etag" ]; then
+              if aws s3api put-object \
+                --bucket "${ENACT_R2_BUCKET}" \
+                --key "${ptr_key}" \
+                --body "${next_ptr}" \
+                --content-type "application/json" \
+                --if-match "${base_etag}" >/dev/null; then
+                echo "CAS-promoted ${ptr_key} -> ${new_map_key} (specs=${new_specs}, digest=${new_digest})"
+                exit 0
+              fi
+            else
+              if aws s3api put-object \
+                --bucket "${ENACT_R2_BUCKET}" \
+                --key "${ptr_key}" \
+                --body "${next_ptr}" \
+                --content-type "application/json" \
+                --if-none-match "*" >/dev/null; then
+                echo "Bootstrapped ${ptr_key} -> ${new_map_key} (specs=${new_specs}, digest=${new_digest})"
+                exit 0
+              fi
+            fi
+            echo "CAS conflict on ${ptr_key} (attempt ${cas_try}/3); retrying..." >&2
+            sleep $((cas_try * 2))
+          done
+
+          echo "::error::failed to CAS-update ${ptr_key} after 3 attempts" >&2
+          exit 1
