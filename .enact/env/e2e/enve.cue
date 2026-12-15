@@ -29,8 +29,8 @@ profiles: dev: schema.#Profile & {
 		pkgs.go & {version: "1.27.3"},
 		pkgs.nodejs & {version: "26"},
 		pnpm,
-		pkgs.git, "gnumake", "bash", "coreutils", "findutils", "gnugrep", "gnused", "gawk", "diffutils",
-		"flock", "curl", "jq", "python3", "unzip",
+		"gnumake", "bash", "coreutils", "findutils", "gnugrep", "gnused", "gawk", "diffutils",
+		"flock", "curl", "jq", "unzip",
 		pkgs.#PlaywrightBrowsers & {version: "1.64.1", features: ["chromium-headless-shell"]},
 	]
 	environment: {

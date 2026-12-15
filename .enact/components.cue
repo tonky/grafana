@@ -623,10 +623,10 @@ pipeline: {
 				watch_paths:     list.Concat([backendSources, databaseSetup[db]])
 				depends_on:      list.Concat([["go-root", "base"], databaseDeps[db]])
 				workspace_scope: include: backendTrees
-				// Measured 2c vs 4c benchmark (linux2, 11 PG pkgs) + Mirror #42 live telemetry:
+				// Measured 2c vs 4c benchmark (linux2, 11 PG pkgs) + Mirror #42/#43 live telemetry:
 				// - postgres/mysql run 4c (4w x GMP=1 / 3w x GMP=1) at 6 shards each (12 x 4c = 48c on ~36c dedicated fleet, cutting 2 queue waves vs 12 shards).
-				// - postgres bumped to 7168M (c4m8g) after shard 9/12 peaked at 4.81 GiB nonreclaim with 117k memory.max events on c4m7g; mysql stays 6144M; sqlite stays 4c / 7168M + 16 shards.
-				resources:       {cpus: 4, memory_mb: [if db == "mysql" {6144}, 7168][0]}
+				// - postgres & mysql both use 7168M (c4m8g): postgres dropped memory.max events 99x (117k -> 1,236) on c4m8g, while mysql hit 101k on c4m7g; sqlite stays 4c / 7168M + 16 shards.
+				resources:       {cpus: 4, memory_mb: 7168}
 				shards:          [if db == "sqlite" {16}, 6][0]
 				if db == "sqlite" {
 					max_shards:       16
@@ -918,7 +918,7 @@ pipeline: {
 					}
 					tasks: [{command: "../helpers/e2e-build-plugins.sh", timeout: "20m"}]
 				}
-				test: {technology: "typescript", worker: "github", needs: ["backend:build", "backend:build-cover", "frontend:build", "build-catalog-plugins"], pr_pass_reuse: true, tasks: [{command: "../helpers/playwright.sh {shard_index} {shard_total} {relative_targets}", env: {ENACT_E2E_COVER_RECORD: "1"}, timeout: "45m"}]}
+				test: {technology: "typescript", worker: "github", needs: ["backend:build-cover", "frontend:build", "build-catalog-plugins"], pr_pass_reuse: true, tasks: [{command: "../helpers/playwright.sh {shard_index} {shard_total} {relative_targets}", env: {ENACT_E2E_COVER_RECORD: "1"}, timeout: "45m"}]}
 			}
 			workspace_scope: {
 				include:              ["e2e-playwright", "playwright.config.ts", "playwright.storybook.config.ts", "conf", "devenv", "emails", "public", "packages", "scripts", "pkg", "apps", "kinds", "embed.go", "Makefile", "go.mod", "go.sum", "go.work", "go.work.sum"]
