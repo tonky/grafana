@@ -92,16 +92,19 @@ def verify_and_extract_deltas(
         zip_path = os.path.join(work_dir, "zips", f"{art_id}.zip")
         zip_fetcher(art_id, zip_path)
 
-        # Verify downloaded ZIP bytes against GitHub API artifact digest when provided.
+        # Strictly require a valid sha256: GitHub API artifact digest (fail-closed; never conditional).
         api_digest = (art.get("digest") or "").strip()
-        if api_digest.startswith("sha256:"):
-            want_zip_sha = api_digest.split(":", 1)[1].lower()
-            actual_zip_sha = hashlib.sha256(open(zip_path, "rb").read()).hexdigest().lower()
-            if actual_zip_sha != want_zip_sha:
-                raise ValueError(
-                    f"artifact {art_name} ({art_id}) zip SHA-256 mismatch: "
-                    f"got {actual_zip_sha}, API attested {want_zip_sha}"
-                )
+        if not api_digest.startswith("sha256:") or len(api_digest.split(":", 1)[1]) != 64:
+            raise ValueError(
+                f"artifact {art_name} ({art_id}) missing required 64-char sha256 API digest (got '{api_digest}')"
+            )
+        want_zip_sha = api_digest.split(":", 1)[1].lower()
+        actual_zip_sha = hashlib.sha256(open(zip_path, "rb").read()).hexdigest().lower()
+        if actual_zip_sha != want_zip_sha:
+            raise ValueError(
+                f"artifact {art_name} ({art_id}) zip SHA-256 mismatch: "
+                f"got {actual_zip_sha}, API attested {want_zip_sha}"
+            )
 
         with zipfile.ZipFile(zip_path) as zf:
             for info in zf.infolist():
@@ -283,7 +286,22 @@ def run_self_test() -> int:
         except ValueError as e:
             assert "zip SHA-256 mismatch" in str(e), e
 
-        print("e2e-cover-promote-prepare.py --self-test: ALL 5 CASES PASSED")
+        # 6. Negative case: missing/empty API digest must fail closed.
+        try:
+            verify_and_extract_deltas(
+                work_dir=os.path.join(tmp, "w6"),
+                artifacts=[{"id": 6, "name": "telemetry-e2e-test-shard-1-of-20", "size_in_bytes": 100, "expired": False, "digest": ""}],
+                passing_jobs=passing,
+                zip_fetcher=lambda _id, dst: shutil.copyfile(z_ok, dst),
+                run_id=100,
+                max_attempt=1,
+                pr_head_sha="aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+            )
+            raise AssertionError("expected missing API digest to fail")
+        except ValueError as e:
+            assert "missing required 64-char sha256 API digest" in str(e), e
+
+        print("e2e-cover-promote-prepare.py --self-test: ALL 6 CASES PASSED")
         return 0
     finally:
         shutil.rmtree(tmp, ignore_errors=True)

@@ -925,8 +925,16 @@ pipeline: {
 			target_scope: {
 				fallback: "all", tests: ["e2e-playwright/**/*.spec.ts"]
 				not_run: [{
-					tests:  ["e2e-playwright/cloud-plugins-suite/azure-monitor.spec.ts", "e2e-playwright/dashboards-search-suite/dashboards-search.spec.ts", "e2e-playwright/storybook/verify.spec.ts"]
-					reason: "Specs outside playwright.config.ts or skipped by --grep-invert @cloud-plugins (cloud-plugins-suite is @cloud-plugins; storybook runs under playwright.storybook.config.ts; dashboards-search-suite has no project in playwright.config.ts)"
+					tests:  [
+						"e2e-playwright/cloud-plugins-suite/azure-monitor.spec.ts",
+						"e2e-playwright/dashboards-search-suite/dashboards-search.spec.ts",
+						"e2e-playwright/storybook/combobox.spec.ts",
+						"e2e-playwright/storybook/table-cell-preview.spec.ts",
+						"e2e-playwright/storybook/table-scrollbar.spec.ts",
+						"e2e-playwright/storybook/time-range-input.spec.ts",
+						"e2e-playwright/storybook/verify.spec.ts",
+					]
+					reason: "Specs outside playwright.config.ts or skipped by --grep-invert @cloud-plugins (cloud-plugins-suite is @cloud-plugins; storybook/*.spec.ts run under playwright.storybook.config.ts; dashboards-search-suite has no project in playwright.config.ts)"
 				}, {
 					tests:  ["e2e-playwright/dashboard-cujs/global-setup.spec.ts", "e2e-playwright/dashboard-cujs/global-teardown.spec.ts"]
 					reason: "Project lifecycle setup/teardown specs for dashboard-cujs: global-setup.spec.ts runs automatically via Playwright dependencies: ['dashboard-cujs-setup'] whenever any dashboard-cujs spec runs, while scheduling global-teardown.spec.ts as a standalone target triggers dependencies: ['dashboard-cujs'] and re-runs all 34 dashboard-cujs tests (4.1m duplicate work) inside its shard; each shard tears down its own ephemeral grafana-server"

@@ -133,21 +133,41 @@ jobs:
           print(f"Audited {len(prs)} merged Go PR(s) against live R2 pointer {ptr.get('map_digest')}")
           PY
 
+      - name: Trigger full unpruned E2E audit run on enact HEAD and record run linkage
+        if: env.DISPATCH_FULL_E2E == 'true'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          before_ts=$(date -u +%Y-%m-%dT%H:%M:%SZ)
+          # Trigger ci.yml on enact with warm_reach=false; on workflow_dispatch without
+          # Enact-Scope, e2e:test runs the full eligible suite on enact HEAD so any recall
+          # regression missed by PR pruning surfaces as a nightly audit failure.
+          gh workflow run ci.yml -R "${GITHUB_REPOSITORY}" --ref enact -f warm_reach=false
+          sleep 8
+          dispatched_json=$(gh api "repos/${GITHUB_REPOSITORY}/actions/workflows/ci.yml/runs?event=workflow_dispatch&branch=enact&per_page=5" \
+            --jq --arg ts "$before_ts" '[.workflow_runs[] | select(.created_at >= $ts)] | first // empty')
+          run_id=$(printf '%s' "$dispatched_json" | jq -r '.id // empty')
+          run_url=$(printf '%s' "$dispatched_json" | jq -r '.html_url // empty')
+          python3 - "$RUNNER_TEMP/nightly-audit/pruned-ledger.json" "${run_id}" "${run_url}" <<'PY'
+          import json, sys
+          p, rid, url = sys.argv[1:4]
+          d = json.load(open(p, encoding="utf-8"))
+          d["dispatched_full_e2e_run"] = {"run_id": int(rid) if rid else None, "url": url or None}
+          with open(p, "w", encoding="utf-8") as fh:
+              json.dump(d, fh, indent=2)
+          PY
+          {
+            echo ""
+            echo "### Dispatched Full-E2E Audit Run"
+            echo "- Run ID: \`${run_id:-unknown}\`"
+            echo "- URL: ${run_url:-unknown}"
+          } >> "$GITHUB_STEP_SUMMARY"
+          echo "Dispatched full E2E audit on ci.yml@enact (run_id=${run_id:-unknown}, url=${run_url:-unknown})"
+
       - name: Upload nightly pruned-set audit ledger
         uses: actions/upload-artifact@bbbca2ddaa5d8feaa63e36b76fdaad77386f024f # v7.0.0
         with:
           name: nightly-e2e-pruned-ledger
           path: ${{ runner.temp }}/nightly-audit/pruned-ledger.json
           retention-days: 14
-
-      - name: Trigger full unpruned E2E audit run on enact HEAD
-        if: env.DISPATCH_FULL_E2E == 'true'
-        env:
-          GH_TOKEN: ${{ github.token }}
-        run: |
-          set -euo pipefail
-          # Trigger ci.yml on enact with warm_reach=false; on workflow_dispatch without
-          # Enact-Scope, e2e:test runs the full 233-spec suite on enact HEAD so any recall
-          # regression missed by PR pruning surfaces as a nightly audit failure.
-          gh workflow run ci.yml -R "${GITHUB_REPOSITORY}" --ref enact -f warm_reach=false
-          echo "Dispatched full E2E audit on ci.yml@enact"
