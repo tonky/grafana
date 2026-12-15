@@ -568,19 +568,6 @@ pipeline: {
 					{name: "k8s-codegen", command: "helpers/k8s-codegen.sh {changed_files}", filter: {include: ["pkg/apis/**", "pkg/apimachinery/apis/**", "pkg/generated/**", "apps/*/pkg/{apis,generated}/**", "apps/alerting/*/pkg/{apis,generated}/**", "apps/*/kinds/**", "apps/alerting/*/kinds/**"], on_empty: "skip"}, timeout: "15m"},
 				]
 			}
-			jobs: build: {
-				worker:      "github"
-				arch:        "x86_64"
-				arch_reason: "share x86_64 bin/grafana across hosted e2e:test shards without cross-arch cache misses"
-				services:    false
-				resources:   {cpus: 4, memory_mb: 6144}
-				outputs: {
-					paths:   ["bin/grafana"]
-					key:     ["go.mod", "go.sum", "go.work", "go.work.sum", "Makefile", "embed.go", "apps/**", "cue.mod/**", "kinds/**", "pkg/**", "public/app/plugins/gen.go", "public/app/plugins/**/plugin.json"]
-					exclude: ["**/*_test.go"]
-				}
-				tasks: [{command: "make build-go GO_BUILD_TRIMPATH_FLAG=", timeout: "30m"}]
-			}
 			jobs: "build-cover": {
 				worker:      "github"
 				arch:        "x86_64"
@@ -780,6 +767,7 @@ pipeline: {
 				"public/test/**/*.test.{ts,tsx,js,jsx}",
 				"scripts/tests/**",
 				"apps/shorturl/plugin/src/**",
+				"helpers/frontend-lint-all.sh",
 				"helpers/frontend-typecheck.sh",
 				"helpers/e2e-build-frontend.sh",
 			]
@@ -789,21 +777,13 @@ pipeline: {
 			]])
 			resources:  {cpus: 4, memory_mb: 5120}
 			shards:     12
-			jobs: lint: (frontendLint & {
-				_up:     ""
-				_mem_mb: 3584
-				_more: [
-					(rootI18nVerify & {
-						_include: ["public/locales/en-US/grafana.json", "public/**/*.{ts,tsx}"]
-						_exclude: ["public/lib/monaco/**", "public/app/extensions/**", "public/app/plugins/datasource/**"]
-					}).out,
-					(circularDepsVerify & {
-						_include: ["public/app/**/*.{ts,tsx}"]
-						_exclude: ["public/app/plugins/datasource/{azuremonitor,grafana-testdata-datasource,graphite}/**", "**/*.{test,spec}.{ts,tsx}"]
-						_max:     254
-					}).out,
-				]
-			}).out & {parallel_safe: true}
+			jobs: lint: {
+				direct:        true
+				pr_pass_reuse: true
+				parallel_safe: true
+				resources:     {cpus: 4, memory_mb: 5120}
+				tasks: [{command: "helpers/frontend-lint-all.sh {relative_changed_files}", filter: {include: ["**/*.{ts,tsx,js,jsx,mjs,cjs,json,scss,md,mdx}"], on_empty: "skip"}, timeout: "15m"}]
+			}
 			jobs: typecheck: {
 				direct: true, pr_pass_reuse: true, parallel_safe: true, resources: {cpus: 4, memory_mb: 8192}
 				tasks: [
