@@ -623,9 +623,11 @@ pipeline: {
 				watch_paths:     list.Concat([backendSources, databaseSetup[db]])
 				depends_on:      list.Concat([["go-root", "base"], databaseDeps[db]])
 				workspace_scope: include: backendTrees
-				// Measured 2c vs 4c benchmark (linux2, 11 PG pkgs): 4c/4w x GMP=1 cuts shard wall -40% (18.36s vs 30.40s) at 3.1 GiB peak RSS (6144M + 1024M reserve -> c4m8g); mysql runs 3w x GMP=1 on 4c (leaving 1c for mysqld); sqlite stays 4c / 7168M + 16 shards.
-				resources:       {cpus: 4, memory_mb: [if db == "sqlite" {7168}, 6144][0]}
-				shards:          [if db == "sqlite" {16}, 12][0]
+				// Measured 2c vs 4c benchmark (linux2, 11 PG pkgs) + Mirror #42 live telemetry:
+				// - postgres/mysql run 4c (4w x GMP=1 / 3w x GMP=1) at 6 shards each (12 x 4c = 48c on ~36c dedicated fleet, cutting 2 queue waves vs 12 shards).
+				// - postgres bumped to 7168M (c4m8g) after shard 9/12 peaked at 4.81 GiB nonreclaim with 117k memory.max events on c4m7g; mysql stays 6144M; sqlite stays 4c / 7168M + 16 shards.
+				resources:       {cpus: 4, memory_mb: [if db == "mysql" {6144}, 7168][0]}
+				shards:          [if db == "sqlite" {16}, 6][0]
 				if db == "sqlite" {
 					max_shards:       16
 					recorder:         "trace"
