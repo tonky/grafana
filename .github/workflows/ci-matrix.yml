@@ -78,6 +78,7 @@ jobs:
   entry:
     name: ${{ matrix.component }}${{ matrix.env.ENACT_SCHEDULING_HINT }}
     env:
+      ENACT_CACHE_PUBLIC_URL: https://grafana-cache.tonky.dev
       ENACT_ENVIRONMENT_FILE: ${{ matrix.environment_file || '' }}
       ENACT_HAS_SIGNING_KEY: ${{ (secrets.ENVE_CACHE_SECRET_KEY != '' || secrets.NIX_SECRET_KEY != '') && 'true' || 'false' }}
       ENACT_OBSERVATIONS_ENABLED: "1"
@@ -97,13 +98,13 @@ jobs:
         set -euo pipefail
         host="${ENACT_HOST_CACHE:-}"
         if [ -n "$host" ] && ! { [ -d "$host/repo" ] && [ -w "$host/repo" ]; }; then
-            echo "::warning::ENACT_HOST_CACHE=$host has no writable repo/ directory; using GitHub's cache"
-            host=""
+        echo "::warning::ENACT_HOST_CACHE=$host has no writable repo/ directory; using GitHub's cache"
+        host=""
         fi
         if [ -n "$host" ]; then
-            mkdir -p "$host/repo/git" "$host/repo/outputs"
-            echo "ENACT_GIT_MIRROR=$host/repo/git/${GITHUB_REPOSITORY##*/}.git" >> "$GITHUB_ENV"
-            echo "ENACT_OUTPUTS_CACHE=$host/repo/outputs" >> "$GITHUB_ENV"
+        mkdir -p "$host/repo/git" "$host/repo/outputs"
+        echo "ENACT_GIT_MIRROR=$host/repo/git/${GITHUB_REPOSITORY##*/}.git" >> "$GITHUB_ENV"
+        echo "ENACT_OUTPUTS_CACHE=$host/repo/outputs" >> "$GITHUB_ENV"
         fi
         echo "ENACT_HOST_CACHE=$host" >> "$GITHUB_ENV"
         printf 'host=%s\n' "$host" >> "$GITHUB_OUTPUT"
@@ -132,10 +133,10 @@ jobs:
       run: |
         set -euo pipefail
         case "$(uname -m)" in
-          aarch64|arm64) P=linux-aarch64; S_enact="45c890b6e623c96a91216b34f186f65e580a4bae4b70ea5c534fe970ca95f6be"; S_enve="ff69a7cda4c0a1556ece20cff3620d755409d639a6a624c7691b8e0c7c58fc04"; S_loader="afda9e7e8e28dced84205793d4c85b6fe3e1a35d1e4bb6f7d9b65c503fff70c2" ;;
-          *) P=linux-x86_64; S_enact="f64276ce73a675debb9b590fe1c7fd4f62117c0267d6cc04e0ef249e9af57417"; S_enve="7d0a340510538d9119551ab8a7257dc3584c8ce6b017e1133ca880aa1bcd346d"; S_loader="f5c157d13116c442d874cb6c128cc2249796486ccaf63644e1d962651c269d0c" ;;
+          aarch64|arm64) P=linux-aarch64; S_enact="952e53ae75c5cc90ca5ed5e538f28aefc2984fec6b5900e91ce36d8da82dcc95"; S_enve="ff69a7cda4c0a1556ece20cff3620d755409d639a6a624c7691b8e0c7c58fc04"; S_loader="eec10a9aeeba79a401dc6fae9e3c7a3e8d5bded8fa6a92d215a481d8c0a65563" ;;
+          *) P=linux-x86_64; S_enact="c099f98790dac3ded3eb1683f28d97c0e58162c3ec15ec607f52a26877b5129b"; S_enve="7d0a340510538d9119551ab8a7257dc3584c8ce6b017e1133ca880aa1bcd346d"; S_loader="e52501acbee8881d5330c103e6341c0291bd754a67ac367097cb31578ed87701" ;;
         esac
-        tag="enact-bin-868e3b22d687e616-cb-e21ae1a1dc65"
+        tag="enact-bin-8a4b97150b1b8702-cb-e21ae1a1dc65"
         base="https://github.com/tonky/grafana/releases/download/$tag"
         dest="${ENACT_BINARIES_DIR:?}/$P"
         mkdir -p "$dest"
@@ -166,19 +167,19 @@ jobs:
       run: |
         P="$(uname -s | tr '[:upper:]' '[:lower:]' | sed 's/^darwin$/macos/')-$(uname -m | sed 's/^arm64$/aarch64/')"
         if [ -n "${ENACT_BINARIES_DIR:-}" ]; then
-          E="$ENACT_BINARIES_DIR/$P/enact"
-          [ -f "$E" ] || E="$ENACT_BINARIES_DIR/enact"
-          [ -f "$E" ] || { echo "::error title=No fetched enact for $P::expected enact in $ENACT_BINARIES_DIR/$P/enact or $ENACT_BINARIES_DIR/enact"; exit 1; }
-          chmod +x "$E" 2>/dev/null || true
-          "$E" --version >/dev/null 2>&1 || { echo "::error title=No fetched enact for $P::$E does not run on this $P runner"; exit 1; }
-          "$E" ci install-binaries --dir "$ENACT_BINARIES_DIR"
+        E="$ENACT_BINARIES_DIR/$P/enact"
+        [ -f "$E" ] || E="$ENACT_BINARIES_DIR/enact"
+        [ -f "$E" ] || { echo "::error title=No fetched enact for $P::expected enact in $ENACT_BINARIES_DIR/$P/enact or $ENACT_BINARIES_DIR/enact"; exit 1; }
+        chmod +x "$E" 2>/dev/null || true
+        "$E" --version >/dev/null 2>&1 || { echo "::error title=No fetched enact for $P::$E does not run on this $P runner"; exit 1; }
+        "$E" ci install-binaries --dir "$ENACT_BINARIES_DIR"
         else
-          E="${GITHUB_WORKSPACE:-$PWD}/bin/$P/enact"
-          [ -f "$E" ] || E="${GITHUB_WORKSPACE:-$PWD}/bin/enact"
-          [ -f "$E" ] || E="$(command -v enact || echo "$HOME/.cargo/bin/enact")"
-          chmod +x "$E" 2>/dev/null || true
-          "$E" --version >/dev/null 2>&1 || { echo "::error title=No enact for $P::$E does not run on this $P runner; commit its build as bin/$P/enact"; exit 1; }
-          "$E" ci install-binaries
+        E="${GITHUB_WORKSPACE:-$PWD}/bin/$P/enact"
+        [ -f "$E" ] || E="${GITHUB_WORKSPACE:-$PWD}/bin/enact"
+        [ -f "$E" ] || E="$(command -v enact || echo "$HOME/.cargo/bin/enact")"
+        chmod +x "$E" 2>/dev/null || true
+        "$E" --version >/dev/null 2>&1 || { echo "::error title=No enact for $P::$E does not run on this $P runner; commit its build as bin/$P/enact"; exit 1; }
+        "$E" ci install-binaries
         fi
       env:
         ENACT_BINARIES_DIR: ${{ runner.temp }}/enact-bin
@@ -238,10 +239,6 @@ jobs:
         ENACT_OUTPUTS_KEY: enact-outputs-${{ matrix.output_slug }}-${{ runner.os }}-${{ runner.arch }}-${{ matrix.output_key }}
         ENACT_OUTPUTS_PATHS: ${{ matrix.output_paths }}
         ENACT_OUTPUTS_REMOTE_PUBLIC_URL: https://grafana-cache.tonky.dev
-        ENACT_PR_NUMBER: ${{ github.event.pull_request.number || '' }}
-        ENACT_PR_R2_ACCESS_KEY_ID: ${{ (github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository && github.head_ref != github.event.repository.default_branch) && (secrets.R2_PR_ACCESS_KEY_ID || env.R2_PR_ACCESS_KEY_ID) || '' }}
-        ENACT_PR_R2_BUCKET: ${{ (github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository && github.head_ref != github.event.repository.default_branch) && (secrets.R2_PR_BUCKET || env.R2_PR_BUCKET) || '' }}
-        ENACT_PR_R2_SECRET_ACCESS_KEY: ${{ (github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository && github.head_ref != github.event.repository.default_branch) && (secrets.R2_PR_SECRET_ACCESS_KEY || env.R2_PR_SECRET_ACCESS_KEY) || '' }}
         ENACT_R2_BUCKET: ${{ secrets.R2_BUCKET || env.R2_BUCKET }}
     - name: Look Up Built Outputs
       id: outputs-lookup
@@ -283,10 +280,6 @@ jobs:
         ENACT_ENVIRONMENT_FILE: ${{ matrix.environment_file || '' }}
         ENACT_JOB_SERVICES: ${{ matrix.services }}
         ENACT_PREPARE_ENVIRONMENT_FILES: ${{ toJSON(matrix.preparation_environment_files || fromJSON('[]')) }}
-        ENACT_PR_NUMBER: ${{ github.event.pull_request.number || '' }}
-        ENACT_PR_R2_ACCESS_KEY_ID: ${{ (github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository && github.head_ref != github.event.repository.default_branch) && (secrets.R2_PR_ACCESS_KEY_ID || env.R2_PR_ACCESS_KEY_ID) || '' }}
-        ENACT_PR_R2_BUCKET: ${{ (github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository && github.head_ref != github.event.repository.default_branch) && (secrets.R2_PR_BUCKET || env.R2_PR_BUCKET) || '' }}
-        ENACT_PR_R2_SECRET_ACCESS_KEY: ${{ (github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository && github.head_ref != github.event.repository.default_branch) && (secrets.R2_PR_SECRET_ACCESS_KEY || env.R2_PR_SECRET_ACCESS_KEY) || '' }}
         ENACT_R2_BUCKET: ${{ secrets.R2_BUCKET || env.R2_BUCKET }}
         ENVE_CACHE_CONCURRENCY: "16"
       background: true
@@ -329,7 +322,7 @@ jobs:
         ENACT_GO_CACHE_STATS_FILE: ${{ runner.temp }}/enact-go-cacheprog-stats.jsonl
         GO_PACK_REMOTE_ROLES: ${{ vars.ENACT_GO_CACHE_PACK_REMOTE_ROLES || '' }}
         GO_PACK_REQUIRE_ELIGIBLE: ${{ !(github.event_name == 'workflow_dispatch' && startsWith(inputs.go_cache_prefetch, 'pack:')) && '1' || '' }}
-        GO_PACK_ROLES: ${{ vars.ENACT_GO_CACHE_PACK_ROLES || (matrix.output_job == 'build' && 'deps,core' || '') }}
+        GO_PACK_ROLES: ${{ vars.ENACT_GO_CACHE_PACK_ROLES || matrix.go_pack_roles || '' }}
       background: true
     - name: Restore history Handoff
       id: history-host
@@ -373,11 +366,8 @@ jobs:
         ENACT_OUTPUTS_PUBLISHER_RECORDS: ${{ vars.ENACT_OUTPUTS_PUBLISHER_RECORDS }}
         ENACT_OUTPUTS_REMOTE_PUBLIC_URL: https://grafana-cache.tonky.dev
         ENACT_OUTPUTS_STEPS: ${{ toJson(steps) }}
-        ENACT_PR_NUMBER: ${{ github.event.pull_request.number || '' }}
-        ENACT_PR_R2_ACCESS_KEY_ID: ${{ (github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository && github.head_ref != github.event.repository.default_branch) && (secrets.R2_PR_ACCESS_KEY_ID || env.R2_PR_ACCESS_KEY_ID) || '' }}
-        ENACT_PR_R2_BUCKET: ${{ (github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository && github.head_ref != github.event.repository.default_branch) && (secrets.R2_PR_BUCKET || env.R2_PR_BUCKET) || '' }}
-        ENACT_PR_R2_SECRET_ACCESS_KEY: ${{ (github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository && github.head_ref != github.event.repository.default_branch) && (secrets.R2_PR_SECRET_ACCESS_KEY || env.R2_PR_SECRET_ACCESS_KEY) || '' }}
         ENACT_R2_BUCKET: ${{ secrets.R2_BUCKET || env.R2_BUCKET }}
+      background: true
     - name: Restore reach Handoff
       id: reach-native
       if: ${{ (toJSON(matrix.needs_reach) != 'false' && (inputs.reach_map_ready == 'true' && env.ENACT_HOST_CACHE != '')) && !steps.skip.outputs.hit && steps.outputs-host-recover.outputs.cache-hit != 'true' }}
@@ -427,7 +417,6 @@ jobs:
         kill -TERM "$bg_pid" 2>/dev/null || true
         printf 'proxy=fallback\n' >> "$GITHUB_OUTPUT"
       env:
-        ENACT_CACHE_PUBLIC_URL: https://grafana-cache.tonky.dev
         GO_MOD_PACK_GEN_ROOT: /tmp/go/pkg/.enact-go-mod-pack
         GO_MOD_PACK_REF: refs/heads/${{ github.event.repository.default_branch }}
         GO_MOD_PACK_SCOPE: go-mod-download
@@ -453,7 +442,6 @@ jobs:
           --expected-git-ref "$GO_MOD_PACK_REF" \
           --expected-workflow "$GO_MOD_PACK_WORKFLOW"
       env:
-        ENACT_CACHE_PUBLIC_URL: https://grafana-cache.tonky.dev
         GO_MOD_PACK_GEN_ROOT: /tmp/go/pkg/.enact-go-mod-pack
         GO_MOD_PACK_REF: refs/heads/${{ github.event.repository.default_branch }}
         GO_MOD_PACK_SCOPE: go-mod-download
@@ -504,11 +492,49 @@ jobs:
           path: .enact/state/jest-cache
           restore-keys: jest-transform-cache-1-${{ runner.os }}-${{ runner.arch }}-
       - name: Download the Selected CI History
+        id: history-download
         if: ${{ (steps.history-host.outputs.ready != 'true') && !steps.skip.outputs.hit && steps.outputs-host-recover.outputs.cache-hit != 'true' }}
+        continue-on-error: true
         uses: actions/download-artifact@v8
         with:
           name: ${{ inputs.history_input_artifact }}
           path: ${{ runner.temp }}/enact-history-input
+      - name: Download the Reach Map
+        id: reach-download
+        if: ${{ (toJSON(matrix.needs_reach) != 'false' && (inputs.reach_map_ready == 'true' && steps.reach-native.outputs.ready != 'true')) && !steps.skip.outputs.hit && steps.outputs-host-recover.outputs.cache-hit != 'true' }}
+        continue-on-error: true
+        uses: actions/download-artifact@v8
+        with:
+          name: enact-reach-map
+          path: ${{ runner.temp }}/enact-reach
+    - name: Clean Partial CI History Download
+      if: ${{ (steps.history-host.outputs.ready != 'true' && steps.history-download.outcome != 'success') && !steps.skip.outputs.hit && steps.outputs-host-recover.outputs.cache-hit != 'true' }}
+      run: rm -rf ${{ runner.temp }}/enact-history-input
+    - name: Retry Selected CI History Download
+      id: history-download-retry
+      if: ${{ (steps.history-host.outputs.ready != 'true' && steps.history-download.outcome != 'success') && !steps.skip.outputs.hit && steps.outputs-host-recover.outputs.cache-hit != 'true' }}
+      continue-on-error: true
+      uses: actions/download-artifact@v8
+      with:
+        name: ${{ inputs.history_input_artifact }}
+        path: ${{ runner.temp }}/enact-history-input
+    - name: Import the Selected CI History
+      if: ${{ !steps.skip.outputs.hit && steps.outputs-host-recover.outputs.cache-hit != 'true' }}
+      run: |-
+        export ENACT_HISTORY_DIR="$RUNNER_TEMP/enact-history"
+        printf 'ENACT_HISTORY_DIR=%s\n' "$ENACT_HISTORY_DIR" >> "$GITHUB_ENV"
+        enact ci history import --input "$RUNNER_TEMP/enact-history-input/snapshot.json" --manifest "$RUNNER_TEMP/enact-history-input/snapshot.manifest.json" --expected-manifest-sha256 "$ENACT_HISTORY_MANIFEST_SHA256" --output "$ENACT_HISTORY_DIR" --component "$ENACT_HISTORY_COMPONENT"
+      env:
+        ENACT_HISTORY_COMPONENT: ${{ matrix.component }}
+        ENACT_HISTORY_MANIFEST_SHA256: ${{ inputs.history_manifest_sha256 }}
+    - name: Cache history Handoff on the Receiving Host
+      if: ${{ (env.ENACT_HOST_CACHE != '' && steps.history-host.outputs.ready != 'true') && !steps.skip.outputs.hit && steps.outputs-host-recover.outputs.cache-hit != 'true' }}
+      continue-on-error: true
+      run: enact ci handoff history --publish --artifact "$ENACT_HANDOFF_ARTIFACT" --directory "$RUNNER_TEMP/enact-history-input"
+      env:
+        ENACT_HANDOFF_ARTIFACT: ${{ inputs.history_input_artifact }}
+    - wait: outputs-remote
+    - parallel:
       - name: Restore Built Outputs (backend:build)
         id: outputs-backend--build
         if: ${{ (matrix.output_keys['backend--build'] != '' && steps.outputs-host.outputs['backend--build'] != 'true' && steps.outputs-remote.outputs['backend--build'] != 'true') && !steps.skip.outputs.hit && steps.outputs-host-recover.outputs.cache-hit != 'true' }}
@@ -556,29 +582,6 @@ jobs:
             public/app/plugins/datasource/*/dist
             .enact/state/outputs/frontend--build.key
             .enact/state/outputs/frontend--build.manifest-v1.json
-      - name: Download the Reach Map
-        id: reach-download
-        if: ${{ (toJSON(matrix.needs_reach) != 'false' && (inputs.reach_map_ready == 'true' && steps.reach-native.outputs.ready != 'true')) && !steps.skip.outputs.hit && steps.outputs-host-recover.outputs.cache-hit != 'true' }}
-        continue-on-error: true
-        uses: actions/download-artifact@v8
-        with:
-          name: enact-reach-map
-          path: ${{ runner.temp }}/enact-reach
-    - name: Import the Selected CI History
-      if: ${{ !steps.skip.outputs.hit && steps.outputs-host-recover.outputs.cache-hit != 'true' }}
-      run: |-
-        export ENACT_HISTORY_DIR="$RUNNER_TEMP/enact-history"
-        printf 'ENACT_HISTORY_DIR=%s\n' "$ENACT_HISTORY_DIR" >> "$GITHUB_ENV"
-        enact ci history import --input "$RUNNER_TEMP/enact-history-input/snapshot.json" --manifest "$RUNNER_TEMP/enact-history-input/snapshot.manifest.json" --expected-manifest-sha256 "$ENACT_HISTORY_MANIFEST_SHA256" --output "$ENACT_HISTORY_DIR" --component "$ENACT_HISTORY_COMPONENT"
-      env:
-        ENACT_HISTORY_COMPONENT: ${{ matrix.component }}
-        ENACT_HISTORY_MANIFEST_SHA256: ${{ inputs.history_manifest_sha256 }}
-    - name: Cache history Handoff on the Receiving Host
-      if: ${{ (env.ENACT_HOST_CACHE != '' && steps.history-host.outputs.ready != 'true') && !steps.skip.outputs.hit && steps.outputs-host-recover.outputs.cache-hit != 'true' }}
-      continue-on-error: true
-      run: enact ci handoff history --publish --artifact "$ENACT_HANDOFF_ARTIFACT" --directory "$RUNNER_TEMP/enact-history-input"
-      env:
-        ENACT_HANDOFF_ARTIFACT: ${{ inputs.history_input_artifact }}
     - name: Verify GitHub-Cached Built Outputs
       id: outputs-github-verify
       if: ${{ (toJson(matrix.output_keys) != 'null') && !steps.skip.outputs.hit && steps.outputs-host-recover.outputs.cache-hit != 'true' }}
@@ -594,7 +597,7 @@ jobs:
       run: |-
         set -eu
         for slug in backend--build backend--build-cover e2e--build-catalog-plugins frontend--build; do
-          rm -rf "$RUNNER_TEMP/enact-outputs-$slug"
+          rm -rf "$RUNNER_TEMP/enact-outputs-$slug" "$RUNNER_TEMP/enact-outputs-retry-$slug"
         done
     - parallel:
       - name: Restore Built Outputs Artifact (backend:build)
@@ -629,35 +632,56 @@ jobs:
         with:
           name: enact-outputs-frontend--build-${{ runner.os }}-${{ runner.arch }}
           path: ${{ runner.temp }}/enact-outputs-frontend--build
+    - name: Retry Built Outputs Artifact (backend:build)
+      id: outputs-artifact-retry-backend--build
+      if: ${{ (steps.outputs-artifact-backend--build.outcome == 'failure') && !steps.skip.outputs.hit && steps.outputs-host-recover.outputs.cache-hit != 'true' }}
+      continue-on-error: true
+      uses: actions/download-artifact@v8
+      with:
+        name: enact-outputs-backend--build-${{ runner.os }}-${{ runner.arch }}
+        path: ${{ runner.temp }}/enact-outputs-retry-backend--build
+    - name: Retry Built Outputs Artifact (backend:build-cover)
+      id: outputs-artifact-retry-backend--build-cover
+      if: ${{ (steps.outputs-artifact-backend--build-cover.outcome == 'failure') && !steps.skip.outputs.hit && steps.outputs-host-recover.outputs.cache-hit != 'true' }}
+      continue-on-error: true
+      uses: actions/download-artifact@v8
+      with:
+        name: enact-outputs-backend--build-cover-${{ runner.os }}-${{ runner.arch }}
+        path: ${{ runner.temp }}/enact-outputs-retry-backend--build-cover
+    - name: Retry Built Outputs Artifact (e2e:build-catalog-plugins)
+      id: outputs-artifact-retry-e2e--build-catalog-plugins
+      if: ${{ (steps.outputs-artifact-e2e--build-catalog-plugins.outcome == 'failure') && !steps.skip.outputs.hit && steps.outputs-host-recover.outputs.cache-hit != 'true' }}
+      continue-on-error: true
+      uses: actions/download-artifact@v8
+      with:
+        name: enact-outputs-e2e--build-catalog-plugins-${{ runner.os }}-${{ runner.arch }}
+        path: ${{ runner.temp }}/enact-outputs-retry-e2e--build-catalog-plugins
+    - name: Retry Built Outputs Artifact (frontend:build)
+      id: outputs-artifact-retry-frontend--build
+      if: ${{ (steps.outputs-artifact-frontend--build.outcome == 'failure') && !steps.skip.outputs.hit && steps.outputs-host-recover.outputs.cache-hit != 'true' }}
+      continue-on-error: true
+      uses: actions/download-artifact@v8
+      with:
+        name: enact-outputs-frontend--build-${{ runner.os }}-${{ runner.arch }}
+        path: ${{ runner.temp }}/enact-outputs-retry-frontend--build
     - name: Install Downloaded Built Outputs Artifacts
       if: ${{ (toJson(matrix.output_keys) != 'null') && !steps.skip.outputs.hit && steps.outputs-host-recover.outputs.cache-hit != 'true' }}
       run: |-
         set -eu
-        stage="$RUNNER_TEMP/enact-outputs-"backend--build
-        if [ "${ENACT_ARTIFACT_OUTCOME_0:-}" = "success" ] && [ -d "$stage" ] && [ -n "$(ls -A "$stage" 2>/dev/null)" ]; then
-        cp -a "$stage"/. .
-        fi
-        rm -rf "$stage"
-        stage="$RUNNER_TEMP/enact-outputs-"backend--build-cover
-        if [ "${ENACT_ARTIFACT_OUTCOME_1:-}" = "success" ] && [ -d "$stage" ] && [ -n "$(ls -A "$stage" 2>/dev/null)" ]; then
-        cp -a "$stage"/. .
-        fi
-        rm -rf "$stage"
-        stage="$RUNNER_TEMP/enact-outputs-"e2e--build-catalog-plugins
-        if [ "${ENACT_ARTIFACT_OUTCOME_2:-}" = "success" ] && [ -d "$stage" ] && [ -n "$(ls -A "$stage" 2>/dev/null)" ]; then
-        cp -a "$stage"/. .
-        fi
-        rm -rf "$stage"
-        stage="$RUNNER_TEMP/enact-outputs-"frontend--build
-        if [ "${ENACT_ARTIFACT_OUTCOME_3:-}" = "success" ] && [ -d "$stage" ] && [ -n "$(ls -A "$stage" 2>/dev/null)" ]; then
-        cp -a "$stage"/. .
-        fi
-        rm -rf "$stage"
+        _i(){ s="$RUNNER_TEMP/enact-outputs-$1"; r="$RUNNER_TEMP/enact-outputs-retry-$1"; if [ "$2" = success ]; then [ -d "$s" ] && [ -n "$(ls -A "$s" 2>/dev/null)" ] && cp -a "$s"/. .; elif [ "$3" = success ]; then [ -d "$r" ] && [ -n "$(ls -A "$r" 2>/dev/null)" ] && cp -a "$r"/. .; fi; rm -rf "$s" "$r"; }
+        _i backend--build "${ENACT_ARTIFACT_OUTCOME_0:-}" "${ENACT_ARTIFACT_RETRY_OUTCOME_0:-}"
+        _i backend--build-cover "${ENACT_ARTIFACT_OUTCOME_1:-}" "${ENACT_ARTIFACT_RETRY_OUTCOME_1:-}"
+        _i e2e--build-catalog-plugins "${ENACT_ARTIFACT_OUTCOME_2:-}" "${ENACT_ARTIFACT_RETRY_OUTCOME_2:-}"
+        _i frontend--build "${ENACT_ARTIFACT_OUTCOME_3:-}" "${ENACT_ARTIFACT_RETRY_OUTCOME_3:-}"
       env:
         ENACT_ARTIFACT_OUTCOME_0: ${{ steps.outputs-artifact-backend--build.outcome }}
         ENACT_ARTIFACT_OUTCOME_1: ${{ steps.outputs-artifact-backend--build-cover.outcome }}
         ENACT_ARTIFACT_OUTCOME_2: ${{ steps.outputs-artifact-e2e--build-catalog-plugins.outcome }}
         ENACT_ARTIFACT_OUTCOME_3: ${{ steps.outputs-artifact-frontend--build.outcome }}
+        ENACT_ARTIFACT_RETRY_OUTCOME_0: ${{ steps.outputs-artifact-retry-backend--build.outcome }}
+        ENACT_ARTIFACT_RETRY_OUTCOME_1: ${{ steps.outputs-artifact-retry-backend--build-cover.outcome }}
+        ENACT_ARTIFACT_RETRY_OUTCOME_2: ${{ steps.outputs-artifact-retry-e2e--build-catalog-plugins.outcome }}
+        ENACT_ARTIFACT_RETRY_OUTCOME_3: ${{ steps.outputs-artifact-retry-frontend--build.outcome }}
     - name: Require Built Outputs
       if: ${{ (toJson(matrix.output_keys) != 'null') && !steps.skip.outputs.hit && steps.outputs-host-recover.outputs.cache-hit != 'true' }}
       run: enact ci host-outputs require
@@ -838,84 +862,46 @@ jobs:
     - name: Plan with the Detected Reach Map
       id: reach-pin
       if: ${{ !steps.skip.outputs.hit && steps.outputs-host-recover.outputs.cache-hit != 'true' }}
-      run: |-
+      run: |
+        die(){ echo "::error::$1" >&2; exit 1; }
         if [ -n "${GITHUB_HEAD_SHA:-}" ] && [ -z "$(git rev-list -n1 --no-walk --ignore-missing --missing=allow-any "$GITHUB_HEAD_SHA" -- 2>/dev/null)" ]; then
-          git fetch --no-tags --depth=1 --filter=blob:none origin "$GITHUB_HEAD_SHA" 2>/dev/null
+        git fetch --no-tags --depth=1 --filter=blob:none origin "$GITHUB_HEAD_SHA" 2>/dev/null
         fi
         if [ -n "${ENACT_CONTROL_CHECKOUT_SHA:-}" ]; then
-          actual_head=$(git rev-parse HEAD)
-          actual_tree=$(git rev-parse "HEAD^{tree}")
-          if [ "$actual_head" != "$ENACT_CONTROL_CHECKOUT_SHA" ]; then
-            echo "::error::worker checkout mismatch: expected $ENACT_CONTROL_CHECKOUT_SHA, got $actual_head" >&2
-            exit 1
-          fi
-          echo "Worker checkout verified: commit=$actual_head tree=$actual_tree"
+        actual_head=$(git rev-parse HEAD); actual_tree=$(git rev-parse "HEAD^{tree}")
+        [ "$actual_head" = "$ENACT_CONTROL_CHECKOUT_SHA" ] || die "worker checkout mismatch: expected $ENACT_CONTROL_CHECKOUT_SHA, got $actual_head"
+        echo "Worker checkout verified: commit=$actual_head tree=$actual_tree"
         fi
         if [ "${ENACT_CONTROL_PIN_REQUIRED:-}" = true ]; then
-          ctrl_pr_head="${ENACT_CONTROL_PR_HEAD_SHA:-}"
-          case "$ctrl_pr_head" in
-            ""|*[!0-9a-fA-F]*)
-              echo "::error::control worker requires 40-char hex ENACT_CONTROL_PR_HEAD_SHA from detect, got '$ctrl_pr_head'" >&2
-              exit 1
-              ;;
-          esac
-          if [ "${#ctrl_pr_head}" -ne 40 ]; then
-            echo "::error::control worker requires 40-char hex ENACT_CONTROL_PR_HEAD_SHA from detect, got '$ctrl_pr_head'" >&2
-            exit 1
-          fi
-          worker_parent2=$(git cat-file -p HEAD | awk '$1=="parent"{n++; if(n==2) print $2}')
-          if [ -n "$worker_parent2" ] && [ "$worker_parent2" != "$ctrl_pr_head" ]; then
-            echo "::error::worker merge 2nd parent '$worker_parent2' does not match detect PR head '$ctrl_pr_head'" >&2
-            exit 1
-          fi
-          if ! git cat-file -e "${ctrl_pr_head}^{commit}" 2>/dev/null; then
-            git fetch --no-tags --depth=1 origin "$ctrl_pr_head"
-          fi
-          if ! git cat-file -e "${ctrl_pr_head}^{commit}" 2>/dev/null; then
-            echo "::error::worker missing PR head commit '$ctrl_pr_head' locally after fetch" >&2
-            exit 1
-          fi
-          echo "ENACT_PR_HEAD_SHA=$ctrl_pr_head" >> "$GITHUB_ENV"
-          echo "GITHUB_HEAD_SHA=$ctrl_pr_head" >> "$GITHUB_ENV"
+        ctrl_pr_head="${ENACT_CONTROL_PR_HEAD_SHA:-}"
+        case "$ctrl_pr_head" in ""|*[!0-9a-fA-F]*) die "control worker requires 40-char hex ENACT_CONTROL_PR_HEAD_SHA from detect, got '$ctrl_pr_head'" ;; esac
+        [ "${#ctrl_pr_head}" -eq 40 ] || die "control worker requires 40-char hex ENACT_CONTROL_PR_HEAD_SHA from detect, got '$ctrl_pr_head'"
+        worker_parent2=$(git cat-file -p HEAD | awk '$1=="parent"{n++; if(n==2) print $2}')
+        [ -z "$worker_parent2" ] || [ "$worker_parent2" = "$ctrl_pr_head" ] || die "worker merge 2nd parent '$worker_parent2' does not match detect PR head '$ctrl_pr_head'"
+        git cat-file -e "${ctrl_pr_head}^{commit}" 2>/dev/null || git fetch --no-tags --depth=1 origin "$ctrl_pr_head"
+        git cat-file -e "${ctrl_pr_head}^{commit}" 2>/dev/null || die "worker missing PR head commit '$ctrl_pr_head' locally after fetch"
+        printf 'ENACT_PR_HEAD_SHA=%s\nGITHUB_HEAD_SHA=%s\n' "$ctrl_pr_head" "$ctrl_pr_head" >> "$GITHUB_ENV"
         fi
         if [ "${ENACT_NEEDS_REACH:-true}" != false ]; then
-          if [ "$ENACT_HANDOFF_READY" = true ] && [ -f "$RUNNER_TEMP/enact-reach/map.bin" ] && [ -f "$RUNNER_TEMP/enact-reach/map.age.json" ]; then
-            if command -v sha256sum >/dev/null 2>&1; then
-              map_sha=$(sha256sum "$RUNNER_TEMP/enact-reach/map.bin" | awk '{print $1}')
-              age_sha=$(sha256sum "$RUNNER_TEMP/enact-reach/map.age.json" | awk '{print $1}')
-            else
-              map_sha=$(shasum -a 256 "$RUNNER_TEMP/enact-reach/map.bin" | awk '{print $1}')
-              age_sha=$(shasum -a 256 "$RUNNER_TEMP/enact-reach/map.age.json" | awk '{print $1}')
-            fi
-            echo "Handed reach map SHA-256: $map_sha age SHA-256: $age_sha"
-            if [ "${ENACT_CONTROL_PIN_REQUIRED:-}" = true ]; then
-              if [ -n "${ENACT_PIN_REACH_MAP_SHA256:-}" ]; then
-                expected_sha=$(printf '%s' "${ENACT_PIN_REACH_MAP_SHA256#sha256:}" | tr 'A-F' 'a-f')
-                if [ "$map_sha" != "$expected_sha" ]; then
-                  echo "::error::handed reach map SHA-256 mismatch in worker: expected $expected_sha, got $map_sha" >&2
-                  exit 1
-                fi
-              fi
-              if [ -n "${ENACT_PIN_REACH_AGE_SHA256:-}" ]; then
-                expected_age=$(printf '%s' "${ENACT_PIN_REACH_AGE_SHA256#sha256:}" | tr 'A-F' 'a-f')
-                if [ "$age_sha" != "$expected_age" ]; then
-                  echo "::error::handed reach age SHA-256 mismatch in worker: expected $expected_age, got $age_sha" >&2
-                  exit 1
-                fi
-              fi
-            fi
-            echo "ENACT_REACH_FILE=$RUNNER_TEMP/enact-reach/map.bin" >> "$GITHUB_ENV"
-          elif [ "${ENACT_CONTROL_PIN_REQUIRED:-}" = true ]; then
-            echo "::error::control run worker missing handed-off reach map" >&2
-            exit 1
-          elif [ "${ENACT_REACH_MAP_READY:-}" = true ]; then
-            echo "::warning::handed-off reach map unavailable (ENACT_HANDOFF_READY=${ENACT_HANDOFF_READY:-false}); worker will run without detect's reach map and task keys may diverge" >&2
-          fi
-          if [ "${ENACT_RECORDING_REACH_DOWNLOADED:-}" = true ] && [ -s "$RUNNER_TEMP/enact-recording-reach/map.bin" ]; then
-            echo "ENACT_RECORDING_REACH_FILE=$RUNNER_TEMP/enact-recording-reach/map.bin" >> "$GITHUB_ENV"
-          elif [ "${ENACT_RECORDING_REACH_READY:-}" = true ]; then
-            echo "::warning::PR recording reach hint unavailable (artifact='${ENACT_RECORDING_REACH_ARTIFACT:-}'); falling back to protected base reach map" >&2
-          fi
+        if [ "$ENACT_HANDOFF_READY" = true ] && [ -f "$RUNNER_TEMP/enact-reach/map.bin" ] && [ -f "$RUNNER_TEMP/enact-reach/map.age.json" ]; then
+        s(){ command -v sha256sum >/dev/null 2>&1 && sha256sum "$1" | awk '{print $1}' || shasum -a 256 "$1" | awk '{print $1}'; }
+        map_sha=$(s "$RUNNER_TEMP/enact-reach/map.bin"); age_sha=$(s "$RUNNER_TEMP/enact-reach/map.age.json")
+        echo "Handed reach map SHA-256: $map_sha age SHA-256: $age_sha"
+        if [ "${ENACT_CONTROL_PIN_REQUIRED:-}" = true ]; then
+        if [ -n "${ENACT_PIN_REACH_MAP_SHA256:-}" ]; then expected_sha=$(printf '%s' "${ENACT_PIN_REACH_MAP_SHA256#sha256:}" | tr 'A-F' 'a-f'); [ "$map_sha" = "$expected_sha" ] || die "handed reach map SHA-256 mismatch in worker: expected $expected_sha, got $map_sha"; fi
+        if [ -n "${ENACT_PIN_REACH_AGE_SHA256:-}" ]; then expected_age=$(printf '%s' "${ENACT_PIN_REACH_AGE_SHA256#sha256:}" | tr 'A-F' 'a-f'); [ "$age_sha" = "$expected_age" ] || die "handed reach age SHA-256 mismatch in worker: expected $expected_age, got $age_sha"; fi
+        fi
+        echo "ENACT_REACH_FILE=$RUNNER_TEMP/enact-reach/map.bin" >> "$GITHUB_ENV"
+        elif [ "${ENACT_CONTROL_PIN_REQUIRED:-}" = true ]; then
+        die "control run worker missing handed-off reach map"
+        elif [ "${ENACT_REACH_MAP_READY:-}" = true ]; then
+        echo "::warning::handed-off reach map unavailable (ENACT_HANDOFF_READY=${ENACT_HANDOFF_READY:-false}); worker will run without detect's reach map and task keys may diverge" >&2
+        fi
+        if [ "${ENACT_RECORDING_REACH_DOWNLOADED:-}" = true ] && [ -s "$RUNNER_TEMP/enact-recording-reach/map.bin" ]; then
+        echo "ENACT_RECORDING_REACH_FILE=$RUNNER_TEMP/enact-recording-reach/map.bin" >> "$GITHUB_ENV"
+        elif [ "${ENACT_RECORDING_REACH_READY:-}" = true ]; then
+        echo "::warning::PR recording reach hint unavailable (artifact='${ENACT_RECORDING_REACH_ARTIFACT:-}'); falling back to protected base reach map" >&2
+        fi
         fi
       env:
         ENACT_CONTROL_CHECKOUT_SHA: ${{ inputs.control_checkout_sha }}
@@ -1088,6 +1074,7 @@ jobs:
         ENACT_TASK_ID: ${{ matrix.task_id }}
     - parallel:
       - name: Upload Telemetry [telemetry-${{ matrix.task_id }}]
+        id: upload_artifact_0
         if: ${{ (always()) && (!steps.skip.outputs.hit && steps.outputs-host-recover.outputs.cache-hit != 'true' || success() && (steps.outputs-host-lookup.outputs.cache-hit == 'true' || steps.outputs-host-recover.outputs.cache-hit == 'true' || steps.outputs-remote-lookup.outputs.cache-hit == 'true') && matrix.output_key != '') }}
         continue-on-error: true
         uses: actions/upload-artifact@v7
@@ -1103,7 +1090,9 @@ jobs:
             .enact/state/diagnostics/grafana-e2e/cover-deltas/*.e2e-cover-delta.json
           retention-days: "1"
       - name: Upload Recorded Footprints
+        id: upload_artifact_1
         if: ${{ (success() && (github.event_name == 'push' && github.ref_name == github.event.repository.default_branch || github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository && github.head_ref != github.event.repository.default_branch || github.event_name == 'workflow_dispatch' && inputs.warm_reach == 'true' && inputs.control_pin_required != 'true' && github.ref_name == github.event.repository.default_branch)) && !steps.skip.outputs.hit && steps.outputs-host-recover.outputs.cache-hit != 'true' }}
+        continue-on-error: true
         uses: actions/upload-artifact@v7
         with:
           if-no-files-found: ignore
@@ -1111,7 +1100,9 @@ jobs:
           path: .enact/state/cache/trace-reach.d/
           retention-days: "1"
       - name: Upload No-Delta Disposition
+        id: upload_artifact_2
         if: ${{ (success() && (github.event_name == 'push' && github.ref_name == github.event.repository.default_branch || github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository && github.head_ref != github.event.repository.default_branch || github.event_name == 'workflow_dispatch' && inputs.warm_reach == 'true' && inputs.control_pin_required != 'true' && github.ref_name == github.event.repository.default_branch)) && !steps.skip.outputs.hit && steps.outputs-host-recover.outputs.cache-hit != 'true' }}
+        continue-on-error: true
         uses: actions/upload-artifact@v7
         with:
           if-no-files-found: ignore
@@ -1119,6 +1110,7 @@ jobs:
           path: ${{ runner.temp }}/enact-no-delta.json
           retention-days: "1"
       - name: Upload PR Result Receipts
+        id: upload_artifact_3
         if: ${{ (success() && github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository && github.head_ref != github.event.repository.default_branch) && !steps.skip.outputs.hit && steps.outputs-host-recover.outputs.cache-hit != 'true' }}
         continue-on-error: true
         uses: actions/upload-artifact@v7
@@ -1127,6 +1119,46 @@ jobs:
           name: enact-pr-receipts-a${{ github.run_attempt }}-${{ matrix.task_id }}
           path: ${{ runner.temp }}/enact-pr-receipts-${{ matrix.task_id }}.json
           retention-days: "1"
+    - name: Retry Upload Telemetry [telemetry-${{ matrix.task_id }}]
+      if: ${{ (always() && !cancelled() && steps.upload_artifact_0.outcome == 'failure') && !steps.skip.outputs.hit && steps.outputs-host-recover.outputs.cache-hit != 'true' }}
+      continue-on-error: true
+      uses: actions/upload-artifact@v7
+      with:
+        if-no-files-found: ignore
+        name: telemetry-${{ matrix.task_id }}
+        path: |-
+          .enact/state/telemetry.json
+          .enact/state/recovered-failures.json
+          .enact/state/runs/*/services/*.log
+          .enact/state/diagnostics/grafana-e2e/*/results/**
+          .enact/state/diagnostics/grafana-e2e/*/grafana-server.log
+          .enact/state/diagnostics/grafana-e2e/cover-deltas/*.e2e-cover-delta.json
+        retention-days: "1"
+    - name: Retry Upload Recorded Footprints
+      if: ${{ (always() && !cancelled() && steps.upload_artifact_1.outcome == 'failure') && !steps.skip.outputs.hit && steps.outputs-host-recover.outputs.cache-hit != 'true' }}
+      uses: actions/upload-artifact@v7
+      with:
+        if-no-files-found: ignore
+        name: enact-footprints-${{ matrix.task_id }}
+        path: .enact/state/cache/trace-reach.d/
+        retention-days: "1"
+    - name: Retry Upload No-Delta Disposition
+      if: ${{ (always() && !cancelled() && steps.upload_artifact_2.outcome == 'failure') && !steps.skip.outputs.hit && steps.outputs-host-recover.outputs.cache-hit != 'true' }}
+      uses: actions/upload-artifact@v7
+      with:
+        if-no-files-found: ignore
+        name: enact-no-delta-a${{ github.run_attempt }}-${{ matrix.task_id }}
+        path: ${{ runner.temp }}/enact-no-delta.json
+        retention-days: "1"
+    - name: Retry Upload PR Result Receipts
+      if: ${{ (always() && !cancelled() && steps.upload_artifact_3.outcome == 'failure') && !steps.skip.outputs.hit && steps.outputs-host-recover.outputs.cache-hit != 'true' }}
+      continue-on-error: true
+      uses: actions/upload-artifact@v7
+      with:
+        if-no-files-found: ignore
+        name: enact-pr-receipts-a${{ github.run_attempt }}-${{ matrix.task_id }}
+        path: ${{ runner.temp }}/enact-pr-receipts-${{ matrix.task_id }}.json
+        retention-days: "1"
     - name: Upload Go Cache Helper Stats [go-cacheprog-stats-${{ matrix.task_id }}]
       if: ${{ (always() && vars.ENACT_DEBUG_TELEMETRY == 'true' && contains(matrix.technology, 'go') && runner.environment == 'github-hosted' && (steps.go_cacheprog_verify.outputs.ready == 'true' || steps.go_cacheprog_packs.outputs.pack_restore == 'ok')) && !steps.skip.outputs.hit && steps.outputs-host-recover.outputs.cache-hit != 'true' }}
       continue-on-error: true
@@ -1268,10 +1300,6 @@ jobs:
         ENACT_OUTPUTS_REMOTE_PUBLIC_URL: https://grafana-cache.tonky.dev
         ENACT_OUTPUT_PLATFORM: ${{ runner.os }}-${{ runner.arch }}
         ENACT_OUTPUT_PRODUCER_SCOPE: ${{ matrix.task_id }}
-        ENACT_PR_NUMBER: ${{ github.event.pull_request.number || '' }}
-        ENACT_PR_R2_ACCESS_KEY_ID: ${{ (github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository && github.head_ref != github.event.repository.default_branch) && (secrets.R2_PR_ACCESS_KEY_ID || env.R2_PR_ACCESS_KEY_ID) || '' }}
-        ENACT_PR_R2_BUCKET: ${{ (github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository && github.head_ref != github.event.repository.default_branch) && (secrets.R2_PR_BUCKET || env.R2_PR_BUCKET) || '' }}
-        ENACT_PR_R2_SECRET_ACCESS_KEY: ${{ (github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository && github.head_ref != github.event.repository.default_branch) && (secrets.R2_PR_SECRET_ACCESS_KEY || env.R2_PR_SECRET_ACCESS_KEY) || '' }}
         ENACT_R2_BUCKET: ${{ secrets.R2_BUCKET || env.R2_BUCKET }}
     - name: Pack Built Outputs Artifact
       id: outputs-pack-artifact
