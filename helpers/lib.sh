@@ -142,17 +142,9 @@ go_foreign_modules() {
 
 # Dynamic isolated DB worker count for Postgres/MySQL integration shards:
 # - 1 vCPU: 1 worker
-# - 2 vCPU (self-hosted c2m6g): 2 workers (Postgres & MySQL)
-# - 4+ vCPU (e.g. hosted ubuntu-26.04): 4 workers for Postgres (5w doubles PG RSS & spikes conns),
-#   3 workers for MySQL (mysqld hits single-server lock/CPU ceiling above 3w).
-# Respects cgroup v2 cpu.max and ENACT_WORKER_CPUS; overridable via ENACT_DB_WORKERS.
-detect_db_workers() {
-    local db="${1:-}"
-    if [[ -n "${ENACT_DB_WORKERS:-}" && "${ENACT_DB_WORKERS}" =~ ^[0-9]+$ && "${ENACT_DB_WORKERS}" -ge 1 ]]; then
-        echo "${ENACT_DB_WORKERS}"
-        return 0
-    fi
-    local host_cpus cg_cpus quota period env_cpus n max_w
+# Resolve effective container CPU budget (cgroup v2 cpu.max, ENACT_WORKER_CPUS, or nproc).
+detect_effective_cpus() {
+    local host_cpus cg_cpus quota period env_cpus
     host_cpus="$(nproc 2>/dev/null || sysctl -n hw.ncpu 2>/dev/null || echo 2)"
     cg_cpus="${host_cpus}"
     if [[ -r /sys/fs/cgroup/cpu.max ]]; then
@@ -167,6 +159,35 @@ detect_db_workers() {
         env_cpus="${ENACT_WORKER_CPUS%%.*}"
         (( env_cpus >= 1 && env_cpus < cg_cpus )) && cg_cpus="${env_cpus}"
     fi
+    echo "${cg_cpus}"
+}
+
+# Per-DB-worker GOMAXPROCS = max(1, cpus / db_workers).
+# Applied strictly inside DB test-execution worker subshells so line 428 pre-compile/link
+# keeps full container CPUs while concurrent DB workers never oversubscribe the host.
+detect_worker_gomaxprocs() {
+    local workers="${1:-1}" cpus gmp
+    cpus="${ENACT_EFFECTIVE_CPUS_OVERRIDE:-$(detect_effective_cpus)}"
+    if [[ ! "${workers}" =~ ^[0-9]+$ ]] || (( workers < 1 )); then
+        workers=1
+    fi
+    gmp=$(( cpus / workers ))
+    (( gmp < 1 )) && gmp=1
+    echo "${gmp}"
+}
+
+# - 2 vCPU (self-hosted c2m6g): 2 workers (Postgres & MySQL)
+# - 4+ vCPU (e.g. hosted ubuntu-26.04): 4 workers for Postgres (5w doubles PG RSS & spikes conns),
+#   3 workers for MySQL (mysqld hits single-server lock/CPU ceiling above 3w).
+# Respects cgroup v2 cpu.max and ENACT_WORKER_CPUS; overridable via ENACT_DB_WORKERS.
+detect_db_workers() {
+    local db="${1:-}"
+    if [[ -n "${ENACT_DB_WORKERS:-}" && "${ENACT_DB_WORKERS}" =~ ^[0-9]+$ && "${ENACT_DB_WORKERS}" -ge 1 ]]; then
+        echo "${ENACT_DB_WORKERS}"
+        return 0
+    fi
+    local cg_cpus n max_w
+    cg_cpus="$(detect_effective_cpus)"
     if (( cg_cpus <= 1 )); then
         echo 1
         return 0

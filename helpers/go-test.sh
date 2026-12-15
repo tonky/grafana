@@ -471,7 +471,8 @@ case "${suite}" in
             run_integration_with_flake_retry "9" -p=1
             exit $?
         fi
-        echo "go-test.sh: running ${db} integration suite across ${db_workers} dynamic-queue DB worker(s) (${_total_units} unit(s))" >&2
+        worker_gmp="$(detect_worker_gomaxprocs "${db_workers}")"
+        echo "go-test.sh: running ${db} integration suite across ${db_workers} dynamic-queue DB worker(s) (${_total_units} unit(s), worker GOMAXPROCS=${worker_gmp})" >&2
         multi_tmp="$(mktemp -d "${TMPDIR:-/tmp}/enact-db-workers.XXXXXX")"
         trap 'rm -rf "${multi_tmp}"' EXIT
         # Order known heaviest packages first (LPT) so they launch at t=0 instead of at the tail.
@@ -520,6 +521,7 @@ case "${suite}" in
         w_pids=()
         for (( w = 1; w <= db_workers; w++ )); do
             (
+                export GOMAXPROCS="${worker_gmp}"
                 w_start="$(date +%s)"
                 w_count=0
                 if [[ "${db}" == postgres ]]; then
