@@ -34,11 +34,6 @@ export interface FeatureToggles {
   */
   lokiExperimentalStreaming?: boolean;
   /**
-  * Allow elements nesting
-  * @default false
-  */
-  canvasPanelNesting?: boolean;
-  /**
   * Enables cross-account querying in CloudWatch datasources
   * @default true
   */
@@ -310,11 +305,6 @@ export interface FeatureToggles {
   */
   reportRenderBinding?: boolean;
   /**
-  * Allow pan and zoom in canvas panel
-  * @default false
-  */
-  canvasPanelPanZoom?: boolean;
-  /**
   * Enables shared crosshair in table panel
   * @default false
   */
@@ -550,11 +540,6 @@ export interface FeatureToggles {
   * @default true
   */
   prometheusAzureOverrideAudience?: boolean;
-  /**
-  * Allows authenticated API calls in actions
-  * @default false
-  */
-  vizActionsAuth?: boolean;
   /**
   * Uses Prometheus rules as the primary source of truth for ruler-enabled data sources
   * @default false
