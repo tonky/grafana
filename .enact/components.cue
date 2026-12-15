@@ -623,8 +623,8 @@ pipeline: {
 				watch_paths:     list.Concat([backendSources, databaseSetup[db]])
 				depends_on:      list.Concat([["go-root", "base"], databaseDeps[db]])
 				workspace_scope: include: backendTrees
-				// Measured nonreclaim peak: postgres 1.49-2.19 GiB, but #211 PG p95 4,233 MiB (5120M + 1024M runtime reserve -> c2m6g); mysql peaked at 2.87 GiB nonreclaim / 4.00 GiB total (151k memory.max events on c2m4g in #160 -> 4608M); sqlite peaked at 6.85 GiB nonreclaim / 63,333 memory.max events on c2m7g in #229 -> c4m8g (4c / 7168M) + 16 shards.
-				resources:       {cpus: [if db == "sqlite" {4}, 2][0], memory_mb: [if db == "sqlite" {7168}, if db == "mysql" {4608}, 5120][0]}
+				// Measured 2c vs 4c benchmark (linux2, 11 PG pkgs): 4c/4w x GMP=1 cuts shard wall -40% (18.36s vs 30.40s) at 3.1 GiB peak RSS (6144M + 1024M reserve -> c4m8g); mysql runs 3w x GMP=1 on 4c (leaving 1c for mysqld); sqlite stays 4c / 7168M + 16 shards.
+				resources:       {cpus: 4, memory_mb: [if db == "sqlite" {7168}, 6144][0]}
 				shards:          [if db == "sqlite" {16}, 12][0]
 				if db == "sqlite" {
 					max_shards:       16
