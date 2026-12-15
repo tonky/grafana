@@ -41,15 +41,58 @@ def scope_artifact_name_from_job(job_name: str) -> str | None:
 
 
 def build_passing_job_map(jobs_by_attempt: dict[int, list[dict]]) -> dict[str, int]:
-    """Map telemetry artifact name -> latest passing run_attempt observed from Jobs API."""
+    """Map telemetry artifact name -> actual passing run_attempt observed from Jobs API.
+
+    Hardening invariants (`1348-codex-forecast-edge`):
+    - Process EVERY matching job in ascending attempt order (including failures/cancellations).
+    - On `gh run rerun --failed`, GitHub's `/attempts/{N}/jobs` endpoint re-lists reused passing
+      jobs from earlier attempts with `conclusion == "success"` and the exact same
+      `(started_at, completed_at)` timestamps. Keep the earlier attempt ONLY when BOTH timestamps
+      are non-empty and match the earlier passing execution window.
+    - If a previously passing shard genuinely re-executes in a later attempt and does NOT succeed,
+      invalidate/remove the earlier passing entry so failed reruns cannot promote stale deltas.
+    - Fail closed (`ValueError`) on missing timestamps for passing/re-executed jobs or duplicate
+      ambiguous entries for the same shard within a single attempt.
+    """
     passing: dict[str, int] = {}
+    passing_window: dict[str, tuple[str, str]] = {}
     for attempt in sorted(jobs_by_attempt.keys()):
+        seen_in_attempt: set[str] = set()
         for job in jobs_by_attempt[attempt]:
-            if job.get("conclusion") != "success":
-                continue
             art_name = scope_artifact_name_from_job(job.get("name") or "")
-            if art_name:
+            if not art_name:
+                continue
+            if art_name in seen_in_attempt:
+                raise ValueError(
+                    f"ambiguous duplicate job entry for {art_name} in attempt {attempt}"
+                )
+            seen_in_attempt.add(art_name)
+
+            conclusion = job.get("conclusion")
+            started_at = (job.get("started_at") or "").strip()
+            completed_at = (job.get("completed_at") or "").strip()
+            window = (started_at, completed_at)
+
+            if conclusion == "success":
+                if not started_at or not completed_at:
+                    raise ValueError(
+                        f"missing started_at/completed_at for passing job {art_name} in attempt {attempt}"
+                    )
+                if art_name in passing and passing_window.get(art_name) == window:
+                    # Reused `--failed` rerun job: keep the original attempt that executed it.
+                    continue
                 passing[art_name] = attempt
+                passing_window[art_name] = window
+            else:
+                # Non-success in a later attempt: if timestamps are missing on a previously passing
+                # shard, fail closed; otherwise invalidate the prior passing entry.
+                if art_name in passing:
+                    if not started_at or not completed_at:
+                        raise ValueError(
+                            f"missing started_at/completed_at for non-passing job {art_name} in attempt {attempt}"
+                        )
+                    passing.pop(art_name, None)
+                    passing_window.pop(art_name, None)
     return passing
 
 
@@ -200,9 +243,60 @@ def run_self_test() -> int:
         }
 
         passing = build_passing_job_map({
-            1: [{"name": "Run Tests / e2e:test [shard 1/20]", "conclusion": "success"}]
+            1: [{"name": "Run Tests / e2e:test [shard 1/20]", "conclusion": "success", "started_at": "2026-12-15T20:51:37Z", "completed_at": "2026-12-15T20:59:27Z"}]
         })
         assert passing == {"telemetry-e2e-test-shard-1-of-20": 1}, passing
+
+        # 0b. `--failed` rerun reuse preserves attempt 1 when timestamps match, while rerun shard advances to attempt 2.
+        rerun_passing = build_passing_job_map({
+            1: [
+                {"name": "Run Tests / e2e:test [shard 4/14]", "conclusion": "success", "started_at": "2026-12-15T20:51:37Z", "completed_at": "2026-12-15T20:59:27Z"},
+                {"name": "Run Tests / e2e:test [shard 8/14]", "conclusion": "failure", "started_at": "2026-12-15T20:51:39Z", "completed_at": "2026-12-15T20:58:11Z"},
+            ],
+            2: [
+                {"name": "Run Tests / e2e:test [shard 4/14]", "conclusion": "success", "started_at": "2026-12-15T20:51:37Z", "completed_at": "2026-12-15T20:59:27Z"},
+                {"name": "Run Tests / e2e:test [shard 8/14]", "conclusion": "success", "started_at": "2026-12-15T21:08:07Z", "completed_at": "2026-12-15T21:14:12Z"},
+            ],
+        })
+        assert rerun_passing == {
+            "telemetry-e2e-test-shard-4-of-14": 1,
+            "telemetry-e2e-test-shard-8-of-14": 2,
+        }, rerun_passing
+
+        # 0c. Full rerun (different timestamps) advances to attempt 2.
+        full_rerun_passing = build_passing_job_map({
+            1: [{"name": "Run Tests / e2e:test [shard 4/14]", "conclusion": "success", "started_at": "2026-12-15T20:51:37Z", "completed_at": "2026-12-15T20:59:27Z"}],
+            2: [{"name": "Run Tests / e2e:test [shard 4/14]", "conclusion": "success", "started_at": "2026-12-15T21:30:00Z", "completed_at": "2026-12-15T21:37:00Z"}],
+        })
+        assert full_rerun_passing == {"telemetry-e2e-test-shard-4-of-14": 2}, full_rerun_passing
+
+        # 0d. Later-attempt genuine re-execution failure invalidates older pass.
+        invalidated = build_passing_job_map({
+            1: [{"name": "Run Tests / e2e:test [shard 4/14]", "conclusion": "success", "started_at": "2026-12-15T20:51:37Z", "completed_at": "2026-12-15T20:59:27Z"}],
+            2: [{"name": "Run Tests / e2e:test [shard 4/14]", "conclusion": "failure", "started_at": "2026-12-15T21:30:00Z", "completed_at": "2026-12-15T21:35:00Z"}],
+        })
+        assert invalidated == {}, invalidated
+
+        # 0e. Missing timestamps on a passing job fail closed.
+        try:
+            build_passing_job_map({
+                1: [{"name": "Run Tests / e2e:test [shard 4/14]", "conclusion": "success"}],
+            })
+            raise AssertionError("expected missing timestamps to fail closed")
+        except ValueError as e:
+            assert "missing started_at/completed_at" in str(e), e
+
+        # 0f. Ambiguous duplicate shard entries in the same attempt fail closed.
+        try:
+            build_passing_job_map({
+                1: [
+                    {"name": "Run Tests / e2e:test [shard 4/14]", "conclusion": "success", "started_at": "2026-12-15T20:51:37Z", "completed_at": "2026-12-15T20:59:27Z"},
+                    {"name": "Run Tests / e2e:test [shard 4/14]", "conclusion": "success", "started_at": "2026-12-15T20:52:00Z", "completed_at": "2026-12-15T21:00:00Z"},
+                ],
+            })
+            raise AssertionError("expected ambiguous duplicate shard entry to fail closed")
+        except ValueError as e:
+            assert "ambiguous duplicate job entry" in str(e), e
 
         # 1. Positive case: matching attempt, job, head_sha, and zip digest.
         z_ok = os.path.join(tmp, "ok.zip")
