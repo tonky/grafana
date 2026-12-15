@@ -34,6 +34,10 @@ pipeline: schema.#Pipeline & {
 		ENACT_PR_PASS_REUSE:      "on"
 		ENACT_CACHE_PUBLIC_URL:   "https://grafana-cache.tonky.dev"
 		ENACT_E2E_GO_TIA_DISABLE: "${{ vars.ENACT_E2E_GO_TIA_DISABLE || '' }}"
+		// Gradual reach-map refresh budget (parent enact runner reads this before target admission):
+		// raises per-shard trace budget from 20s -> 120s so aged integration-sqlite targets heal ~100-200/PR
+		// (inherited by postgres/mysql via footprints_from) while keeping sqlite well off critical path.
+		ENACT_TRACE_BUDGET_SECS:  "120"
 	}
 	workspace_scope: {
 		include: [".enact", "cue.mod", "enve.cue", "enve.lock", "helpers"]
@@ -63,7 +67,10 @@ pipeline: schema.#Pipeline & {
 		}
 	}
 	// CI's matrix jobs install the pnpm workspace (pnpm-lock.yaml) before the frontend's tasks.
-	toolchain: node: package_manager: "pnpm"
+	toolchain: node: {
+		package_manager: "pnpm"
+		cache_pack:      true
+	}
 	ci: {
 		gate:                true
 		dev_mode:            true

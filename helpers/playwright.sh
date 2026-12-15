@@ -145,6 +145,9 @@ require_built() {
         echo "playwright.sh: data/plugins-bundled missing ${platform_stamp}; running make build-catalog-plugins-data" >&2
         make build-catalog-plugins-data
     fi
+    if [[ ! -e bin/grafana && -x bin/grafana-cover ]]; then
+        ln -sf grafana-cover bin/grafana
+    fi
     local missing=()
     for path in bin/grafana public/build public/build-swagger/assets-manifest.json data/plugins-bundled; do
         [[ -e "${path}" ]] || missing+=("${path}")
@@ -309,7 +312,7 @@ run_owed_cover_recording() {
     local rev coverpkg goos goarch go_ver map_path candidate
     rev=""
     if [[ "${GITHUB_EVENT_NAME:-}" == "pull_request" && -n "${GITHUB_EVENT_PATH:-}" && -f "${GITHUB_EVENT_PATH}" ]]; then
-        rev="$(python3 -c 'import json,sys; d=json.load(open(sys.argv[1])); print((d.get("pull_request") or {}).get("head", {}).get("sha", ""))' "${GITHUB_EVENT_PATH}" 2>/dev/null || true)"
+        rev="$(jq -r '.pull_request.head.sha // empty' "${GITHUB_EVENT_PATH}" 2>/dev/null || true)"
     fi
     if [[ -z "${rev}" ]]; then
         rev="${GITHUB_SHA:-$(git rev-parse HEAD 2>/dev/null || echo unknown)}"
@@ -336,10 +339,10 @@ run_owed_cover_recording() {
             local r2_map_file="${work}/e2e-cover-r2-map.json"
             if curl -fsSL --connect-timeout 3 --max-time 10 "${base_url}/e2e-cover/v1/pointers/${branch}.json" -o "${ptr_file}" 2>/dev/null; then
                 local map_key expected_digest actual_digest
-                map_key="$(python3 -c 'import json,sys; d=json.load(open(sys.argv[1])); print(d.get("map_key",""))' "${ptr_file}" 2>/dev/null || true)"
-                expected_digest="$(python3 -c 'import json,sys; d=json.load(open(sys.argv[1])); print(d.get("map_digest",""))' "${ptr_file}" 2>/dev/null || true)"
+                map_key="$(jq -r '.map_key // empty' "${ptr_file}" 2>/dev/null || true)"
+                expected_digest="$(jq -r '.map_digest // empty' "${ptr_file}" 2>/dev/null || true)"
                 if [[ -n "${map_key}" && -n "${expected_digest}" ]] && curl -fsSL --connect-timeout 3 --max-time 20 "${base_url}/${map_key#/}" -o "${r2_map_file}" 2>/dev/null; then
-                    actual_digest="$(python3 -c 'import hashlib,sys; print(hashlib.sha256(open(sys.argv[1],"rb").read()).hexdigest())' "${r2_map_file}")"
+                    actual_digest="$(sha256sum "${r2_map_file}" | awk '{print $1}')"
                     if [[ "${actual_digest}" == "${expected_digest}" ]]; then
                         map_path="${r2_map_file}"
                     else
@@ -414,9 +417,13 @@ run_owed_cover_recording() {
     fi
 
     local orig_bin_backup="${work}/orig-grafana-bin"
-    cp -p ./bin/grafana "${orig_bin_backup}"
+    local swapped_cover_bin=0
+    if [[ ! ./bin/grafana -ef "${cover_bin}" ]]; then
+        cp -p ./bin/grafana "${orig_bin_backup}"
+        swapped_cover_bin=1
+    fi
     restore_normal_bin() {
-        if [[ -f "${orig_bin_backup}" ]]; then
+        if [[ "${swapped_cover_bin}" -eq 1 && -f "${orig_bin_backup}" ]]; then
             mv -f "${orig_bin_backup}" ./bin/grafana 2>/dev/null || true
         fi
     }
@@ -474,7 +481,9 @@ run_owed_cover_recording() {
         cover_rundir=""
     }
 
-    cp -f "${cover_bin}" ./bin/grafana
+    if [[ "${swapped_cover_bin}" -eq 1 ]]; then
+        cp -f "${cover_bin}" ./bin/grafana
+    fi
 
     # 1. Capture explicit boot-only baseline GOCOVERDIR.
     local boot_cov="${work}/e2e-cover-boot"
