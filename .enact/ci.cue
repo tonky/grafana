@@ -31,7 +31,10 @@ pipeline: schema.#Pipeline & {
 		max: {cpus: 6.0, memory_mb: 16384}
 	}
 	env: {
-		ENACT_PR_PASS_REUSE: "on"
+		ENACT_PR_PASS_REUSE:      "on"
+		ENACT_CACHE_PUBLIC_URL:   "https://grafana-cache.tonky.dev"
+		ENACT_E2E_GO_TIA_DISABLE: "${{ vars.ENACT_E2E_GO_TIA_DISABLE || '' }}"
+		ENACT_E2E_COVER_RECORD:   "${{ vars.ENACT_E2E_COVER_RECORD || '' }}"
 	}
 	workspace_scope: {
 		include: [".enact", "cue.mod", "enve.cue", "enve.lock", "helpers"]
@@ -72,6 +75,7 @@ pipeline: schema.#Pipeline & {
 		diagnostic_paths: [
 			".enact/state/diagnostics/grafana-e2e/*/results/**",
 			".enact/state/diagnostics/grafana-e2e/*/grafana-server.log",
+			".enact/state/diagnostics/grafana-e2e/cover-deltas/*.e2e-cover-delta.json",
 		]
 		rerun: {labels: ["rerun", "showcase"], branch_prefixes: ["showcase/"]}
 		concurrency: max_parallel_jobs: 64

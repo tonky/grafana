@@ -874,7 +874,7 @@ pipeline: {
 		e2e: {
 			title: "End-to-end tests (Playwright)", kind: "verification", domain: "verification", root: "e2e-playwright"
 			environment_file: ".enact/env/e2e/enve.cue"
-			watch_paths: [".enact/env/e2e/**", "e2e-playwright/**", "playwright.config.ts", "playwright.storybook.config.ts", "helpers/playwright.sh", "helpers/e2e-build.sh", "helpers/e2e-build-plugins.sh", "helpers/e2e-cover-shadow.sh", "helpers/e2e-cover-shadow.py"]
+			watch_paths: [".enact/env/e2e/**", "e2e-playwright/**", "playwright.config.ts", "playwright.storybook.config.ts", "helpers/playwright.sh", "helpers/e2e-build.sh", "helpers/e2e-build-plugins.sh", "helpers/e2e-cover-shadow.sh", "helpers/e2e-cover-shadow.py", "helpers/e2e-cover-select.sh"]
 			depends_on:  ["backend", "frontend", "@grafana-plugins/grafana-azure-monitor-datasource", "@grafana-plugins/grafana-testdata-datasource", "@grafana-plugins/graphite"]
 			resources:   {cpus: 4, memory_mb: 4608}
 			shards:      20
@@ -923,8 +923,13 @@ pipeline: {
 					// Go and jest tests and stories build into no server or bundle a spec runs against.
 					{match: ["**/*_test.go", "**/*.test.{ts,tsx,js,jsx}", "**/*.stories.{ts,tsx}"], action: "ignore"},
 					// The harness every spec runs under.
-					{match: ["playwright.config.ts", "helpers/playwright.sh", "helpers/e2e-build.sh"], action: "full_component"},
-				], [for area in e2eAreas {(e2eSuites & area).out}]])
+					{match: ["playwright.config.ts", "helpers/playwright.sh", "helpers/e2e-build.sh", "helpers/e2e-build-plugins.sh", "helpers/e2e-cover-select.sh", "e2e-playwright/fixtures/**"], action: "full_component"},
+				], [for area in e2eAreas {(e2eSuites & area).out}], [
+					// Fail-closed active E2E Go-coverage selector (`enact ci e2e-cover evaluate`).
+					// Honors ENACT_E2E_GO_TIA_DISABLE kill switch, spine globs, and fails closed
+					// to full_component when the promoted coverage map is missing or stale.
+					{match: ["pkg/**/*.go", "apps/**/*.go"], command: "helpers/e2e-cover-select.sh {changed_files}"},
+				]])
 			}
 		}
 

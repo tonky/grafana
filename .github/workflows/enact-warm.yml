@@ -59,6 +59,7 @@ permissions:
 env:
   ACTIONS_ALLOW_USE_UNSECURE_NODE_VERSION: "true"
   COREPACK_ENABLE_DOWNLOAD_PROMPT: "0"
+  ENACT_CACHE_PUBLIC_URL: https://grafana-cache.tonky.dev
   ENACT_CONE_0: |-
     .air.toml
     .citools
@@ -152,6 +153,8 @@ env:
     scripts/modowners
     scripts/openapi3
     tools
+  ENACT_E2E_COVER_RECORD: ${{ vars.ENACT_E2E_COVER_RECORD || '' }}
+  ENACT_E2E_GO_TIA_DISABLE: ${{ vars.ENACT_E2E_GO_TIA_DISABLE || '' }}
   ENACT_PR_PASS_REUSE: "on"
   ENACT_REMOTE_SAVE_EVENT: ${{ github.event_name == 'push' || github.event_name == 'workflow_dispatch' }}
   ENACT_SAVE_EVENT: ${{ github.event_name == 'push' || github.event_name == 'pull_request' || github.event_name == 'workflow_dispatch' }}
@@ -3006,6 +3009,7 @@ jobs:
           helpers/e2e-build-plugins.sh
           helpers/e2e-cover-shadow.sh
           helpers/e2e-cover-shadow.py
+          helpers/e2e-cover-select.sh
           docs/sources/visualizations/panels-visualizations/query-transform-data/transform-data/index.md
           pkg/services/featuremgmt
           public/app
@@ -3388,6 +3392,7 @@ jobs:
           helpers/e2e-build-plugins.sh
           helpers/e2e-cover-shadow.sh
           helpers/e2e-cover-shadow.py
+          helpers/e2e-cover-select.sh
           docs/sources/visualizations/panels-visualizations/query-transform-data/transform-data/index.md
           pkg/services/featuremgmt
           public/app
