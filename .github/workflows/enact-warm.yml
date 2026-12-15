@@ -53,6 +53,10 @@ on:
         description: Optional space-separated Go package selectors for an isolated subset canary warm (e.g. ./pkg/services/org/orgimpl); empty warms all packages to the default pointer
         required: false
         default: ""
+      producers:
+        description: Optional comma-separated component:job producers to warm (empty = all missing)
+        required: false
+        default: ""
 permissions:
   actions: write
   contents: read
@@ -90,14 +94,11 @@ env:
     e2e-playwright/test-plugins
     emails
     embed.go
-    enve.cue
-    enve.lock
     go.mod
     go.sum
     go.work
     go.work.sum
     hack
-    helpers
     helpers/dashboard-golden.sh
     helpers/go-lint.sh
     helpers/go-packages.sh
@@ -177,9 +178,12 @@ jobs:
         .github
         bin
         cue.mod
+        enve.cue
+        enve.lock
+        helpers
     permissions:
       contents: read
-    if: ${{ always() && (github.event_name == 'push' || github.event_name == 'workflow_dispatch' || github.event_name == 'schedule') && github.ref == format('refs/heads/{0}', github.event.repository.default_branch) && !cancelled() && !failure() && ((github.event_name == 'workflow_dispatch' && (inputs.go_cache_pack_base != '' || inputs.go_pack_deps_seed != '')) || (github.event_name == 'push' && vars.ENACT_GO_CACHE_PACKS_WRITER_DISABLE != 'true') || (github.event_name == 'schedule' && github.event.schedule == '30 3 * * *' && vars.ENACT_GO_CACHE_PACKS_WRITER_DISABLE != 'true')) && !((github.event_name == 'workflow_dispatch' && inputs.go_cache_pack_base != '' && inputs.go_cache_pack_shards == '4' && inputs.go_packages == '' && inputs.go_pack_deps_seed == '')) && !((github.event_name == 'workflow_dispatch' && inputs.go_cache_pack_pointer != '')) }}
+    if: ${{ always() && (github.event_name == 'push' || github.event_name == 'workflow_dispatch' || github.event_name == 'schedule') && github.ref == format('refs/heads/{0}', github.event.repository.default_branch) && !cancelled() && !failure() && ((github.event_name == 'workflow_dispatch' && (inputs.go_cache_pack_base != '' || inputs.go_pack_deps_seed != '')) || (github.event_name == 'push' && vars.ENACT_GO_CACHE_PACKS_WRITER_DISABLE != 'true') || (github.event_name == 'schedule' && github.event.schedule == '30 3 * * *' && vars.ENACT_GO_CACHE_PACKS_WRITER_DISABLE != 'true')) && !((github.event_name == 'workflow_dispatch' && inputs.go_cache_pack_base != '' && inputs.go_cache_pack_shards == '4' && inputs.go_packages == '' && inputs.go_pack_deps_seed == '')) && !((github.event_name == 'workflow_dispatch' && inputs.go_cache_pack_pointer != '')) && (github.event_name != 'workflow_dispatch' || inputs.producers == '') }}
     environment: enact-publisher
     runs-on: ubuntu-26.04
     timeout-minutes: 90
@@ -209,10 +213,10 @@ jobs:
       run: |
         set -euo pipefail
         case "$(uname -m)" in
-          aarch64|arm64) P=linux-aarch64; S_enact="8c5daf225748906368826a5a40d80139bd0cb89f49687f34c1e4793f4329650a"; S_enve="ff69a7cda4c0a1556ece20cff3620d755409d639a6a624c7691b8e0c7c58fc04"; S_loader="3b8c1c0b23b7c6d05adbd020f03aa80b56b7a94794bc5c5ae0e7a54b3f96d962" ;;
-          *) P=linux-x86_64; S_enact="792b6d546ddec1c74cf50aeb6f92a0ec781f08184f5098008b6744da1b3cebd5"; S_enve="7d0a340510538d9119551ab8a7257dc3584c8ce6b017e1133ca880aa1bcd346d"; S_loader="0575cdf78eae4b6300fce5cbe7537b33adc259e941dd95867f313c41290767b2" ;;
+          aarch64|arm64) P=linux-aarch64; S_enact="45c890b6e623c96a91216b34f186f65e580a4bae4b70ea5c534fe970ca95f6be"; S_enve="ff69a7cda4c0a1556ece20cff3620d755409d639a6a624c7691b8e0c7c58fc04"; S_loader="afda9e7e8e28dced84205793d4c85b6fe3e1a35d1e4bb6f7d9b65c503fff70c2" ;;
+          *) P=linux-x86_64; S_enact="f64276ce73a675debb9b590fe1c7fd4f62117c0267d6cc04e0ef249e9af57417"; S_enve="7d0a340510538d9119551ab8a7257dc3584c8ce6b017e1133ca880aa1bcd346d"; S_loader="f5c157d13116c442d874cb6c128cc2249796486ccaf63644e1d962651c269d0c" ;;
         esac
-        tag="enact-bin-0f27779b16ffd4f8-cb-e21ae1a1dc65"
+        tag="enact-bin-868e3b22d687e616-cb-e21ae1a1dc65"
         base="https://github.com/tonky/grafana/releases/download/$tag"
         dest="${ENACT_BINARIES_DIR:?}/$P"
         mkdir -p "$dest"
@@ -649,11 +653,14 @@ jobs:
         .github
         bin
         cue.mod
+        enve.cue
+        enve.lock
+        helpers
     permissions:
       contents: read
     needs:
     - pack-go-base-shard
-    if: ${{ always() && (github.event_name == 'push' || github.event_name == 'workflow_dispatch' || github.event_name == 'schedule') && github.ref == format('refs/heads/{0}', github.event.repository.default_branch) && !cancelled() && !failure() && (github.event_name == 'workflow_dispatch' && inputs.go_cache_pack_base != '' && inputs.go_cache_pack_shards == '4' && inputs.go_packages == '' && inputs.go_pack_deps_seed == '') && !((github.event_name == 'workflow_dispatch' && inputs.go_cache_pack_pointer != '')) }}
+    if: ${{ always() && (github.event_name == 'push' || github.event_name == 'workflow_dispatch' || github.event_name == 'schedule') && github.ref == format('refs/heads/{0}', github.event.repository.default_branch) && !cancelled() && !failure() && (github.event_name == 'workflow_dispatch' && inputs.go_cache_pack_base != '' && inputs.go_cache_pack_shards == '4' && inputs.go_packages == '' && inputs.go_pack_deps_seed == '') && !((github.event_name == 'workflow_dispatch' && inputs.go_cache_pack_pointer != '')) && (github.event_name != 'workflow_dispatch' || inputs.producers == '') }}
     environment: enact-publisher
     runs-on: ubuntu-26.04
     timeout-minutes: 10
@@ -683,10 +690,10 @@ jobs:
       run: |
         set -euo pipefail
         case "$(uname -m)" in
-          aarch64|arm64) P=linux-aarch64; S_enact="8c5daf225748906368826a5a40d80139bd0cb89f49687f34c1e4793f4329650a"; S_enve="ff69a7cda4c0a1556ece20cff3620d755409d639a6a624c7691b8e0c7c58fc04"; S_loader="3b8c1c0b23b7c6d05adbd020f03aa80b56b7a94794bc5c5ae0e7a54b3f96d962" ;;
-          *) P=linux-x86_64; S_enact="792b6d546ddec1c74cf50aeb6f92a0ec781f08184f5098008b6744da1b3cebd5"; S_enve="7d0a340510538d9119551ab8a7257dc3584c8ce6b017e1133ca880aa1bcd346d"; S_loader="0575cdf78eae4b6300fce5cbe7537b33adc259e941dd95867f313c41290767b2" ;;
+          aarch64|arm64) P=linux-aarch64; S_enact="45c890b6e623c96a91216b34f186f65e580a4bae4b70ea5c534fe970ca95f6be"; S_enve="ff69a7cda4c0a1556ece20cff3620d755409d639a6a624c7691b8e0c7c58fc04"; S_loader="afda9e7e8e28dced84205793d4c85b6fe3e1a35d1e4bb6f7d9b65c503fff70c2" ;;
+          *) P=linux-x86_64; S_enact="f64276ce73a675debb9b590fe1c7fd4f62117c0267d6cc04e0ef249e9af57417"; S_enve="7d0a340510538d9119551ab8a7257dc3584c8ce6b017e1133ca880aa1bcd346d"; S_loader="f5c157d13116c442d874cb6c128cc2249796486ccaf63644e1d962651c269d0c" ;;
         esac
-        tag="enact-bin-0f27779b16ffd4f8-cb-e21ae1a1dc65"
+        tag="enact-bin-868e3b22d687e616-cb-e21ae1a1dc65"
         base="https://github.com/tonky/grafana/releases/download/$tag"
         dest="${ENACT_BINARIES_DIR:?}/$P"
         mkdir -p "$dest"
@@ -786,9 +793,12 @@ jobs:
         .github
         bin
         cue.mod
+        enve.cue
+        enve.lock
+        helpers
     permissions:
       contents: read
-    if: ${{ always() && (github.event_name == 'push' || github.event_name == 'workflow_dispatch' || github.event_name == 'schedule') && github.ref == format('refs/heads/{0}', github.event.repository.default_branch) && !cancelled() && !failure() && (github.event_name == 'workflow_dispatch' && inputs.go_cache_pack_base != '' && inputs.go_cache_pack_shards == '4' && inputs.go_packages == '' && inputs.go_pack_deps_seed == '') && !((github.event_name == 'workflow_dispatch' && inputs.go_cache_pack_pointer != '')) }}
+    if: ${{ always() && (github.event_name == 'push' || github.event_name == 'workflow_dispatch' || github.event_name == 'schedule') && github.ref == format('refs/heads/{0}', github.event.repository.default_branch) && !cancelled() && !failure() && (github.event_name == 'workflow_dispatch' && inputs.go_cache_pack_base != '' && inputs.go_cache_pack_shards == '4' && inputs.go_packages == '' && inputs.go_pack_deps_seed == '') && !((github.event_name == 'workflow_dispatch' && inputs.go_cache_pack_pointer != '')) && (github.event_name != 'workflow_dispatch' || inputs.producers == '') }}
     environment: enact-publisher
     strategy:
       fail-fast: true
@@ -818,10 +828,10 @@ jobs:
       run: |
         set -euo pipefail
         case "$(uname -m)" in
-          aarch64|arm64) P=linux-aarch64; S_enact="8c5daf225748906368826a5a40d80139bd0cb89f49687f34c1e4793f4329650a"; S_enve="ff69a7cda4c0a1556ece20cff3620d755409d639a6a624c7691b8e0c7c58fc04"; S_loader="3b8c1c0b23b7c6d05adbd020f03aa80b56b7a94794bc5c5ae0e7a54b3f96d962" ;;
-          *) P=linux-x86_64; S_enact="792b6d546ddec1c74cf50aeb6f92a0ec781f08184f5098008b6744da1b3cebd5"; S_enve="7d0a340510538d9119551ab8a7257dc3584c8ce6b017e1133ca880aa1bcd346d"; S_loader="0575cdf78eae4b6300fce5cbe7537b33adc259e941dd95867f313c41290767b2" ;;
+          aarch64|arm64) P=linux-aarch64; S_enact="45c890b6e623c96a91216b34f186f65e580a4bae4b70ea5c534fe970ca95f6be"; S_enve="ff69a7cda4c0a1556ece20cff3620d755409d639a6a624c7691b8e0c7c58fc04"; S_loader="afda9e7e8e28dced84205793d4c85b6fe3e1a35d1e4bb6f7d9b65c503fff70c2" ;;
+          *) P=linux-x86_64; S_enact="f64276ce73a675debb9b590fe1c7fd4f62117c0267d6cc04e0ef249e9af57417"; S_enve="7d0a340510538d9119551ab8a7257dc3584c8ce6b017e1133ca880aa1bcd346d"; S_loader="f5c157d13116c442d874cb6c128cc2249796486ccaf63644e1d962651c269d0c" ;;
         esac
-        tag="enact-bin-0f27779b16ffd4f8-cb-e21ae1a1dc65"
+        tag="enact-bin-868e3b22d687e616-cb-e21ae1a1dc65"
         base="https://github.com/tonky/grafana/releases/download/$tag"
         dest="${ENACT_BINARIES_DIR:?}/$P"
         mkdir -p "$dest"
@@ -1192,9 +1202,12 @@ jobs:
         .github
         bin
         cue.mod
+        enve.cue
+        enve.lock
+        helpers
     permissions:
       contents: read
-    if: ${{ always() && (github.event_name == 'push' || github.event_name == 'workflow_dispatch' || github.event_name == 'schedule') && github.ref == format('refs/heads/{0}', github.event.repository.default_branch) && !cancelled() && !failure() && (github.event_name == 'workflow_dispatch' || (github.event_name == 'push' && vars.ENACT_GO_MOD_PACK_WRITER_DISABLE != 'true')) && github.event.schedule != '30 3 * * *' && !((github.event_name == 'workflow_dispatch' && inputs.go_cache_pack_pointer != '')) && !((github.event_name == 'workflow_dispatch' && (inputs.go_cache_pack_base != '' || inputs.go_pack_deps_seed != ''))) }}
+    if: ${{ always() && (github.event_name == 'push' || github.event_name == 'workflow_dispatch' || github.event_name == 'schedule') && github.ref == format('refs/heads/{0}', github.event.repository.default_branch) && !cancelled() && !failure() && (github.event_name == 'workflow_dispatch' || (github.event_name == 'push' && vars.ENACT_GO_MOD_PACK_WRITER_DISABLE != 'true')) && github.event.schedule != '30 3 * * *' && !((github.event_name == 'workflow_dispatch' && inputs.go_cache_pack_pointer != '')) && !((github.event_name == 'workflow_dispatch' && (inputs.go_cache_pack_base != '' || inputs.go_pack_deps_seed != ''))) && (github.event_name != 'workflow_dispatch' || inputs.producers == '') }}
     environment: enact-publisher
     runs-on: ubuntu-26.04
     timeout-minutes: 90
@@ -1224,10 +1237,10 @@ jobs:
       run: |
         set -euo pipefail
         case "$(uname -m)" in
-          aarch64|arm64) P=linux-aarch64; S_enact="8c5daf225748906368826a5a40d80139bd0cb89f49687f34c1e4793f4329650a"; S_enve="ff69a7cda4c0a1556ece20cff3620d755409d639a6a624c7691b8e0c7c58fc04"; S_loader="3b8c1c0b23b7c6d05adbd020f03aa80b56b7a94794bc5c5ae0e7a54b3f96d962" ;;
-          *) P=linux-x86_64; S_enact="792b6d546ddec1c74cf50aeb6f92a0ec781f08184f5098008b6744da1b3cebd5"; S_enve="7d0a340510538d9119551ab8a7257dc3584c8ce6b017e1133ca880aa1bcd346d"; S_loader="0575cdf78eae4b6300fce5cbe7537b33adc259e941dd95867f313c41290767b2" ;;
+          aarch64|arm64) P=linux-aarch64; S_enact="45c890b6e623c96a91216b34f186f65e580a4bae4b70ea5c534fe970ca95f6be"; S_enve="ff69a7cda4c0a1556ece20cff3620d755409d639a6a624c7691b8e0c7c58fc04"; S_loader="afda9e7e8e28dced84205793d4c85b6fe3e1a35d1e4bb6f7d9b65c503fff70c2" ;;
+          *) P=linux-x86_64; S_enact="f64276ce73a675debb9b590fe1c7fd4f62117c0267d6cc04e0ef249e9af57417"; S_enve="7d0a340510538d9119551ab8a7257dc3584c8ce6b017e1133ca880aa1bcd346d"; S_loader="f5c157d13116c442d874cb6c128cc2249796486ccaf63644e1d962651c269d0c" ;;
         esac
-        tag="enact-bin-0f27779b16ffd4f8-cb-e21ae1a1dc65"
+        tag="enact-bin-868e3b22d687e616-cb-e21ae1a1dc65"
         base="https://github.com/tonky/grafana/releases/download/$tag"
         dest="${ENACT_BINARIES_DIR:?}/$P"
         mkdir -p "$dest"
@@ -1478,7 +1491,7 @@ jobs:
       ENACT_JOB_SPARSE_CONE: .enact/env/go
     permissions:
       contents: read
-    if: ${{ always() && (github.event_name == 'push' || github.event_name == 'workflow_dispatch' || github.event_name == 'schedule') && github.ref == format('refs/heads/{0}', github.event.repository.default_branch) && !cancelled() && !failure() && (github.event_name == 'workflow_dispatch' && inputs.go_cache_pack_pointer != '') && github.event.schedule != '30 3 * * *' && !((github.event_name == 'workflow_dispatch' && (inputs.go_cache_pack_base != '' || inputs.go_pack_deps_seed != ''))) }}
+    if: ${{ always() && (github.event_name == 'push' || github.event_name == 'workflow_dispatch' || github.event_name == 'schedule') && github.ref == format('refs/heads/{0}', github.event.repository.default_branch) && !cancelled() && !failure() && (github.event_name == 'workflow_dispatch' && inputs.go_cache_pack_pointer != '') && github.event.schedule != '30 3 * * *' && !((github.event_name == 'workflow_dispatch' && (inputs.go_cache_pack_base != '' || inputs.go_pack_deps_seed != ''))) && (github.event_name != 'workflow_dispatch' || inputs.producers == '') }}
     environment: enact-publisher
     runs-on: ubuntu-26.04
     timeout-minutes: 90
@@ -1508,10 +1521,10 @@ jobs:
       run: |
         set -euo pipefail
         case "$(uname -m)" in
-          aarch64|arm64) P=linux-aarch64; S_enact="8c5daf225748906368826a5a40d80139bd0cb89f49687f34c1e4793f4329650a"; S_enve="ff69a7cda4c0a1556ece20cff3620d755409d639a6a624c7691b8e0c7c58fc04"; S_loader="3b8c1c0b23b7c6d05adbd020f03aa80b56b7a94794bc5c5ae0e7a54b3f96d962" ;;
-          *) P=linux-x86_64; S_enact="792b6d546ddec1c74cf50aeb6f92a0ec781f08184f5098008b6744da1b3cebd5"; S_enve="7d0a340510538d9119551ab8a7257dc3584c8ce6b017e1133ca880aa1bcd346d"; S_loader="0575cdf78eae4b6300fce5cbe7537b33adc259e941dd95867f313c41290767b2" ;;
+          aarch64|arm64) P=linux-aarch64; S_enact="45c890b6e623c96a91216b34f186f65e580a4bae4b70ea5c534fe970ca95f6be"; S_enve="ff69a7cda4c0a1556ece20cff3620d755409d639a6a624c7691b8e0c7c58fc04"; S_loader="afda9e7e8e28dced84205793d4c85b6fe3e1a35d1e4bb6f7d9b65c503fff70c2" ;;
+          *) P=linux-x86_64; S_enact="f64276ce73a675debb9b590fe1c7fd4f62117c0267d6cc04e0ef249e9af57417"; S_enve="7d0a340510538d9119551ab8a7257dc3584c8ce6b017e1133ca880aa1bcd346d"; S_loader="f5c157d13116c442d874cb6c128cc2249796486ccaf63644e1d962651c269d0c" ;;
         esac
-        tag="enact-bin-0f27779b16ffd4f8-cb-e21ae1a1dc65"
+        tag="enact-bin-868e3b22d687e616-cb-e21ae1a1dc65"
         base="https://github.com/tonky/grafana/releases/download/$tag"
         dest="${ENACT_BINARIES_DIR:?}/$P"
         mkdir -p "$dest"
@@ -1603,9 +1616,12 @@ jobs:
         .github
         bin
         cue.mod
+        enve.cue
+        enve.lock
+        helpers
     permissions:
       contents: read
-    if: ${{ always() && (github.event_name == 'push' || github.event_name == 'workflow_dispatch' || github.event_name == 'schedule') && github.ref == format('refs/heads/{0}', github.event.repository.default_branch) && !cancelled() && !failure() && (github.event_name == 'workflow_dispatch' || (github.event_name == 'push' && vars.ENACT_DISABLE_POST_MERGE_OUTPUTS != 'true')) && github.event.schedule != '30 3 * * *' && !((github.event_name == 'workflow_dispatch' && inputs.go_cache_pack_pointer != '')) && !((github.event_name == 'workflow_dispatch' && (inputs.go_cache_pack_base != '' || inputs.go_pack_deps_seed != ''))) }}
+    if: ${{ always() && (github.event_name == 'push' || github.event_name == 'workflow_dispatch' || github.event_name == 'schedule') && github.ref == format('refs/heads/{0}', github.event.repository.default_branch) && !cancelled() && !failure() && (github.event_name == 'workflow_dispatch' || github.event_name == 'schedule') && github.event.schedule != '30 3 * * *' && !((github.event_name == 'workflow_dispatch' && inputs.go_cache_pack_pointer != '')) && !((github.event_name == 'workflow_dispatch' && (inputs.go_cache_pack_base != '' || inputs.go_pack_deps_seed != ''))) }}
     runs-on:
     - self-hosted
     - Linux
@@ -1641,10 +1657,10 @@ jobs:
       run: |
         set -euo pipefail
         case "$(uname -m)" in
-          aarch64|arm64) P=linux-aarch64; S_enact="8c5daf225748906368826a5a40d80139bd0cb89f49687f34c1e4793f4329650a"; S_enve="ff69a7cda4c0a1556ece20cff3620d755409d639a6a624c7691b8e0c7c58fc04"; S_loader="3b8c1c0b23b7c6d05adbd020f03aa80b56b7a94794bc5c5ae0e7a54b3f96d962" ;;
-          *) P=linux-x86_64; S_enact="792b6d546ddec1c74cf50aeb6f92a0ec781f08184f5098008b6744da1b3cebd5"; S_enve="7d0a340510538d9119551ab8a7257dc3584c8ce6b017e1133ca880aa1bcd346d"; S_loader="0575cdf78eae4b6300fce5cbe7537b33adc259e941dd95867f313c41290767b2" ;;
+          aarch64|arm64) P=linux-aarch64; S_enact="45c890b6e623c96a91216b34f186f65e580a4bae4b70ea5c534fe970ca95f6be"; S_enve="ff69a7cda4c0a1556ece20cff3620d755409d639a6a624c7691b8e0c7c58fc04"; S_loader="afda9e7e8e28dced84205793d4c85b6fe3e1a35d1e4bb6f7d9b65c503fff70c2" ;;
+          *) P=linux-x86_64; S_enact="f64276ce73a675debb9b590fe1c7fd4f62117c0267d6cc04e0ef249e9af57417"; S_enve="7d0a340510538d9119551ab8a7257dc3584c8ce6b017e1133ca880aa1bcd346d"; S_loader="f5c157d13116c442d874cb6c128cc2249796486ccaf63644e1d962651c269d0c" ;;
         esac
-        tag="enact-bin-0f27779b16ffd4f8-cb-e21ae1a1dc65"
+        tag="enact-bin-868e3b22d687e616-cb-e21ae1a1dc65"
         base="https://github.com/tonky/grafana/releases/download/$tag"
         dest="${ENACT_BINARIES_DIR:?}/$P"
         mkdir -p "$dest"
@@ -1721,7 +1737,8 @@ jobs:
         AWS_SECRET_ACCESS_KEY: ${{ secrets.R2_READ_SECRET_ACCESS_KEY || env.R2_READ_SECRET_ACCESS_KEY }}
         ENACT_CACHE_S3_ENDPOINT: ${{ secrets.R2_ENDPOINT || env.R2_ENDPOINT }}
         ENACT_CACHE_WRITE: read_only
-        ENACT_OUTPUTS_PRODUCER_SPECS: "[{\"component\":\"backend\",\"job\":\"build\",\"slug\":\"backend--build\",\"arch_independent\":false,\"runs_on\":[\"ubuntu-26.04\"],\"output_paths\":\"bin/grafana\\nbin/grafana-cover\\n.enact/state/outputs/backend--build.key\\n.enact/state/outputs/backend--build.manifest-v1.json\",\"environment_file\":\".enact/env/go/enve.cue\",\"is_go\":true},{\"component\":\"e2e\",\"job\":\"build-catalog-plugins\",\"slug\":\"e2e--build-catalog-plugins\",\"arch_independent\":false,\"runs_on\":[\"ubuntu-26.04\"],\"output_paths\":\"e2e-playwright/test-plugins/*/dist\\ndata/plugins-bundled\\n.enact/state/outputs/e2e--build-catalog-plugins.key\\n.enact/state/outputs/e2e--build-catalog-plugins.manifest-v1.json\",\"environment_file\":\".enact/env/go-js/enve.cue\",\"is_go\":false},{\"component\":\"frontend\",\"job\":\"build\",\"slug\":\"frontend--build\",\"arch_independent\":false,\"runs_on\":[\"ubuntu-26.04\"],\"output_paths\":\"public/build\\npublic/build-swagger\\npublic/app/plugins/datasource/*/dist\\n.enact/state/outputs/frontend--build.key\\n.enact/state/outputs/frontend--build.manifest-v1.json\",\"environment_file\":\".enact/env/js/enve.cue\",\"is_go\":false}]"
+        ENACT_OUTPUTS_PRODUCERS: ${{ github.event_name == 'workflow_dispatch' && inputs.producers || '' }}
+        ENACT_OUTPUTS_PRODUCER_SPECS: "[{\"component\":\"backend\",\"job\":\"build\",\"slug\":\"backend--build\",\"arch_independent\":false,\"runs_on\":[\"ubuntu-26.04\"],\"output_paths\":\"bin/grafana\\n.enact/state/outputs/backend--build.key\\n.enact/state/outputs/backend--build.manifest-v1.json\",\"environment_file\":\".enact/env/go/enve.cue\",\"is_go\":true},{\"component\":\"backend\",\"job\":\"build-cover\",\"slug\":\"backend--build-cover\",\"arch_independent\":false,\"runs_on\":[\"ubuntu-26.04\"],\"output_paths\":\"bin/grafana-cover\\n.enact/state/outputs/backend--build-cover.key\\n.enact/state/outputs/backend--build-cover.manifest-v1.json\",\"environment_file\":\".enact/env/go/enve.cue\",\"is_go\":true},{\"component\":\"e2e\",\"job\":\"build-catalog-plugins\",\"slug\":\"e2e--build-catalog-plugins\",\"arch_independent\":false,\"runs_on\":[\"ubuntu-26.04\"],\"output_paths\":\"e2e-playwright/test-plugins/*/dist\\ndata/plugins-bundled\\n.enact/state/outputs/e2e--build-catalog-plugins.key\\n.enact/state/outputs/e2e--build-catalog-plugins.manifest-v1.json\",\"environment_file\":\".enact/env/go-js/enve.cue\",\"is_go\":false},{\"component\":\"frontend\",\"job\":\"build\",\"slug\":\"frontend--build\",\"arch_independent\":false,\"runs_on\":[\"ubuntu-26.04\"],\"output_paths\":\"public/build\\npublic/build-swagger\\npublic/app/plugins/datasource/*/dist\\n.enact/state/outputs/frontend--build.key\\n.enact/state/outputs/frontend--build.manifest-v1.json\",\"environment_file\":\".enact/env/js/enve.cue\",\"is_go\":false}]"
         ENACT_OUTPUTS_PUBLISHER_RECORDS: ${{ vars.ENACT_OUTPUTS_PUBLISHER_RECORDS }}
         ENACT_OUTPUTS_REMOTE_PUBLIC_URL: https://grafana-cache.tonky.dev
         ENACT_PIPELINE_CUE: .enact
@@ -1734,7 +1751,7 @@ jobs:
     name: Warm the R2 Go Build Cache (X64)
     permissions:
       contents: read
-    if: ${{ always() && (github.event_name == 'push' || github.event_name == 'workflow_dispatch' || github.event_name == 'schedule') && github.ref == format('refs/heads/{0}', github.event.repository.default_branch) && !cancelled() && !failure() && (github.event_name == 'workflow_dispatch' && (inputs.go_cache_canary_tag != '' || inputs.go_packages != '')) && !((github.event_name == 'workflow_dispatch' && inputs.go_cache_pack_pointer != '')) && !((github.event_name == 'workflow_dispatch' && (inputs.go_cache_pack_base != '' || inputs.go_pack_deps_seed != ''))) }}
+    if: ${{ always() && (github.event_name == 'push' || github.event_name == 'workflow_dispatch' || github.event_name == 'schedule') && github.ref == format('refs/heads/{0}', github.event.repository.default_branch) && !cancelled() && !failure() && (github.event_name == 'workflow_dispatch' && (inputs.go_cache_canary_tag != '' || inputs.go_packages != '')) && !((github.event_name == 'workflow_dispatch' && inputs.go_cache_pack_pointer != '')) && !((github.event_name == 'workflow_dispatch' && (inputs.go_cache_pack_base != '' || inputs.go_pack_deps_seed != ''))) && (github.event_name != 'workflow_dispatch' || inputs.producers == '') }}
     environment: enact-publisher
     runs-on: ubuntu-26.04
     timeout-minutes: 90
@@ -2310,10 +2327,10 @@ jobs:
       run: |
         set -euo pipefail
         case "$(uname -m)" in
-          aarch64|arm64) P=linux-aarch64; S_enact="8c5daf225748906368826a5a40d80139bd0cb89f49687f34c1e4793f4329650a"; S_enve="ff69a7cda4c0a1556ece20cff3620d755409d639a6a624c7691b8e0c7c58fc04"; S_loader="3b8c1c0b23b7c6d05adbd020f03aa80b56b7a94794bc5c5ae0e7a54b3f96d962" ;;
-          *) P=linux-x86_64; S_enact="792b6d546ddec1c74cf50aeb6f92a0ec781f08184f5098008b6744da1b3cebd5"; S_enve="7d0a340510538d9119551ab8a7257dc3584c8ce6b017e1133ca880aa1bcd346d"; S_loader="0575cdf78eae4b6300fce5cbe7537b33adc259e941dd95867f313c41290767b2" ;;
+          aarch64|arm64) P=linux-aarch64; S_enact="45c890b6e623c96a91216b34f186f65e580a4bae4b70ea5c534fe970ca95f6be"; S_enve="ff69a7cda4c0a1556ece20cff3620d755409d639a6a624c7691b8e0c7c58fc04"; S_loader="afda9e7e8e28dced84205793d4c85b6fe3e1a35d1e4bb6f7d9b65c503fff70c2" ;;
+          *) P=linux-x86_64; S_enact="f64276ce73a675debb9b590fe1c7fd4f62117c0267d6cc04e0ef249e9af57417"; S_enve="7d0a340510538d9119551ab8a7257dc3584c8ce6b017e1133ca880aa1bcd346d"; S_loader="f5c157d13116c442d874cb6c128cc2249796486ccaf63644e1d962651c269d0c" ;;
         esac
-        tag="enact-bin-0f27779b16ffd4f8-cb-e21ae1a1dc65"
+        tag="enact-bin-868e3b22d687e616-cb-e21ae1a1dc65"
         base="https://github.com/tonky/grafana/releases/download/$tag"
         dest="${ENACT_BINARIES_DIR:?}/$P"
         mkdir -p "$dest"
@@ -2632,7 +2649,7 @@ jobs:
     permissions:
       actions: write
       contents: read
-    if: ${{ (github.event_name == 'schedule' || (github.event_name == 'push' || github.event_name == 'workflow_dispatch') && github.ref_type == 'branch' && (github.ref_name == github.event.repository.default_branch || github.ref_name == 'enact')) && (github.event_name == 'push' && (github.ref_name == github.event.repository.default_branch || github.ref_name == 'enact') || github.event_name == 'schedule' || github.event_name == 'workflow_dispatch' && (github.ref_name == github.event.repository.default_branch || github.ref_name == 'enact')) && (github.event_name != 'workflow_dispatch' || inputs.go_packages == '') && github.event.schedule != '30 3 * * *' && !((github.event_name == 'workflow_dispatch' && inputs.go_cache_pack_pointer != '')) && !((github.event_name == 'workflow_dispatch' && (inputs.go_cache_pack_base != '' || inputs.go_pack_deps_seed != ''))) }}
+    if: ${{ (github.event_name == 'schedule' || (github.event_name == 'push' || github.event_name == 'workflow_dispatch') && github.ref_type == 'branch' && (github.ref_name == github.event.repository.default_branch || github.ref_name == 'enact')) && (github.event_name == 'push' && (github.ref_name == github.event.repository.default_branch || github.ref_name == 'enact') || github.event_name == 'schedule' || github.event_name == 'workflow_dispatch' && (github.ref_name == github.event.repository.default_branch || github.ref_name == 'enact')) && (github.event_name != 'workflow_dispatch' || inputs.go_packages == '') && github.event.schedule != '30 3 * * *' && !((github.event_name == 'workflow_dispatch' && inputs.go_cache_pack_pointer != '')) && !((github.event_name == 'workflow_dispatch' && (inputs.go_cache_pack_base != '' || inputs.go_pack_deps_seed != ''))) && (github.event_name != 'workflow_dispatch' || inputs.producers == '') }}
     runs-on: ubuntu-26.04
     timeout-minutes: 90
     concurrency:
@@ -3004,6 +3021,7 @@ jobs:
           go.work.sum
           .enact/env/e2e
           helpers/playwright.sh
+          helpers/playwright-enact.config.ts
           helpers/e2e-build.sh
           helpers/e2e-build-cover.sh
           helpers/e2e-build-plugins.sh
@@ -3388,6 +3406,7 @@ jobs:
           go.work.sum
           .enact/env/e2e
           helpers/playwright.sh
+          helpers/playwright-enact.config.ts
           helpers/e2e-build.sh
           helpers/e2e-build-cover.sh
           helpers/e2e-build-plugins.sh
@@ -3542,10 +3561,10 @@ jobs:
       run: |
         set -euo pipefail
         case "$(uname -m)" in
-          aarch64|arm64) P=linux-aarch64; S_enact="8c5daf225748906368826a5a40d80139bd0cb89f49687f34c1e4793f4329650a"; S_enve="ff69a7cda4c0a1556ece20cff3620d755409d639a6a624c7691b8e0c7c58fc04"; S_loader="3b8c1c0b23b7c6d05adbd020f03aa80b56b7a94794bc5c5ae0e7a54b3f96d962" ;;
-          *) P=linux-x86_64; S_enact="792b6d546ddec1c74cf50aeb6f92a0ec781f08184f5098008b6744da1b3cebd5"; S_enve="7d0a340510538d9119551ab8a7257dc3584c8ce6b017e1133ca880aa1bcd346d"; S_loader="0575cdf78eae4b6300fce5cbe7537b33adc259e941dd95867f313c41290767b2" ;;
+          aarch64|arm64) P=linux-aarch64; S_enact="45c890b6e623c96a91216b34f186f65e580a4bae4b70ea5c534fe970ca95f6be"; S_enve="ff69a7cda4c0a1556ece20cff3620d755409d639a6a624c7691b8e0c7c58fc04"; S_loader="afda9e7e8e28dced84205793d4c85b6fe3e1a35d1e4bb6f7d9b65c503fff70c2" ;;
+          *) P=linux-x86_64; S_enact="f64276ce73a675debb9b590fe1c7fd4f62117c0267d6cc04e0ef249e9af57417"; S_enve="7d0a340510538d9119551ab8a7257dc3584c8ce6b017e1133ca880aa1bcd346d"; S_loader="f5c157d13116c442d874cb6c128cc2249796486ccaf63644e1d962651c269d0c" ;;
         esac
-        tag="enact-bin-0f27779b16ffd4f8-cb-e21ae1a1dc65"
+        tag="enact-bin-868e3b22d687e616-cb-e21ae1a1dc65"
         base="https://github.com/tonky/grafana/releases/download/$tag"
         dest="${ENACT_BINARIES_DIR:?}/$P"
         mkdir -p "$dest"
@@ -3716,10 +3735,10 @@ jobs:
       run: |
         set -euo pipefail
         case "$(uname -m)" in
-          aarch64|arm64) P=linux-aarch64; S_enact="8c5daf225748906368826a5a40d80139bd0cb89f49687f34c1e4793f4329650a"; S_enve="ff69a7cda4c0a1556ece20cff3620d755409d639a6a624c7691b8e0c7c58fc04"; S_loader="3b8c1c0b23b7c6d05adbd020f03aa80b56b7a94794bc5c5ae0e7a54b3f96d962" ;;
-          *) P=linux-x86_64; S_enact="792b6d546ddec1c74cf50aeb6f92a0ec781f08184f5098008b6744da1b3cebd5"; S_enve="7d0a340510538d9119551ab8a7257dc3584c8ce6b017e1133ca880aa1bcd346d"; S_loader="0575cdf78eae4b6300fce5cbe7537b33adc259e941dd95867f313c41290767b2" ;;
+          aarch64|arm64) P=linux-aarch64; S_enact="45c890b6e623c96a91216b34f186f65e580a4bae4b70ea5c534fe970ca95f6be"; S_enve="ff69a7cda4c0a1556ece20cff3620d755409d639a6a624c7691b8e0c7c58fc04"; S_loader="afda9e7e8e28dced84205793d4c85b6fe3e1a35d1e4bb6f7d9b65c503fff70c2" ;;
+          *) P=linux-x86_64; S_enact="f64276ce73a675debb9b590fe1c7fd4f62117c0267d6cc04e0ef249e9af57417"; S_enve="7d0a340510538d9119551ab8a7257dc3584c8ce6b017e1133ca880aa1bcd346d"; S_loader="f5c157d13116c442d874cb6c128cc2249796486ccaf63644e1d962651c269d0c" ;;
         esac
-        tag="enact-bin-0f27779b16ffd4f8-cb-e21ae1a1dc65"
+        tag="enact-bin-868e3b22d687e616-cb-e21ae1a1dc65"
         base="https://github.com/tonky/grafana/releases/download/$tag"
         dest="${ENACT_BINARIES_DIR:?}/$P"
         mkdir -p "$dest"

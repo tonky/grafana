@@ -197,6 +197,7 @@ ensure_server() {
     # fails it at once, where an unresponsive daemon would hang the start.
     DOCKER_HOST="unix://${work}/no-docker.sock" PORT="${port}" GF_SERVER_HTTP_PORT="${port}" \
         GF_SERVER_ROOT_URL="http://127.0.0.1:${port}/" \
+        GF_NEWS_NEWS_FEED_ENABLED="false" \
         RUNDIR="${rundir}" ./scripts/grafana-server/start-server >"${work}/grafana-server.log" 2>&1 &
     server_pid=$!
     local server_status ready_timeout="${ENACT_GRAFANA_READY_TIMEOUT_S:-90}"
@@ -425,6 +426,7 @@ run_owed_cover_recording() {
             PORT="${port}" \
             GF_SERVER_HTTP_PORT="${port}" \
             GF_SERVER_ROOT_URL="http://127.0.0.1:${port}/" \
+            GF_NEWS_NEWS_FEED_ENABLED="false" \
             RUNDIR="${cover_rundir}" \
             ./scripts/grafana-server/start-server >"${work}/cover-server-${label}.log" 2>&1 &
         cover_wrapper_pid=$!
@@ -499,8 +501,10 @@ run_owed_cover_recording() {
             return 1
         fi
         s_rc=0
+        local cover_pw_cfg=()
+        [[ -f helpers/playwright-enact.config.ts ]] && cover_pw_cfg=(--config helpers/playwright-enact.config.ts)
         GRAFANA_URL="http://127.0.0.1:${sport}" PLAYWRIGHT_WORKERS=1 \
-            run_playwright_cmd test --grep-invert @cloud-plugins --reporter=list --workers=1 \
+            run_playwright_cmd test ${cover_pw_cfg[@]+"${cover_pw_cfg[@]}"} --grep-invert @cloud-plugins --reporter=list --workers=1 \
                 "--output=${work}/owed-${idx}-results" "${spec}" || s_rc=$?
         stop_and_flush_cover_server
         s1="$(date +%s)"
@@ -606,6 +610,9 @@ base_args=(
     --grep-invert @cloud-plugins
     --reporter=list
 )
+if [[ -f helpers/playwright-enact.config.ts ]]; then
+    base_args+=(--config helpers/playwright-enact.config.ts)
+fi
 if [[ -n "${pw_workers}" ]]; then
     base_args+=("--workers=${pw_workers}")
 fi
