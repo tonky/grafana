@@ -455,6 +455,7 @@ _generatedIntegrationTests: [
 	"pkg/tests/apis/provisioning/resourcekinds/sync_test.go",
 	"pkg/tests/apis/provisioning/root_folder_sync_modes_test.go",
 	"pkg/tests/apis/provisioning/secrets_test.go",
+	"pkg/tests/apis/provisioning/secure_values_test.go",
 	"pkg/tests/apis/provisioning/settings_stats_auth_test.go",
 	"pkg/tests/apis/provisioning/stats_test.go",
 	"pkg/tests/apis/provisioning/status_patch_test.go",
