@@ -627,7 +627,16 @@ pipeline: {
 					worker: "dedicated"
 				}
 				services: dbServices
-				jobs: test: {pr_pass_reuse: true, tasks: [{command: "helpers/go-test.sh integration {shard_index} {shard_total} @{targets_file}", timeout: "60m", if db != "sqlite" {env: GRAFANA_TEST_DB: db}}]}
+				jobs: test: {
+					pr_pass_reuse: true
+					if db != "sqlite" {
+						// Keep c4m8g (7168M + 1024M reserve = 8192M) in advisory mode so 1-shot peaks (7.34 GiB MySQL / 6.55 GiB PG)
+						// never upsize to c4m10g/c4m11g (which excludes l7's 8192M cap and cuts fleet DB concurrency 8 -> 5, #45 q=910s),
+						// while avoiding Bounded mode's hard error when proposed > policy.max and retaining shadow forecast telemetry.
+						resource_forecast: mode: "advisory"
+					}
+					tasks: [{command: "helpers/go-test.sh integration {shard_index} {shard_total} @{targets_file}", timeout: "60m", if db != "sqlite" {env: GRAFANA_TEST_DB: db}}]
+				}
 				target_scope: {
 					fallback:   "none"
 					tests:      _integrationTests
