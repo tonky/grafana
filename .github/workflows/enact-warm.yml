@@ -207,10 +207,10 @@ jobs:
       run: |
         set -euo pipefail
         case "$(uname -m)" in
-          aarch64|arm64) P=linux-aarch64; S_enact="6190b56bef5fb4ad7c239e37b2eed4172eea7353944f610bb06c9355574d1b6d"; S_enve="ff69a7cda4c0a1556ece20cff3620d755409d639a6a624c7691b8e0c7c58fc04"; S_loader="039e1678738f9d204b9524854b38ebda607b19b545038ff2b3de6f3349653745" ;;
-          *) P=linux-x86_64; S_enact="c7c00a3969062156de9835609c028444884a220018e65714761aede3f910b8ef"; S_enve="7d0a340510538d9119551ab8a7257dc3584c8ce6b017e1133ca880aa1bcd346d"; S_loader="61174c4a27ee024b553440399f6b9d77d547d1ba85903b50e54bb520fb04c177" ;;
+          aarch64|arm64) P=linux-aarch64; S_enact="b6e84c5b88eff617f5a61f4a43a4c8892eba53d9a2f9722f7139dea97570f017"; S_enve="ff69a7cda4c0a1556ece20cff3620d755409d639a6a624c7691b8e0c7c58fc04"; S_loader="242dde9dcbf822f60702639b1c987a31af6464cab79eee595813d3b799b9e442" ;;
+          *) P=linux-x86_64; S_enact="30e34f3daa57e28ac2ed2c3bfa84dbe43f77bea9f436162c9e601a91f67529d5"; S_enve="7d0a340510538d9119551ab8a7257dc3584c8ce6b017e1133ca880aa1bcd346d"; S_loader="2e4b07b8fe087a33af8cddbe82b9c35739cfe039173d6e29fe738e9ea5f645ee" ;;
         esac
-        tag="enact-bin-530eaa8ca45b4881-cb-e21ae1a1dc65"
+        tag="enact-bin-ee2ec73141710bbe-cb-e21ae1a1dc65"
         base="https://github.com/tonky/grafana/releases/download/$tag"
         dest="${ENACT_BINARIES_DIR:?}/$P"
         mkdir -p "$dest"
@@ -681,10 +681,10 @@ jobs:
       run: |
         set -euo pipefail
         case "$(uname -m)" in
-          aarch64|arm64) P=linux-aarch64; S_enact="6190b56bef5fb4ad7c239e37b2eed4172eea7353944f610bb06c9355574d1b6d"; S_enve="ff69a7cda4c0a1556ece20cff3620d755409d639a6a624c7691b8e0c7c58fc04"; S_loader="039e1678738f9d204b9524854b38ebda607b19b545038ff2b3de6f3349653745" ;;
-          *) P=linux-x86_64; S_enact="c7c00a3969062156de9835609c028444884a220018e65714761aede3f910b8ef"; S_enve="7d0a340510538d9119551ab8a7257dc3584c8ce6b017e1133ca880aa1bcd346d"; S_loader="61174c4a27ee024b553440399f6b9d77d547d1ba85903b50e54bb520fb04c177" ;;
+          aarch64|arm64) P=linux-aarch64; S_enact="b6e84c5b88eff617f5a61f4a43a4c8892eba53d9a2f9722f7139dea97570f017"; S_enve="ff69a7cda4c0a1556ece20cff3620d755409d639a6a624c7691b8e0c7c58fc04"; S_loader="242dde9dcbf822f60702639b1c987a31af6464cab79eee595813d3b799b9e442" ;;
+          *) P=linux-x86_64; S_enact="30e34f3daa57e28ac2ed2c3bfa84dbe43f77bea9f436162c9e601a91f67529d5"; S_enve="7d0a340510538d9119551ab8a7257dc3584c8ce6b017e1133ca880aa1bcd346d"; S_loader="2e4b07b8fe087a33af8cddbe82b9c35739cfe039173d6e29fe738e9ea5f645ee" ;;
         esac
-        tag="enact-bin-530eaa8ca45b4881-cb-e21ae1a1dc65"
+        tag="enact-bin-ee2ec73141710bbe-cb-e21ae1a1dc65"
         base="https://github.com/tonky/grafana/releases/download/$tag"
         dest="${ENACT_BINARIES_DIR:?}/$P"
         mkdir -p "$dest"
@@ -816,10 +816,10 @@ jobs:
       run: |
         set -euo pipefail
         case "$(uname -m)" in
-          aarch64|arm64) P=linux-aarch64; S_enact="6190b56bef5fb4ad7c239e37b2eed4172eea7353944f610bb06c9355574d1b6d"; S_enve="ff69a7cda4c0a1556ece20cff3620d755409d639a6a624c7691b8e0c7c58fc04"; S_loader="039e1678738f9d204b9524854b38ebda607b19b545038ff2b3de6f3349653745" ;;
-          *) P=linux-x86_64; S_enact="c7c00a3969062156de9835609c028444884a220018e65714761aede3f910b8ef"; S_enve="7d0a340510538d9119551ab8a7257dc3584c8ce6b017e1133ca880aa1bcd346d"; S_loader="61174c4a27ee024b553440399f6b9d77d547d1ba85903b50e54bb520fb04c177" ;;
+          aarch64|arm64) P=linux-aarch64; S_enact="b6e84c5b88eff617f5a61f4a43a4c8892eba53d9a2f9722f7139dea97570f017"; S_enve="ff69a7cda4c0a1556ece20cff3620d755409d639a6a624c7691b8e0c7c58fc04"; S_loader="242dde9dcbf822f60702639b1c987a31af6464cab79eee595813d3b799b9e442" ;;
+          *) P=linux-x86_64; S_enact="30e34f3daa57e28ac2ed2c3bfa84dbe43f77bea9f436162c9e601a91f67529d5"; S_enve="7d0a340510538d9119551ab8a7257dc3584c8ce6b017e1133ca880aa1bcd346d"; S_loader="2e4b07b8fe087a33af8cddbe82b9c35739cfe039173d6e29fe738e9ea5f645ee" ;;
         esac
-        tag="enact-bin-530eaa8ca45b4881-cb-e21ae1a1dc65"
+        tag="enact-bin-ee2ec73141710bbe-cb-e21ae1a1dc65"
         base="https://github.com/tonky/grafana/releases/download/$tag"
         dest="${ENACT_BINARIES_DIR:?}/$P"
         mkdir -p "$dest"
@@ -1222,10 +1222,10 @@ jobs:
       run: |
         set -euo pipefail
         case "$(uname -m)" in
-          aarch64|arm64) P=linux-aarch64; S_enact="6190b56bef5fb4ad7c239e37b2eed4172eea7353944f610bb06c9355574d1b6d"; S_enve="ff69a7cda4c0a1556ece20cff3620d755409d639a6a624c7691b8e0c7c58fc04"; S_loader="039e1678738f9d204b9524854b38ebda607b19b545038ff2b3de6f3349653745" ;;
-          *) P=linux-x86_64; S_enact="c7c00a3969062156de9835609c028444884a220018e65714761aede3f910b8ef"; S_enve="7d0a340510538d9119551ab8a7257dc3584c8ce6b017e1133ca880aa1bcd346d"; S_loader="61174c4a27ee024b553440399f6b9d77d547d1ba85903b50e54bb520fb04c177" ;;
+          aarch64|arm64) P=linux-aarch64; S_enact="b6e84c5b88eff617f5a61f4a43a4c8892eba53d9a2f9722f7139dea97570f017"; S_enve="ff69a7cda4c0a1556ece20cff3620d755409d639a6a624c7691b8e0c7c58fc04"; S_loader="242dde9dcbf822f60702639b1c987a31af6464cab79eee595813d3b799b9e442" ;;
+          *) P=linux-x86_64; S_enact="30e34f3daa57e28ac2ed2c3bfa84dbe43f77bea9f436162c9e601a91f67529d5"; S_enve="7d0a340510538d9119551ab8a7257dc3584c8ce6b017e1133ca880aa1bcd346d"; S_loader="2e4b07b8fe087a33af8cddbe82b9c35739cfe039173d6e29fe738e9ea5f645ee" ;;
         esac
-        tag="enact-bin-530eaa8ca45b4881-cb-e21ae1a1dc65"
+        tag="enact-bin-ee2ec73141710bbe-cb-e21ae1a1dc65"
         base="https://github.com/tonky/grafana/releases/download/$tag"
         dest="${ENACT_BINARIES_DIR:?}/$P"
         mkdir -p "$dest"
@@ -1506,10 +1506,10 @@ jobs:
       run: |
         set -euo pipefail
         case "$(uname -m)" in
-          aarch64|arm64) P=linux-aarch64; S_enact="6190b56bef5fb4ad7c239e37b2eed4172eea7353944f610bb06c9355574d1b6d"; S_enve="ff69a7cda4c0a1556ece20cff3620d755409d639a6a624c7691b8e0c7c58fc04"; S_loader="039e1678738f9d204b9524854b38ebda607b19b545038ff2b3de6f3349653745" ;;
-          *) P=linux-x86_64; S_enact="c7c00a3969062156de9835609c028444884a220018e65714761aede3f910b8ef"; S_enve="7d0a340510538d9119551ab8a7257dc3584c8ce6b017e1133ca880aa1bcd346d"; S_loader="61174c4a27ee024b553440399f6b9d77d547d1ba85903b50e54bb520fb04c177" ;;
+          aarch64|arm64) P=linux-aarch64; S_enact="b6e84c5b88eff617f5a61f4a43a4c8892eba53d9a2f9722f7139dea97570f017"; S_enve="ff69a7cda4c0a1556ece20cff3620d755409d639a6a624c7691b8e0c7c58fc04"; S_loader="242dde9dcbf822f60702639b1c987a31af6464cab79eee595813d3b799b9e442" ;;
+          *) P=linux-x86_64; S_enact="30e34f3daa57e28ac2ed2c3bfa84dbe43f77bea9f436162c9e601a91f67529d5"; S_enve="7d0a340510538d9119551ab8a7257dc3584c8ce6b017e1133ca880aa1bcd346d"; S_loader="2e4b07b8fe087a33af8cddbe82b9c35739cfe039173d6e29fe738e9ea5f645ee" ;;
         esac
-        tag="enact-bin-530eaa8ca45b4881-cb-e21ae1a1dc65"
+        tag="enact-bin-ee2ec73141710bbe-cb-e21ae1a1dc65"
         base="https://github.com/tonky/grafana/releases/download/$tag"
         dest="${ENACT_BINARIES_DIR:?}/$P"
         mkdir -p "$dest"
@@ -1639,10 +1639,10 @@ jobs:
       run: |
         set -euo pipefail
         case "$(uname -m)" in
-          aarch64|arm64) P=linux-aarch64; S_enact="6190b56bef5fb4ad7c239e37b2eed4172eea7353944f610bb06c9355574d1b6d"; S_enve="ff69a7cda4c0a1556ece20cff3620d755409d639a6a624c7691b8e0c7c58fc04"; S_loader="039e1678738f9d204b9524854b38ebda607b19b545038ff2b3de6f3349653745" ;;
-          *) P=linux-x86_64; S_enact="c7c00a3969062156de9835609c028444884a220018e65714761aede3f910b8ef"; S_enve="7d0a340510538d9119551ab8a7257dc3584c8ce6b017e1133ca880aa1bcd346d"; S_loader="61174c4a27ee024b553440399f6b9d77d547d1ba85903b50e54bb520fb04c177" ;;
+          aarch64|arm64) P=linux-aarch64; S_enact="b6e84c5b88eff617f5a61f4a43a4c8892eba53d9a2f9722f7139dea97570f017"; S_enve="ff69a7cda4c0a1556ece20cff3620d755409d639a6a624c7691b8e0c7c58fc04"; S_loader="242dde9dcbf822f60702639b1c987a31af6464cab79eee595813d3b799b9e442" ;;
+          *) P=linux-x86_64; S_enact="30e34f3daa57e28ac2ed2c3bfa84dbe43f77bea9f436162c9e601a91f67529d5"; S_enve="7d0a340510538d9119551ab8a7257dc3584c8ce6b017e1133ca880aa1bcd346d"; S_loader="2e4b07b8fe087a33af8cddbe82b9c35739cfe039173d6e29fe738e9ea5f645ee" ;;
         esac
-        tag="enact-bin-530eaa8ca45b4881-cb-e21ae1a1dc65"
+        tag="enact-bin-ee2ec73141710bbe-cb-e21ae1a1dc65"
         base="https://github.com/tonky/grafana/releases/download/$tag"
         dest="${ENACT_BINARIES_DIR:?}/$P"
         mkdir -p "$dest"
@@ -2308,10 +2308,10 @@ jobs:
       run: |
         set -euo pipefail
         case "$(uname -m)" in
-          aarch64|arm64) P=linux-aarch64; S_enact="6190b56bef5fb4ad7c239e37b2eed4172eea7353944f610bb06c9355574d1b6d"; S_enve="ff69a7cda4c0a1556ece20cff3620d755409d639a6a624c7691b8e0c7c58fc04"; S_loader="039e1678738f9d204b9524854b38ebda607b19b545038ff2b3de6f3349653745" ;;
-          *) P=linux-x86_64; S_enact="c7c00a3969062156de9835609c028444884a220018e65714761aede3f910b8ef"; S_enve="7d0a340510538d9119551ab8a7257dc3584c8ce6b017e1133ca880aa1bcd346d"; S_loader="61174c4a27ee024b553440399f6b9d77d547d1ba85903b50e54bb520fb04c177" ;;
+          aarch64|arm64) P=linux-aarch64; S_enact="b6e84c5b88eff617f5a61f4a43a4c8892eba53d9a2f9722f7139dea97570f017"; S_enve="ff69a7cda4c0a1556ece20cff3620d755409d639a6a624c7691b8e0c7c58fc04"; S_loader="242dde9dcbf822f60702639b1c987a31af6464cab79eee595813d3b799b9e442" ;;
+          *) P=linux-x86_64; S_enact="30e34f3daa57e28ac2ed2c3bfa84dbe43f77bea9f436162c9e601a91f67529d5"; S_enve="7d0a340510538d9119551ab8a7257dc3584c8ce6b017e1133ca880aa1bcd346d"; S_loader="2e4b07b8fe087a33af8cddbe82b9c35739cfe039173d6e29fe738e9ea5f645ee" ;;
         esac
-        tag="enact-bin-530eaa8ca45b4881-cb-e21ae1a1dc65"
+        tag="enact-bin-ee2ec73141710bbe-cb-e21ae1a1dc65"
         base="https://github.com/tonky/grafana/releases/download/$tag"
         dest="${ENACT_BINARIES_DIR:?}/$P"
         mkdir -p "$dest"
@@ -3536,10 +3536,10 @@ jobs:
       run: |
         set -euo pipefail
         case "$(uname -m)" in
-          aarch64|arm64) P=linux-aarch64; S_enact="6190b56bef5fb4ad7c239e37b2eed4172eea7353944f610bb06c9355574d1b6d"; S_enve="ff69a7cda4c0a1556ece20cff3620d755409d639a6a624c7691b8e0c7c58fc04"; S_loader="039e1678738f9d204b9524854b38ebda607b19b545038ff2b3de6f3349653745" ;;
-          *) P=linux-x86_64; S_enact="c7c00a3969062156de9835609c028444884a220018e65714761aede3f910b8ef"; S_enve="7d0a340510538d9119551ab8a7257dc3584c8ce6b017e1133ca880aa1bcd346d"; S_loader="61174c4a27ee024b553440399f6b9d77d547d1ba85903b50e54bb520fb04c177" ;;
+          aarch64|arm64) P=linux-aarch64; S_enact="b6e84c5b88eff617f5a61f4a43a4c8892eba53d9a2f9722f7139dea97570f017"; S_enve="ff69a7cda4c0a1556ece20cff3620d755409d639a6a624c7691b8e0c7c58fc04"; S_loader="242dde9dcbf822f60702639b1c987a31af6464cab79eee595813d3b799b9e442" ;;
+          *) P=linux-x86_64; S_enact="30e34f3daa57e28ac2ed2c3bfa84dbe43f77bea9f436162c9e601a91f67529d5"; S_enve="7d0a340510538d9119551ab8a7257dc3584c8ce6b017e1133ca880aa1bcd346d"; S_loader="2e4b07b8fe087a33af8cddbe82b9c35739cfe039173d6e29fe738e9ea5f645ee" ;;
         esac
-        tag="enact-bin-530eaa8ca45b4881-cb-e21ae1a1dc65"
+        tag="enact-bin-ee2ec73141710bbe-cb-e21ae1a1dc65"
         base="https://github.com/tonky/grafana/releases/download/$tag"
         dest="${ENACT_BINARIES_DIR:?}/$P"
         mkdir -p "$dest"
@@ -3680,6 +3680,23 @@ jobs:
       group: warm-missing-outputs-${{ matrix.slug }}-${{ matrix.platform }}
       cancel-in-progress: false
     steps:
+    - name: Probe Runner Caches
+      id: runner_caches
+      run: |
+        set -euo pipefail
+        host="${ENACT_HOST_CACHE:-}"
+        if [ -n "$host" ] && ! { [ -d "$host/repo" ] && [ -w "$host/repo" ]; }; then
+            echo "::warning::ENACT_HOST_CACHE=$host has no writable repo/ directory; using GitHub's cache"
+            host=""
+        fi
+        if [ -n "$host" ]; then
+            mkdir -p "$host/repo/git" "$host/repo/outputs"
+            echo "ENACT_GIT_MIRROR=$host/repo/git/${GITHUB_REPOSITORY##*/}.git" >> "$GITHUB_ENV"
+            echo "ENACT_OUTPUTS_CACHE=$host/repo/outputs" >> "$GITHUB_ENV"
+        fi
+        echo "ENACT_HOST_CACHE=$host" >> "$GITHUB_ENV"
+        printf 'host=%s\n' "$host" >> "$GITHUB_OUTPUT"
+        printf 'Host cache: %s\n' "${host:-none}"
     - name: Checkout Repository
       uses: actions/checkout@v7
       with:
@@ -3693,10 +3710,10 @@ jobs:
       run: |
         set -euo pipefail
         case "$(uname -m)" in
-          aarch64|arm64) P=linux-aarch64; S_enact="6190b56bef5fb4ad7c239e37b2eed4172eea7353944f610bb06c9355574d1b6d"; S_enve="ff69a7cda4c0a1556ece20cff3620d755409d639a6a624c7691b8e0c7c58fc04"; S_loader="039e1678738f9d204b9524854b38ebda607b19b545038ff2b3de6f3349653745" ;;
-          *) P=linux-x86_64; S_enact="c7c00a3969062156de9835609c028444884a220018e65714761aede3f910b8ef"; S_enve="7d0a340510538d9119551ab8a7257dc3584c8ce6b017e1133ca880aa1bcd346d"; S_loader="61174c4a27ee024b553440399f6b9d77d547d1ba85903b50e54bb520fb04c177" ;;
+          aarch64|arm64) P=linux-aarch64; S_enact="b6e84c5b88eff617f5a61f4a43a4c8892eba53d9a2f9722f7139dea97570f017"; S_enve="ff69a7cda4c0a1556ece20cff3620d755409d639a6a624c7691b8e0c7c58fc04"; S_loader="242dde9dcbf822f60702639b1c987a31af6464cab79eee595813d3b799b9e442" ;;
+          *) P=linux-x86_64; S_enact="30e34f3daa57e28ac2ed2c3bfa84dbe43f77bea9f436162c9e601a91f67529d5"; S_enve="7d0a340510538d9119551ab8a7257dc3584c8ce6b017e1133ca880aa1bcd346d"; S_loader="2e4b07b8fe087a33af8cddbe82b9c35739cfe039173d6e29fe738e9ea5f645ee" ;;
         esac
-        tag="enact-bin-530eaa8ca45b4881-cb-e21ae1a1dc65"
+        tag="enact-bin-ee2ec73141710bbe-cb-e21ae1a1dc65"
         base="https://github.com/tonky/grafana/releases/download/$tag"
         dest="${ENACT_BINARIES_DIR:?}/$P"
         mkdir -p "$dest"
@@ -3747,22 +3764,96 @@ jobs:
       id: setup-runner
       run: enact ci setup-runner
     - name: Pull Dependencies via enve
+      id: enve_pull
       run: enact ci deps pull --component --remote signed
       env:
         AWS_ACCESS_KEY_ID: ${{ secrets.R2_READ_ACCESS_KEY_ID || env.R2_READ_ACCESS_KEY_ID }}
         AWS_REGION: auto
         AWS_SECRET_ACCESS_KEY: ${{ secrets.R2_READ_SECRET_ACCESS_KEY || env.R2_READ_SECRET_ACCESS_KEY }}
         ENACT_CACHE_S3_ENDPOINT: ${{ secrets.R2_ENDPOINT || env.R2_ENDPOINT }}
+        ENACT_ENVIRONMENT_FILE: ${{ matrix.environment_file || '' }}
         ENACT_PR_NUMBER: ${{ github.event.pull_request.number || '' }}
         ENACT_PR_R2_ACCESS_KEY_ID: ${{ (github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository && github.head_ref != github.event.repository.default_branch) && (secrets.R2_PR_ACCESS_KEY_ID || env.R2_PR_ACCESS_KEY_ID) || '' }}
         ENACT_PR_R2_BUCKET: ${{ (github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository && github.head_ref != github.event.repository.default_branch) && (secrets.R2_PR_BUCKET || env.R2_PR_BUCKET) || '' }}
         ENACT_PR_R2_SECRET_ACCESS_KEY: ${{ (github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository && github.head_ref != github.event.repository.default_branch) && (secrets.R2_PR_SECRET_ACCESS_KEY || env.R2_PR_SECRET_ACCESS_KEY) || '' }}
         ENACT_R2_BUCKET: ${{ secrets.R2_BUCKET || env.R2_BUCKET }}
+        ENVE_CACHE_CONCURRENCY: "16"
+      background: true
+    - name: Probe the R2 Go Build Cache Pointer
+      id: go_cacheprog_probe
+      if: matrix.is_go == true && runner.environment == 'github-hosted' && runner.os == 'Linux' && vars.ENACT_GO_CACHE_PACKS_DISABLE != 'true'
+      continue-on-error: true
+      run: |-
+        __enact_err_log="${RUNNER_TEMP:-/tmp}/enact-warm-cache-restore.err"
+        __enact_step_err="$(mktemp "${RUNNER_TEMP:-/tmp}/enact-warm-step.XXXXXX")"
+        if ! (
+        set -eu
+        set -- ci go-cache-ready probe --env-file "$ENACT_ENVIRONMENT_FILE" --pack-env-file .enact/env/go/enve.cue --index-out "$ENACT_GO_CACHE_INDEX"
+        [ "${GO_PACK_REQUIRE_ELIGIBLE:-}" = "1" ] && set -- "$@" --require-inheritance-eligible
+        "$(command -v enact)" "$@"
+        ) 2>"$__enact_step_err"; then
+          cat "$__enact_step_err" >&2
+          first_err="$(grep -m1 -v '^[[:space:]]*$' "$__enact_step_err" || true)"
+          if [ ! -s "$__enact_err_log" ]; then
+            printf '%s: %s\n' 'go-cache-ready probe' "${first_err:-exited non-zero}" > "$__enact_err_log"
+          fi
+          rm -f "$__enact_step_err"
+          exit 1
+        fi
+        cat "$__enact_step_err" >&2
+        rm -f "$__enact_step_err"
+      env:
+        ENACT_ENVIRONMENT_FILE: ${{ matrix.environment_file || '' }}
+        ENACT_GO_CACHE_INDEX: ${{ runner.temp }}/enact-go-cache-index.bin
+        ENACT_GO_CACHE_PACK_POINTER: ${{ vars.ENACT_GO_CACHE_PACK_POINTER || 'protected-v2-clean' }}
+        ENACT_GO_CACHE_PUBLIC_URL: https://grafana-cache.tonky.dev
+        ENACT_GO_CACHE_STATS_FILE: ${{ runner.temp }}/enact-go-cacheprog-stats.jsonl
+        GO_PACK_REQUIRE_ELIGIBLE: "1"
+    - name: Restore the R2 Go Build Cache Packs
+      id: go_cacheprog_packs_stage
+      if: matrix.is_go == true && runner.environment == 'github-hosted' && runner.os == 'Linux' && steps.go_cacheprog_probe.outputs.pack == 'true' && vars.ENACT_GO_CACHE_PACKS_DISABLE != 'true'
+      continue-on-error: true
+      timeout-minutes: 4
+      run: |-
+        __enact_err_log="${RUNNER_TEMP:-/tmp}/enact-warm-cache-restore.err"
+        __enact_step_err="$(mktemp "${RUNNER_TEMP:-/tmp}/enact-warm-step.XXXXXX")"
+        if ! (
+        set -eu
+        set -- ci go-cache-pack stage --env-file "$ENACT_ENVIRONMENT_FILE" --pack-env-file .enact/env/go/enve.cue --pointer "${ENACT_GO_CACHE_PACK_POINTER#pack:}" --admission-index "$ENACT_GO_CACHE_INDEX" --stage-out "$RUNNER_TEMP/enact-go-cacheprog-stage.json"
+        [ "${GO_PACK_REQUIRE_ELIGIBLE:-}" = "1" ] && set -- "$@" --require-inheritance-eligible
+        [ -n "${GO_PACK_ROLES:-}" ] && set -- "$@" --pack-roles "$GO_PACK_ROLES"
+        [ -n "${GO_PACK_REMOTE_ROLES:-}" ] && set -- "$@" --remote-roles "$GO_PACK_REMOTE_ROLES"
+        "$(command -v enact)" "$@"
+        ) 2>"$__enact_step_err"; then
+          cat "$__enact_step_err" >&2
+          first_err="$(grep -m1 -v '^[[:space:]]*$' "$__enact_step_err" || true)"
+          if [ ! -s "$__enact_err_log" ]; then
+            printf '%s: %s\n' 'go-cache-pack stage' "${first_err:-exited non-zero}" > "$__enact_err_log"
+          fi
+          rm -f "$__enact_step_err"
+          exit 1
+        fi
+        cat "$__enact_step_err" >&2
+        rm -f "$__enact_step_err"
+      env:
+        ENACT_ENVIRONMENT_FILE: ${{ matrix.environment_file || '' }}
+        ENACT_GO_CACHE_DIR: ${{ runner.temp }}/enact-go-cacheprog
+        ENACT_GO_CACHE_INDEX: ${{ runner.temp }}/enact-go-cache-index.bin
+        ENACT_GO_CACHE_PACK_POINTER: ${{ vars.ENACT_GO_CACHE_PACK_POINTER || 'protected-v2-clean' }}
+        ENACT_GO_CACHE_PUBLIC_URL: https://grafana-cache.tonky.dev
+        ENACT_GO_CACHE_STATS_FILE: ${{ runner.temp }}/enact-go-cacheprog-stats.jsonl
+        GO_PACK_REMOTE_ROLES: ${{ vars.ENACT_GO_CACHE_PACK_REMOTE_ROLES || '' }}
+        GO_PACK_REQUIRE_ELIGIBLE: "1"
+        GO_PACK_ROLES: ${{ vars.ENACT_GO_CACHE_PACK_ROLES || 'deps,core' }}
+      background: true
     - name: Restore Go Module Pack from R2
       id: warm_go_mod_pack
       if: ${{ matrix.is_go == true && runner.environment == 'github-hosted' && runner.os == 'Linux' && vars.ENACT_GO_MOD_PACK_DISABLE != 'true' }}
       continue-on-error: true
       run: |-
+        __enact_err_log="${RUNNER_TEMP:-/tmp}/enact-warm-cache-restore.err"
+        __enact_step_err="$(mktemp "${RUNNER_TEMP:-/tmp}/enact-warm-step.XXXXXX")"
+        if ! (
         set -eu
         case "${GO_MOD_PACK_GEN_ROOT:?}" in
           "~/"*) gen_root="${HOME}/${GO_MOD_PACK_GEN_ROOT#\~/}" ;;
@@ -3782,54 +3873,147 @@ jobs:
         if [ -n "$pack_dir" ] && [ -d "$pack_dir" ]; then
           printf 'GOMODCACHE=%s\n' "$pack_dir" >> "$GITHUB_ENV"
         fi
+        ) 2>"$__enact_step_err"; then
+          cat "$__enact_step_err" >&2
+          first_err="$(grep -m1 -v '^[[:space:]]*$' "$__enact_step_err" || true)"
+          if [ ! -s "$__enact_err_log" ]; then
+            printf '%s: %s\n' 'cache-pack restore (go-mod)' "${first_err:-exited non-zero}" > "$__enact_err_log"
+          fi
+          rm -f "$__enact_step_err"
+          exit 1
+        fi
+        cat "$__enact_step_err" >&2
+        rm -f "$__enact_step_err"
       env:
         ENACT_CACHE_PUBLIC_URL: https://grafana-cache.tonky.dev
         GO_MOD_PACK_GEN_ROOT: /tmp/go/pkg/.enact-go-mod-pack
         GO_MOD_PACK_REF: refs/heads/${{ github.event.repository.default_branch }}
         GO_MOD_PACK_SCOPE: go-mod-download
         GO_MOD_PACK_WORKFLOW: grafana - Warm Hosted L1 Caches
-    - name: Restore R2 Go Build Cache Packs (deps,core)
-      id: warm_go_cache_packs
-      if: ${{ matrix.is_go == true && runner.environment == 'github-hosted' && runner.os == 'Linux' && vars.ENACT_GO_CACHE_PACKS_DISABLE != 'true' }}
+      background: true
+    - name: Restore Node dependency cache
+      id: node_l1_cache
+      if: ${{ (matrix.component == 'e2e' || matrix.component == 'frontend') && steps.runner_caches.outputs.host == '' }}
+      continue-on-error: true
+      uses: actions/cache/restore@v6
+      with:
+        key: ${{ runner.os }}-${{ runner.arch }}-node-v4-${{ hashFiles('package.json', 'pnpm-lock.yaml', 'enve.lock', 'pnpm-workspace.yaml') }}
+        path: |-
+          .enact/state/pnpm-store
+          .enact/state/pnpm-cache
+          node_modules/.cache
+        restore-keys: ${{ runner.os }}-${{ runner.arch }}-node-v4-
+    - name: Restore Cache [Bundled catalog plugins data]
+      id: cache_catalog_plugins_data
+      if: matrix.component == 'e2e'
+      continue-on-error: true
+      uses: actions/cache/restore@v6
+      with:
+        key: catalog-plugins-data-1-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('package.json', 'scripts/download-catalog-plugins.sh', 'scripts/catalog-plugins-defaults', 'Makefile') }}
+        path: data/plugins-bundled
+        restore-keys: catalog-plugins-data-1-${{ runner.os }}-${{ runner.arch }}-
+    - wait: enve_pull
+    - name: Check enve Stores into the Host Cache
+      if: ${{ steps.runner_caches.outputs.host != '' }}
+      run: enact ci check-store
+    - wait: warm_go_mod_pack
+    - name: Validate the Go Toolchain Against the Pointer
+      id: go_cacheprog_verify
+      if: matrix.is_go == true && runner.environment == 'github-hosted' && runner.os == 'Linux' && steps.go_cacheprog_probe.outputs.pointer == 'true'
       continue-on-error: true
       run: |-
+        __enact_err_log="${RUNNER_TEMP:-/tmp}/enact-warm-cache-restore.err"
+        __enact_step_err="$(mktemp "${RUNNER_TEMP:-/tmp}/enact-warm-step.XXXXXX")"
+        if ! (
         set -eu
-        idx="${RUNNER_TEMP}/enact-warm-go-cache-index.json"
-        stage="${RUNNER_TEMP}/enact-warm-go-cache-stage.json"
-        go_env="${RUNNER_TEMP}/enact-warm-go-env.json"
-        pointer="${ENACT_GO_CACHE_PACK_POINTER#pack:}"
         enact_bin="$(command -v enact)"
-        "$enact_bin" ci go-cache-pack probe \
-          --env-file "$ENACT_ENVIRONMENT_FILE" \
-          --pointer "$pointer" \
-          --require-inheritance-eligible \
-          --out "$idx"
-        set -- ci go-cache-pack stage \
-          --env-file "$ENACT_ENVIRONMENT_FILE" \
-          --pointer "$pointer" \
-          --admission-index "$idx" \
-          --stage-out "$stage" \
-          --require-inheritance-eligible
-        [ -n "${GO_PACK_ROLES:-}" ] && set -- "$@" --pack-roles "$GO_PACK_ROLES"
-        "$enact_bin" "$@"
+        go_env_json="$RUNNER_TEMP/enact-go-env.json"
         enve_args=()
         [ -n "${ENACT_ENVIRONMENT_FILE:-}" ] && enve_args=(-f "$ENACT_ENVIRONMENT_FILE")
-        enve run --locked "${enve_args[@]}" -- go env -json > "$go_env"
-        "$enact_bin" ci go-cache-pack commit \
-          --admission-index "$idx" \
-          --stage-file "$stage" \
-          --go-env-json "$go_env"
-        printf 'GOCACHEPROG=%s ci go-cacheprog\n' "$enact_bin" >> "$GITHUB_ENV"
+        if ! enve run --locked "${enve_args[@]}" -- sh -c 'unset GOCACHEPROG; exec go env -json "$@"' go-env GOVERSION GOOS GOARCH GOFLAGS CGO_ENABLED GOAMD64 GOARM64 GOEXPERIMENT GOTOOLCHAIN > "$go_env_json"; then
+          : > "$go_env_json"
+        fi
+        "$enact_bin" ci go-cache-ready verify --index "$ENACT_GO_CACHE_INDEX" --go-env-json "$go_env_json"
+        ) 2>"$__enact_step_err"; then
+          cat "$__enact_step_err" >&2
+          first_err="$(grep -m1 -v '^[[:space:]]*$' "$__enact_step_err" || true)"
+          if [ ! -s "$__enact_err_log" ]; then
+            printf '%s: %s\n' 'go-cache-ready verify' "${first_err:-exited non-zero}" > "$__enact_err_log"
+          fi
+          rm -f "$__enact_step_err"
+          exit 1
+        fi
+        cat "$__enact_step_err" >&2
+        rm -f "$__enact_step_err"
       env:
-        ENACT_CACHE_PUBLIC_URL: https://grafana-cache.tonky.dev
         ENACT_ENVIRONMENT_FILE: ${{ matrix.environment_file || '' }}
+        ENACT_GO_CACHE_INDEX: ${{ runner.temp }}/enact-go-cache-index.bin
+        ENACT_GO_CACHE_PUBLIC_URL: https://grafana-cache.tonky.dev
+    - wait: go_cacheprog_packs_stage
+    - name: Admit the R2 Go Build Cache Packs
+      id: go_cacheprog_packs
+      if: matrix.is_go == true && runner.environment == 'github-hosted' && runner.os == 'Linux' && vars.ENACT_GO_CACHE_PACKS_DISABLE != 'true' && steps.go_cacheprog_packs_stage.outcome == 'success' && steps.go_cacheprog_packs_stage.outputs.pack_staged == 'ok'
+      continue-on-error: true
+      run: |-
+        __enact_err_log="${RUNNER_TEMP:-/tmp}/enact-warm-cache-restore.err"
+        __enact_step_err="$(mktemp "${RUNNER_TEMP:-/tmp}/enact-warm-step.XXXXXX")"
+        if ! (
+        set -eu
+        "$(command -v enact)" ci go-cache-pack commit --admission-index "$ENACT_GO_CACHE_INDEX" --stage-file "$RUNNER_TEMP/enact-go-cacheprog-stage.json" --go-env-json "$RUNNER_TEMP/enact-go-env.json"
+        ) 2>"$__enact_step_err"; then
+          cat "$__enact_step_err" >&2
+          first_err="$(grep -m1 -v '^[[:space:]]*$' "$__enact_step_err" || true)"
+          if [ ! -s "$__enact_err_log" ]; then
+            printf '%s: %s\n' 'go-cache-pack commit' "${first_err:-exited non-zero}" > "$__enact_err_log"
+          fi
+          rm -f "$__enact_step_err"
+          exit 1
+        fi
+        cat "$__enact_step_err" >&2
+        rm -f "$__enact_step_err"
+      env:
         ENACT_GO_CACHE_DIR: ${{ runner.temp }}/enact-go-cacheprog
-        ENACT_GO_CACHE_PACK_POINTER: ${{ vars.ENACT_GO_CACHE_PACK_POINTER || 'protected-v2-clean' }}
-        GO_PACK_ROLES: ${{ vars.ENACT_GO_CACHE_PACK_ROLES || 'deps,core' }}
+        ENACT_GO_CACHE_INDEX: ${{ runner.temp }}/enact-go-cache-index.bin
+        ENACT_GO_CACHE_PUBLIC_URL: https://grafana-cache.tonky.dev
+        ENACT_GO_CACHE_STATS_FILE: ${{ runner.temp }}/enact-go-cacheprog-stats.jsonl
+    - name: Enable the Go Cache Helper (GOCACHEPROG)
+      id: go_cacheprog
+      if: matrix.is_go == true && runner.environment == 'github-hosted' && runner.os == 'Linux' && (steps.go_cacheprog_verify.outputs.ready == 'true' || steps.go_cacheprog_packs.outputs.pack_restore == 'ok')
+      run: |-
+        set -eu
+        enact_bin="$(command -v enact)"
+        GOCACHEPROG="$enact_bin ci go-cacheprog"
+        export GOCACHEPROG
+        echo "GOCACHEPROG=$GOCACHEPROG"
+        {
+          printf 'GOCACHEPROG=%s\n' "$GOCACHEPROG"
+          printf 'ENACT_GO_CACHE_STATS_FILE=%s\n' "$ENACT_GO_CACHE_STATS_FILE"
+          if [ "${ENACT_GO_CACHE_V1:-}" = true ]; then
+            printf 'ENACT_GO_CACHE_PUBLIC_URL=%s\n' "$ENACT_GO_CACHE_PUBLIC_URL"
+            printf 'ENACT_GO_CACHE_INDEX=%s\n' "$ENACT_GO_CACHE_INDEX"
+            if [ -n "${ENACT_GO_CACHE_PREFETCH:-}" ]; then
+              printf 'ENACT_GO_CACHE_PREFETCH=%s\n' "$ENACT_GO_CACHE_PREFETCH"
+            fi
+          fi
+        } >> "$GITHUB_ENV"
+      env:
+        ENACT_GO_CACHE_INDEX: ${{ runner.temp }}/enact-go-cache-index.bin
+        ENACT_GO_CACHE_PUBLIC_URL: https://grafana-cache.tonky.dev
+        ENACT_GO_CACHE_STATS_FILE: ${{ runner.temp }}/enact-go-cacheprog-stats.jsonl
+        ENACT_GO_CACHE_V1: ${{ steps.go_cacheprog_verify.outputs.ready == 'true' && steps.go_cacheprog_packs.outputs.pack_restore != 'ok' }}
+    - name: Warn on Degraded Warm Cache Restore
+      if: ${{ matrix.is_go == true && runner.environment == 'github-hosted' && runner.os == 'Linux' && (steps.warm_go_mod_pack.outcome == 'failure' || steps.go_cacheprog_probe.outcome == 'failure' || steps.go_cacheprog_packs_stage.outcome == 'failure' || steps.go_cacheprog_verify.outcome == 'failure' || steps.go_cacheprog_packs.outcome == 'failure') }}
+      run: |-
+        err_file="${RUNNER_TEMP:-/tmp}/enact-warm-cache-restore.err"
+        first_err=""
+        if [ -s "$err_file" ]; then
+          first_err="$(head -n 1 "$err_file")"
+        fi
+        echo "::warning::Warm missing-outputs cache restore failed (warm_go_mod_pack=${{ steps.warm_go_mod_pack.outcome }}, go_cacheprog_probe=${{ steps.go_cacheprog_probe.outcome }}, go_cacheprog_packs_stage=${{ steps.go_cacheprog_packs_stage.outcome }}, go_cacheprog_verify=${{ steps.go_cacheprog_verify.outcome }}, go_cacheprog_packs=${{ steps.go_cacheprog_packs.outcome }}): ${first_err:-see failed restore step logs}"
     - name: Build Missing Output Producer
       run: enact run --pipeline .enact --all --no-cache -c "$ENACT_OUTPUT_TARGET_SCOPE"
       env:
-        ENACT_ENVIRONMENT_FILE: ${{ matrix.environment_file }}
+        ENACT_ENVIRONMENT_FILE: ${{ matrix.environment_file || '' }}
         ENACT_OUTPUT_TARGET_SCOPE: ${{ matrix.scope }}
     - name: Pack Missing Output for Verified R2 Publish
       run: enact ci host-outputs pack-publish
