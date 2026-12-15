@@ -20,8 +20,8 @@ REPO_ROOT="$(cd "$SCRIPT_DIR/.." && pwd)"
 INSTALL_DIR="${ENACT_INSTALL_DIR:-$HOME/.local/bin}"
 
 # Repo-committed macOS Apple Silicon SHA-256 pins matching `.enact/ci_binaries.cue`
-# (`enact-bin-6441e3cc500ca918-cb-e21ae1a1dc65`). Never overridable via environment.
-readonly MACOS_AARCH64_ENACT_SHA256="6a6906ecee042704392eaf15ba49a832329760b3835b2217accffcbb5fcb9290"
+# (`enact-bin-4cec85db76108a55-cb-e21ae1a1dc65`). Never overridable via environment.
+readonly MACOS_AARCH64_ENACT_SHA256="48f293bb23bd90185978ac834525f18246e2df1533b77f2f1418d6036f0da0c5"
 readonly MACOS_AARCH64_ENVE_SHA256="a2a626f891abec3ddf5fdfe0f778f96ab914b57749e5a859530cf2d586211d73"
 
 while [ $# -gt 0 ]; do
