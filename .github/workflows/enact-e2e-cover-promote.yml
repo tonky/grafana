@@ -240,27 +240,36 @@ jobs:
             exit 1
           fi
 
-          commit_json=$(gh_api_retry "repos/${GITHUB_REPOSITORY}/commits/${TARGET_SHA}")
-          pr_head_sha=$(printf '%s' "$commit_json" | jq -r '.parents[1].sha // empty')
-          if [ -z "$pr_head_sha" ]; then
-            pr_head_sha=$(gh_api_retry "repos/${GITHUB_REPOSITORY}/commits/${TARGET_SHA}/pulls" \
-              --jq '[.[] | select(.merged_at != null)] | first | .head.sha // empty')
+          # Validate TARGET_SHA is an ancestor of refs/heads/${E2E_COVER_BRANCH} and matches a merged PR targeting it.
+          cmp_status=$(gh_api_retry "repos/${GITHUB_REPOSITORY}/compare/${TARGET_SHA}...refs/heads/${E2E_COVER_BRANCH}" --jq '.status // empty')
+          if [ "$cmp_status" != "ahead" ] && [ "$cmp_status" != "identical" ]; then
+            echo "::error::TARGET_SHA ${TARGET_SHA} is not an ancestor of ${E2E_COVER_BRANCH} (compare status='${cmp_status}')" >&2
+            exit 1
           fi
+
+          pr_head_sha=$(gh_api_retry "repos/${GITHUB_REPOSITORY}/commits/${TARGET_SHA}/pulls" \
+            | jq -r --arg sha "${TARGET_SHA}" --arg br "${E2E_COVER_BRANCH}" \
+              '[.[] | select(.merged_at != null and .base.ref == $br and .merge_commit_sha == $sha)] | first | .head.sha // empty')
           if [ -z "$pr_head_sha" ]; then
-            echo "enact-e2e-cover-promote: no merged PR head SHA for ${TARGET_SHA}; nothing to promote."
+            if [ "${GITHUB_EVENT_NAME}" = "workflow_dispatch" ]; then
+              echo "::error::TARGET_SHA ${TARGET_SHA} has no merged PR targeting ${E2E_COVER_BRANCH} with matching merge_commit_sha" >&2
+              exit 1
+            fi
+            echo "enact-e2e-cover-promote: no merged PR targeting ${E2E_COVER_BRANCH} for ${TARGET_SHA}; nothing to promote."
             exit 0
           fi
 
           runs_json=$(gh_api_retry "repos/${GITHUB_REPOSITORY}/actions/runs?head_sha=${pr_head_sha}&event=pull_request&per_page=100")
-          run_entry=$(printf '%s' "$runs_json" | jq -c '[.workflow_runs[] | select(.path == ".github/workflows/ci.yml" and .status == "completed" and .conclusion == "success")] | sort_by(.run_number, .run_attempt) | last // empty')
+          run_entry=$(printf '%s' "$runs_json" | jq -c --arg br "${E2E_COVER_BRANCH}" \
+            '[.workflow_runs[] | select(.path == ".github/workflows/ci.yml" and .status == "completed" and .conclusion == "success" and ((.pull_requests | length) == 0 or ([.pull_requests[] | select(.base.ref == $br)] | length) > 0))] | sort_by(.run_number, .run_attempt) | last // empty')
           if [ -z "$run_entry" ]; then
-            echo "::error::no green .github/workflows/ci.yml pull_request run found for PR head ${pr_head_sha}" >&2
+            echo "::error::no green .github/workflows/ci.yml pull_request run targeting ${E2E_COVER_BRANCH} found for PR head ${pr_head_sha}" >&2
             exit 1
           fi
           run_id=$(printf '%s' "$run_entry" | jq -r '.id')
           run_attempt=$(printf '%s' "$run_entry" | jq -r '.run_attempt')
 
-          # Verify green enact-gate on this run attempt (same fail-closed boundary as enact-promote).
+          # Verify green enact-gate and its pre-merge gate attestation artifact on this run attempt.
           jobs_json=$(gh_api_retry --paginate "repos/${GITHUB_REPOSITORY}/actions/runs/${run_id}/attempts/${run_attempt}/jobs?per_page=30")
           gate_ok=$(printf '%s' "$jobs_json" | jq -s '[.[].jobs[] | select(.name == "enact-gate" and .conclusion == "success")] | length')
           if [ "${gate_ok:-0}" -ne 1 ]; then
@@ -269,93 +278,58 @@ jobs:
           fi
 
           artifacts_json=$(gh_api_retry --paginate "repos/${GITHUB_REPOSITORY}/actions/runs/${run_id}/artifacts?per_page=100")
-          e2e_arts=$(printf '%s' "$artifacts_json" | jq -sc '[.[].artifacts[] | select((.name == "telemetry-e2e-test" or (.name | startswith("telemetry-e2e-test-shard-"))) and (.expired | not)) | {id, name, size_in_bytes}]')
-          art_count=$(printf '%s' "$e2e_arts" | jq 'length')
-          if [ "${art_count:-0}" -eq 0 ]; then
-            echo "enact-e2e-cover-promote: run ${run_id} has no telemetry-e2e-test* artifacts; nothing to promote."
-            exit 0
+          gate_art_name="enact-gate-attestation-a${run_attempt}"
+          gate_art_id=$(printf '%s' "$artifacts_json" | jq -sr --arg name "$gate_art_name" '[.[].artifacts[] | select(.name == $name and (.expired | not))] | if length == 1 then .[0].id else empty end')
+          if [ -z "$gate_art_id" ]; then
+            echo "::error::missing non-expired pre-merge ${gate_art_name} artifact in run ${run_id} (fail-closed)" >&2
+            exit 1
           fi
 
           work="${RUNNER_TEMP}/e2e-cover-promote"
           rm -rf "$work"
           mkdir -p "$work/zips" "$work/deltas"
 
-          # Download telemetry-e2e-test-shard-* artifacts and extract ONLY *.e2e-cover-delta.json
-          # with bounded size & path-traversal checks, grouping by attested (run_id, run_attempt).
-          python3 - "$work" "$e2e_arts" "$GITHUB_REPOSITORY" "$run_id" "$run_attempt" "$pr_head_sha" <<'PY'
-          import hashlib, json, os, subprocess, sys, zipfile
-
-          work, arts_raw, repo, run_id_s, max_attempt_s, pr_head_sha = sys.argv[1:7]
-          run_id = int(run_id_s)
-          max_attempt = int(max_attempt_s)
-          arts = json.loads(arts_raw)
-
-          by_attempt = {}
-          total_deltas = 0
-
-          for art in arts:
-              art_id = int(art["id"])
-              art_name = art["name"]
-              size = int(art.get("size_in_bytes") or 0)
-              if size <= 0 or size > 32 * 1024 * 1024:
-                  print(f"skipping out-of-bounds artifact {art_name} ({size} bytes)", file=sys.stderr)
-                  continue
-              zip_path = os.path.join(work, "zips", f"{art_id}.zip")
-              with open(zip_path, "wb") as fh:
-                  subprocess.run(
-                      ["gh", "api", f"repos/{repo}/actions/artifacts/{art_id}/zip"],
-                      check=True,
-                      stdout=fh,
-                  )
-              with zipfile.ZipFile(zip_path) as zf:
-                  for info in zf.infolist():
-                      name = info.filename
-                      if not name.endswith(".e2e-cover-delta.json"):
-                          continue
-                      if name.startswith("/") or ".." in name.split("/"):
-                          raise SystemExit(f"unsafe zip entry {name} in artifact {art_id}")
-                      if info.file_size <= 0 or info.file_size > 16 * 1024 * 1024:
-                          raise SystemExit(f"delta size out of bounds: {name} ({info.file_size})")
-                      data = zf.read(info)
-                      parsed = json.loads(data)
-                      ev = parsed.get("evidence") or {}
-                      ev_run_id = int(ev.get("run_id") or 0)
-                      ev_attempt = int(ev.get("run_attempt") or 0)
-                      ev_rev = ev.get("source_revision") or ""
-                      if ev_run_id != run_id or ev_attempt < 1 or ev_attempt > max_attempt:
-                          raise SystemExit(
-                              f"delta provenance out of bounds in {art_name}/{name}: "
-                              f"run_id={ev_run_id} attempt={ev_attempt} (expected run_id={run_id} attempt<= {max_attempt})"
-                          )
-                      if ev_rev != pr_head_sha:
-                          print(
-                              f"skipping legacy merge-ref delta {art_name}/{name}: rev={ev_rev} != pr_head_sha={pr_head_sha}",
-                              file=sys.stderr,
-                          )
-                          continue
-                      sha = hashlib.sha256(data).hexdigest()
-                      att_dir = os.path.join(work, "deltas", f"attempt-{ev_attempt}")
-                      os.makedirs(att_dir, exist_ok=True)
-                      out_name = f"art-{art_id}-{os.path.basename(name)}"
-                      with open(os.path.join(att_dir, out_name), "wb") as out_fh:
-                          out_fh.write(data)
-                      by_attempt.setdefault(ev_attempt, []).append({
-                          "artifact_id": art_id,
-                          "sha256": sha,
-                          "producing_job": ev.get("producing_job") or "entry",
-                          "run_id": run_id,
-                          "run_attempt": ev_attempt,
-                      })
-                      total_deltas += 1
-
-          manifest = {"total_deltas": total_deltas, "attempts": sorted(by_attempt.keys())}
-          for att, records in by_attempt.items():
-              with open(os.path.join(work, "deltas", f"attested-attempt-{att}.json"), "w", encoding="utf-8") as fh:
-                  json.dump(records, fh, indent=2)
-          with open(os.path.join(work, "manifest.json"), "w", encoding="utf-8") as fh:
-              json.dump(manifest, fh, indent=2)
-          print(f"Extracted {total_deltas} attested e2e-cover delta(s) across attempts {manifest['attempts']}")
+          gh_api_retry "repos/${GITHUB_REPOSITORY}/actions/artifacts/${gate_art_id}/zip" > "$work/gate.zip"
+          unzip -oq "$work/gate.zip" "enact-gate-attestation.json" -d "$work"
+          python3 - "$work/enact-gate-attestation.json" "$run_id" "$run_attempt" "$pr_head_sha" <<'PY'
+          import json, sys
+          att = json.load(open(sys.argv[1], encoding="utf-8"))
+          rid, ratt, head = int(sys.argv[2]), int(sys.argv[3]), sys.argv[4]
+          if int(att.get("run_id") or 0) != rid or int(att.get("run_attempt") or 0) != ratt or att.get("head_sha") != head:
+              raise SystemExit(
+                  f"gate attestation mismatch: got ({att.get('run_id')},{att.get('run_attempt')},{att.get('head_sha')}) "
+                  f"want ({rid},{ratt},{head})"
+              )
+          print(f"Verified enact-gate-attestation.json for run={rid} attempt={ratt} head={head}")
           PY
+
+          e2e_arts=$(printf '%s' "$artifacts_json" | jq -sc '[.[].artifacts[] | select((.name == "telemetry-e2e-test" or (.name | startswith("telemetry-e2e-test-shard-"))) and (.expired | not)) | {id, name, size_in_bytes, expired, digest}]')
+          art_count=$(printf '%s' "$e2e_arts" | jq 'length')
+          if [ "${art_count:-0}" -eq 0 ]; then
+            echo "enact-e2e-cover-promote: run ${run_id} has no telemetry-e2e-test* artifacts; nothing to promote."
+            exit 0
+          fi
+
+          # Collect externally attested passing e2e:test jobs across attempts 1..=run_attempt.
+          printf '%s' "$e2e_arts" > "$work/artifacts.json"
+          printf '{}' > "$work/jobs-by-attempt.json"
+          for a in $(seq 1 "${run_attempt}"); do
+            att_jobs=$(gh_api_retry --paginate "repos/${GITHUB_REPOSITORY}/actions/runs/${run_id}/attempts/${a}/jobs?per_page=100" | jq -sc '[.[].jobs[] | {name, conclusion}]')
+            jq --arg k "$a" --argjson v "$att_jobs" '.[$k] = $v' "$work/jobs-by-attempt.json" > "$work/jobs-by-attempt.tmp"
+            mv "$work/jobs-by-attempt.tmp" "$work/jobs-by-attempt.json"
+          done
+
+          # Fetch helpers/e2e-cover-promote-prepare.py from the protected TARGET_SHA and run independent binding.
+          prep_b64=$(gh_api_retry "repos/${GITHUB_REPOSITORY}/contents/helpers/e2e-cover-promote-prepare.py?ref=${TARGET_SHA}" --jq '.content // empty' | tr -d '\n')
+          printf '%s' "$prep_b64" | base64 -d > "$work/e2e-cover-promote-prepare.py"
+          python3 "$work/e2e-cover-promote-prepare.py" \
+            --work-dir "$work" \
+            --artifacts-json "$work/artifacts.json" \
+            --jobs-by-attempt-json "$work/jobs-by-attempt.json" \
+            --repo "${GITHUB_REPOSITORY}" \
+            --run-id "${run_id}" \
+            --max-attempt "${run_attempt}" \
+            --pr-head-sha "${pr_head_sha}"
 
           total_deltas=$(jq -r '.total_deltas' "$work/manifest.json")
           if [ "${total_deltas:-0}" -eq 0 ]; then

@@ -381,12 +381,14 @@ pipeline: {
 			watch_paths: [
 				".enact/ci_binaries.cue",
 				"helpers/install-enact.sh",
+				"helpers/e2e-cover-promote-prepare.py",
 				"cue.mod/**",
 				".github/workflows/ci.yml",
 				".github/workflows/ci-matrix.yml",
 				".github/workflows/enact-warm.yml",
 				".github/workflows/enact-promote.yml",
 				".github/workflows/enact-e2e-cover-promote.yml",
+				".github/workflows/enact-e2e-nightly-audit.yml",
 				".github/workflows/enact-pr-cleanup.yml",
 			]
 		}
