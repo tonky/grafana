@@ -571,11 +571,11 @@ pipeline: {
 				services:    false
 				resources:   {cpus: 4, memory_mb: 6144}
 				outputs: {
-					paths:   ["bin/grafana"]
-					key:     ["go.mod", "go.sum", "go.work", "go.work.sum", "Makefile", "embed.go", "apps/**", "cue.mod/**", "kinds/**", "pkg/**", "public/app/plugins/gen.go", "public/app/plugins/**/plugin.json"]
+					paths:   ["bin/grafana", "bin/grafana-cover"]
+					key:     ["go.mod", "go.sum", "go.work", "go.work.sum", "Makefile", "embed.go", "apps/**", "cue.mod/**", "kinds/**", "pkg/**", "public/app/plugins/gen.go", "public/app/plugins/**/plugin.json", "helpers/e2e-build-cover.sh"]
 					exclude: ["**/*_test.go"]
 				}
-				tasks: [{command: "make build-go GO_BUILD_TRIMPATH_FLAG=", timeout: "30m"}]
+				tasks: [{command: "make build-go GO_BUILD_TRIMPATH_FLAG= && helpers/e2e-build-cover.sh ./bin/grafana-cover", timeout: "30m"}]
 			}
 			jobs: test: {pr_pass_reuse: true, tasks: [{command: "helpers/go-test.sh backend {shard_index} {shard_total} @{targets_file}", timeout: "45m"}]}
 			target_scope: {
@@ -874,7 +874,7 @@ pipeline: {
 		e2e: {
 			title: "End-to-end tests (Playwright)", kind: "verification", domain: "verification", root: "e2e-playwright"
 			environment_file: ".enact/env/e2e/enve.cue"
-			watch_paths: [".enact/env/e2e/**", "e2e-playwright/**", "playwright.config.ts", "playwright.storybook.config.ts", "helpers/playwright.sh", "helpers/e2e-build.sh", "helpers/e2e-build-plugins.sh", "helpers/e2e-cover-shadow.sh", "helpers/e2e-cover-shadow.py", "helpers/e2e-cover-select.sh"]
+			watch_paths: [".enact/env/e2e/**", "e2e-playwright/**", "playwright.config.ts", "playwright.storybook.config.ts", "helpers/playwright.sh", "helpers/e2e-build.sh", "helpers/e2e-build-cover.sh", "helpers/e2e-build-plugins.sh", "helpers/e2e-cover-shadow.sh", "helpers/e2e-cover-shadow.py", "helpers/e2e-cover-select.sh"]
 			depends_on:  ["backend", "frontend", "@grafana-plugins/grafana-azure-monitor-datasource", "@grafana-plugins/grafana-testdata-datasource", "@grafana-plugins/graphite"]
 			resources:   {cpus: 4, memory_mb: 4608}
 			shards:      20

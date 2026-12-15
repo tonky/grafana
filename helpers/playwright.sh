@@ -389,16 +389,21 @@ run_owed_cover_recording() {
         built_verified=1
     fi
 
-    # Build or reuse dedicated `-cover` binary without disturbing normal `./bin/grafana` for subsequent specs.
-    local cover_bin="./bin/${goos}/${goarch}/grafana-cover"
+    # Reuse pre-built `./bin/grafana-cover` from `backend:build` outputs (0s extra cost per shard),
+    # falling back to building it locally with exact Makefile ldflags only if absent.
+    local cover_bin="./bin/grafana-cover"
     if [[ ! -x "${cover_bin}" ]]; then
-        local b0 b1
-        b0="$(date +%s)"
-        log_phase e2e_cover_build start "coverpkg=${coverpkg}"
-        mkdir -p "$(dirname "${cover_bin}")"
-        go build -buildvcs=false -cover -coverpkg="${coverpkg}" -o "${cover_bin}" ./pkg/cmd/grafana
-        b1="$(date +%s)"
-        log_phase e2e_cover_build done "duration_s=$((b1 - b0))"
+        cover_bin="./bin/${goos}/${goarch}/grafana-cover"
+        if [[ ! -x "${cover_bin}" ]]; then
+            local b0 b1
+            b0="$(date +%s)"
+            log_phase e2e_cover_build start "coverpkg=${coverpkg}"
+            helpers/e2e-build-cover.sh "${cover_bin}"
+            b1="$(date +%s)"
+            log_phase e2e_cover_build done "duration_s=$((b1 - b0))"
+        fi
+    else
+        log_phase e2e_cover_build skipped "reason=prebuilt_backend_output"
     fi
 
     local orig_bin_backup="${work}/orig-grafana-bin"

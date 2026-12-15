@@ -150,6 +150,7 @@ env:
     eslint-suppressions.json
     eslint.config.js
     grafana-mixin
+    helpers/e2e-build-cover.sh
     helpers/e2e-build-frontend.sh
     helpers/e2e-build-plugins.sh
     helpers/e2e-build.sh
