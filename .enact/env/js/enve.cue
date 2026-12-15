@@ -28,8 +28,8 @@ profiles: dev: schema.#Profile & {
 	tools: [
 		pkgs.nodejs & {version: "26"},
 		pnpm,
-		pkgs.git, "bash", "coreutils", "findutils", "gnugrep", "gnused", "gawk", "diffutils",
-		"jq", "shellcheck",
+		"gitMinimal", "bash", "coreutils", "findutils", "gnugrep", "gnused", "gawk", "diffutils",
+		"jq",
 	]
 	environment: {
 		TZ:                                   "UTC"
