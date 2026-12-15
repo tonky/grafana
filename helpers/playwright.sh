@@ -307,7 +307,13 @@ is_truthy_env() {
 
 run_owed_cover_recording() {
     local rev coverpkg goos goarch go_ver map_path candidate
-    rev="${GITHUB_SHA:-$(git rev-parse HEAD 2>/dev/null || echo unknown)}"
+    rev=""
+    if [[ "${GITHUB_EVENT_NAME:-}" == "pull_request" && -n "${GITHUB_EVENT_PATH:-}" && -f "${GITHUB_EVENT_PATH}" ]]; then
+        rev="$(python3 -c 'import json,sys; d=json.load(open(sys.argv[1])); print((d.get("pull_request") or {}).get("head", {}).get("sha", ""))' "${GITHUB_EVENT_PATH}" 2>/dev/null || true)"
+    fi
+    if [[ -z "${rev}" ]]; then
+        rev="${GITHUB_SHA:-$(git rev-parse HEAD 2>/dev/null || echo unknown)}"
+    fi
     coverpkg="${ENACT_E2E_COVERPKG:-./pkg/...,./apps/...}"
     goos="$(go env GOOS)"
     goarch="$(go env GOARCH)"
