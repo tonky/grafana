@@ -104,192 +104,11 @@ env:
   COREPACK_ENABLE_DOWNLOAD_PROMPT: "0"
   ENACT_CACHE_PUBLIC_URL: https://grafana-cache.tonky.dev
   ENACT_CONE_0: |-
-    .air.toml
-    .browserslistrc
-    .changelog-archive
-    .citools
-    .claude
-    .dockerignore
-    .editorconfig
-    .enact/env/e2e
-    .enact/env/go
-    .enact/env/js
-    .enact/go_test_scopes.cue
-    .gitattributes
-    .gitignore
-    .golangci.yml
-    .ignore
-    .levignore.js
-    .madgerc
-    .nvmrc
-    .nxignore
-    .policy.yml
-    .policy.yml.tmpl
-    .prettierignore
-    .prettierrc.js
-    .vale.ini
-    .vim
-    .vscode
-    .zed
-    Dockerfile
-    LICENSE
-    apps/dashboard/pkg/migration/conversion/testdata/input
-    apps/shorturl/plugin/src
-    conf/defaults.ini
-    contribute
-    crowdin.yml
-    devenv/dev-dashboards
-    devenv/dev-dashboards-without-uid
-    devenv/docker/blocks
-    devenv/jsonnet
-    devenv/scopes
-    devenv/secrets
-    docs
-    docs/sources/visualizations/panels-visualizations/query-transform-data/transform-data/index.md
-    e2e-playwright/test-plugins
-    eslint-suppressions.json
-    eslint.config.js
-    grafana-mixin
-    helpers/e2e-build-cover.sh
-    helpers/e2e-build-frontend.sh
-    helpers/e2e-build-plugins.sh
-    helpers/e2e-build.sh
-    helpers/e2e-cover-select.sh
-    helpers/e2e-cover-shadow.py
-    helpers/e2e-cover-shadow.sh
-    helpers/frontend-lint-all.sh
-    helpers/frontend-lint.sh
-    helpers/frontend-typecheck.sh
-    helpers/go-lint.sh
-    helpers/go-packages.sh
-    helpers/go-test.sh
-    helpers/jest-attribution.cjs
-    helpers/jest-filter.cjs
-    helpers/jest-related.sh
-    helpers/jest.sh
-    helpers/k8s-codegen.sh
-    helpers/playwright-enact.config.ts
-    helpers/playwright.sh
-    helpers/plugin-typecheck.sh
-    i18next.config.ts
-    jest.config.codeowner.js
-    jest.config.js
-    knip.config.ts
-    latest.json
-    lefthook.rc
-    lefthook.yml
-    local
-    mise.toml
-    nx.json
-    package.json
-    packages/README.md
-    packages/get-document
-    packages/grafana-alerting/package.json
-    packages/grafana-alerting/rollup.config.ts
-    packages/grafana-alerting/src/index.ts
-    packages/grafana-api-clients/package.json
-    packages/grafana-api-clients/rollup.config.ts
-    packages/grafana-api-clients/src/clients/rtkq
-    packages/grafana-api-clients/src/index.ts
-    packages/grafana-api-clients/src/scripts
-    packages/grafana-data/package.json
-    packages/grafana-data/rollup.config.ts
-    packages/grafana-data/scripts/generateSchema.ts
-    packages/grafana-data/src/index.ts
-    packages/grafana-data/src/themes
-    packages/grafana-e2e-selectors/package.json
-    packages/grafana-e2e-selectors/rollup.config.ts
-    packages/grafana-e2e-selectors/src/index.ts
-    packages/grafana-flamegraph/package.json
-    packages/grafana-flamegraph/rollup.config.ts
-    packages/grafana-flamegraph/src/index.ts
-    packages/grafana-i18n/package.json
-    packages/grafana-i18n/rollup.config.ts
-    packages/grafana-i18n/src/index.ts
-    packages/grafana-o11y-ds-frontend/package.json
-    packages/grafana-o11y-ds-frontend/rollup.config.ts
-    packages/grafana-o11y-ds-frontend/src/index.ts
-    packages/grafana-openapi/package.json
-    packages/grafana-openapi/rollup.config.ts
-    packages/grafana-openapi/src
-    packages/grafana-openapi/src/index.ts
-    packages/grafana-plugin-configs
-    packages/grafana-runtime/package.json
-    packages/grafana-runtime/rollup.config.ts
-    packages/grafana-runtime/src/index.ts
-    packages/grafana-schema
-    packages/grafana-schema/package.json
-    packages/grafana-schema/rollup.config.ts
-    packages/grafana-schema/src/index.ts
-    packages/grafana-sql/package.json
-    packages/grafana-sql/rollup.config.ts
-    packages/grafana-sql/src/index.ts
-    packages/grafana-ui/package.json
-    packages/grafana-ui/rollup.config.ts
-    packages/grafana-ui/src/index.ts
-    packages/mapbox-jsonlint-lines-primitives
-    packages/rollup.config.parts.ts
-    packaging
-    patches
-    pkg/apimachinery
-    pkg/apiserver
-    pkg/build/wire
-    pkg/codegen
-    pkg/infra/features
-    pkg/plugins
-    pkg/plugins/codegen
-    pkg/ruleguard.rules.go
-    pkg/services/featuremgmt
-    pkg/storage/unified/resource/kv
-    pkg/storage/unified/resourcepb
-    pkg/tests/apis/openapi_snapshots
-    pkg/util/sqlite
-    pnpm-lock.yaml
-    pnpm-workspace.yaml
-    project.json
-    public/app
-    public/app/plugins/datasource
-    public/app/plugins/panel
-    public/dashboards/default.json
-    public/openapi3.json
-    public/sass
-    public/test
-    relyance.yaml
-    scripts/build
-    scripts/catalog-plugins-defaults
-    scripts/ci
-    scripts/ci/backend-tests
-    scripts/cli
-    scripts/cli/generateSassVariableFiles.ts
-    scripts/cli/themeTemplates
-    scripts/codemods
-    scripts/codeowners-manifest
-    scripts/docs
-    scripts/go-workspace
-    scripts/grafana-server
-    scripts/helpers
-    scripts/modowners
-    scripts/openapi3
-    scripts/pack-npm-packages.mjs
-    scripts/prepare-npm-package.js
-    scripts/release
-    scripts/rspack
-    scripts/tests
-    scripts/tsconfig.base.json
-    scripts/validate-npm-packages.sh
-    scripts/verify-repo-update
-    scripts/webpack
-    stylelint.config.js
-    tools
-    tsconfig.json
-    tsconfig.smoke.json
-  ENACT_CONE_1: |-
     Makefile
     apps
     conf
     devenv
     docs/sources/setup-grafana/configure-grafana/feature-toggles/index.md
-    e2e-playwright
     emails
     embed.go
     enve.cue
@@ -320,8 +139,6 @@ env:
     packages/grafana-test-utils
     packages/grafana-ui
     pkg
-    playwright.config.ts
-    playwright.storybook.config.ts
     public
     public/api-enterprise-spec.json
     public/api-merged.json
@@ -335,6 +152,54 @@ env:
     public/maps
     public/views
     scripts
+  ENACT_CONE_1: |-
+    .air.toml
+    .citools
+    .enact/env/go
+    .enact/env/js
+    .enact/go_test_scopes.cue
+    .golangci.yml
+    apps/dashboard/pkg/migration/conversion/testdata/input
+    apps/shorturl/plugin/src
+    conf/defaults.ini
+    devenv/dev-dashboards
+    devenv/dev-dashboards-without-uid
+    devenv/docker/blocks
+    devenv/jsonnet
+    devenv/scopes
+    devenv/secrets
+    docs/sources/visualizations/panels-visualizations/query-transform-data/transform-data/index.md
+    e2e-playwright/test-plugins
+    helpers/go-lint.sh
+    helpers/go-packages.sh
+    helpers/go-test.sh
+    helpers/k8s-codegen.sh
+    packages/grafana-plugin-configs
+    packages/grafana-schema
+    patches
+    pkg/apimachinery
+    pkg/apiserver
+    pkg/build/wire
+    pkg/codegen
+    pkg/infra/features
+    pkg/plugins
+    pkg/plugins/codegen
+    pkg/ruleguard.rules.go
+    pkg/services/featuremgmt
+    pkg/storage/unified/resource/kv
+    pkg/storage/unified/resourcepb
+    pkg/tests/apis/openapi_snapshots
+    pkg/util/sqlite
+    public/dashboards/default.json
+    scripts/ci/backend-tests
+    scripts/go-workspace
+    scripts/modowners
+    scripts/openapi3
+    tools
+  ENACT_CONE_2: |-
+    e2e-playwright
+    playwright.config.ts
+    playwright.storybook.config.ts
   ENACT_E2E_GO_TIA_DISABLE: ${{ vars.ENACT_E2E_GO_TIA_DISABLE || '' }}
   ENACT_PR_PASS_REUSE: "on"
   ENACT_REMOTE_SAVE_EVENT: ${{ github.event_name == 'push' || github.event_name == 'workflow_dispatch' }}
@@ -460,10 +325,10 @@ jobs:
       run: |
         set -euo pipefail
         case "$(uname -m)" in
-          aarch64|arm64) P=linux-aarch64; S_enact="2d48b5d3d4a5ceaed99ffb3a76511e406d38e18614d45b24954f2809c56688aa"; S_enve="3ba0c1e55a67866dee484db5bfe0631db509b0284b11043463a5aab51f47f07f"; S_loader="eec10a9aeeba79a401dc6fae9e3c7a3e8d5bded8fa6a92d215a481d8c0a65563" ;;
-          *) P=linux-x86_64; S_enact="4e12a7fa6184e69c3f55a20fb7488b48ae68a286d56244dd2afe9dd03371ae3a"; S_enve="4d2e6ffb38b7a1e6020c2e9baf58daa116870d2c69083a5213045c36a727b7ed"; S_loader="e52501acbee8881d5330c103e6341c0291bd754a67ac367097cb31578ed87701" ;;
+          aarch64|arm64) P=linux-aarch64; S_enact="0337bd8132c5661d94970dae5dd7b390284d2c2ffdfc41365b0ddf230f2704c7"; S_enve="3ba0c1e55a67866dee484db5bfe0631db509b0284b11043463a5aab51f47f07f"; S_loader="eec10a9aeeba79a401dc6fae9e3c7a3e8d5bded8fa6a92d215a481d8c0a65563" ;;
+          *) P=linux-x86_64; S_enact="b979f756ca0ccfddc7686ff90844d7fac1cea8e74d1b61b0347f7c77b56608c4"; S_enve="4d2e6ffb38b7a1e6020c2e9baf58daa116870d2c69083a5213045c36a727b7ed"; S_loader="e52501acbee8881d5330c103e6341c0291bd754a67ac367097cb31578ed87701" ;;
         esac
-        tag="enact-bin-b15a0bed519f6e1c-cb-e21ae1a1dc65"
+        tag="enact-bin-dc463c7885fc1337-cb-e21ae1a1dc65"
         base="https://github.com/tonky/grafana/releases/download/$tag"
         dest="${ENACT_BINARIES_DIR:?}/$P"
         mkdir -p "$dest"
@@ -515,7 +380,7 @@ jobs:
       if: ${{ steps.runner_caches.outputs.host != '' }}
       continue-on-error: true
       run: |
-        enact ci checkout --mode host --cone-env ENACT_CONE_1 --cone-env ENACT_JOB_SPARSE_CONE
+        enact ci checkout --mode host --cone-env ENACT_CONE_0 --cone-env ENACT_CONE_2 --cone-env ENACT_JOB_SPARSE_CONE
       env:
         ENACT_CONTROL_CHECKOUT_SHA: ${{ inputs.control_checkout_sha }}
         ENACT_CONTROL_PIN_REQUIRED: ${{ inputs.control_pin_required }}
@@ -525,7 +390,7 @@ jobs:
       id: sparse_checkout
       if: ${{ steps.runner_caches.outputs.host == '' || steps.host_checkout.outcome == 'failure' }}
       run: |
-        enact ci checkout --mode cold --cone-env ENACT_CONE_1 --cone-env ENACT_JOB_SPARSE_CONE
+        enact ci checkout --mode cold --cone-env ENACT_CONE_0 --cone-env ENACT_CONE_2 --cone-env ENACT_JOB_SPARSE_CONE
       env:
         ENACT_CONTROL_CHECKOUT_SHA: ${{ inputs.control_checkout_sha }}
         ENACT_CONTROL_PIN_REQUIRED: ${{ inputs.control_pin_required }}
@@ -908,7 +773,7 @@ jobs:
         ENACT_EVENT_BEFORE: ${{ github.event.before }}
         ENACT_FORCE_NO_CACHE: ${{ inputs.no_cache == 'true' || vars.ENACT_NO_CACHE == 'true' || contains(github.event.pull_request.title, '[no-cache]') || contains(github.event.pull_request.body, '[no-cache]') || contains(github.event.pull_request.labels.*.name, 'no-cache') }}
         ENACT_FORCE_RERUN: ${{ contains(github.event.pull_request.title, '[rerun]') || contains(github.event.pull_request.body, '[rerun]') || contains(github.event.pull_request.labels.*.name, 'rerun') || contains(github.event.pull_request.labels.*.name, 'showcase') || startsWith(github.head_ref, 'showcase/') || startsWith(github.ref_name, 'showcase/') }}
-        ENACT_GATE_BINARY_DIGESTS_JSON: "{\"aarch64-linux\":\"sha256:2d48b5d3d4a5ceaed99ffb3a76511e406d38e18614d45b24954f2809c56688aa\",\"x86_64-linux\":\"sha256:4e12a7fa6184e69c3f55a20fb7488b48ae68a286d56244dd2afe9dd03371ae3a\"}"
+        ENACT_GATE_BINARY_DIGESTS_JSON: "{\"aarch64-linux\":\"sha256:0337bd8132c5661d94970dae5dd7b390284d2c2ffdfc41365b0ddf230f2704c7\",\"x86_64-linux\":\"sha256:b979f756ca0ccfddc7686ff90844d7fac1cea8e74d1b61b0347f7c77b56608c4\"}"
         ENACT_GATE_HEAD_REPOSITORY_ID: ${{ github.event.pull_request.head.repo.id || github.repository_id }}
         ENACT_GATE_REPOSITORY_ID: ${{ github.repository_id }}
         ENACT_INPUT_ALL: ${{ inputs.all }}
@@ -1065,6 +930,44 @@ jobs:
       env:
         ENACT_HANDOFF_ARTIFACT: enact-shard-manifest
         ENACT_HANDOFF_ARTIFACT_ID: ${{ steps.upload_shard_manifest.outputs.artifact-id || steps.upload_shard_manifest_retry.outputs.artifact-id }}
+  dev-scope-guard:
+    name: Dev Scope Guard
+    if: github.event_name == 'pull_request'
+    runs-on:
+    - self-hosted
+    - Linux
+    - tonky-ci
+    - tonky-ci-c2m6g
+    timeout-minutes: 5
+    steps:
+    - name: Block Merge When PR Is Dev-Scoped
+      run: |-
+        set -eu
+        body_file="${RUNNER_TEMP:-/tmp}/enact-dev-scope-pr-body.txt"
+        jq -r '.pull_request.body // ""' "$GITHUB_EVENT_PATH" > "$body_file"
+        matched=$(awk '
+          {
+            line = $0
+            sub(/^[ \t\r]+/, "", line)
+            sub(/[ \t\r]+$/, "", line)
+            if (substr(line, 1, 3) == "```" || substr(line, 1, 3) == "~~~") {
+              fenced = !fenced
+              next
+            }
+            if (fenced) next
+            lower = tolower(line)
+            if (index(lower, "enact-scope:") == 1 || index(lower, "enact-scope-files:") == 1) {
+              print line
+            }
+          }
+        ' "$body_file")
+        rm -f "$body_file"
+        if [ -n "$matched" ]; then
+          echo "::error::PR is dev-scoped via Enact-Scope directives and is not eligible to merge. Remove Enact-Scope:/Enact-Scope-Files: lines from the PR description to run the full CI plan before merging."
+          printf '%s\n' "$matched"
+          exit 1
+        fi
+        echo "PR has no Enact-Scope directives; merge-eligibility guard passed."
   enact-gate:
     name: enact-gate
     permissions:
@@ -1087,10 +990,10 @@ jobs:
       run: |
         set -euo pipefail
         case "$(uname -m)" in
-          aarch64|arm64) P=linux-aarch64; S_enact="2d48b5d3d4a5ceaed99ffb3a76511e406d38e18614d45b24954f2809c56688aa"; S_enve="3ba0c1e55a67866dee484db5bfe0631db509b0284b11043463a5aab51f47f07f"; S_loader="eec10a9aeeba79a401dc6fae9e3c7a3e8d5bded8fa6a92d215a481d8c0a65563" ;;
-          *) P=linux-x86_64; S_enact="4e12a7fa6184e69c3f55a20fb7488b48ae68a286d56244dd2afe9dd03371ae3a"; S_enve="4d2e6ffb38b7a1e6020c2e9baf58daa116870d2c69083a5213045c36a727b7ed"; S_loader="e52501acbee8881d5330c103e6341c0291bd754a67ac367097cb31578ed87701" ;;
+          aarch64|arm64) P=linux-aarch64; S_enact="0337bd8132c5661d94970dae5dd7b390284d2c2ffdfc41365b0ddf230f2704c7"; S_enve="3ba0c1e55a67866dee484db5bfe0631db509b0284b11043463a5aab51f47f07f"; S_loader="eec10a9aeeba79a401dc6fae9e3c7a3e8d5bded8fa6a92d215a481d8c0a65563" ;;
+          *) P=linux-x86_64; S_enact="b979f756ca0ccfddc7686ff90844d7fac1cea8e74d1b61b0347f7c77b56608c4"; S_enve="4d2e6ffb38b7a1e6020c2e9baf58daa116870d2c69083a5213045c36a727b7ed"; S_loader="e52501acbee8881d5330c103e6341c0291bd754a67ac367097cb31578ed87701" ;;
         esac
-        tag="enact-bin-b15a0bed519f6e1c-cb-e21ae1a1dc65"
+        tag="enact-bin-dc463c7885fc1337-cb-e21ae1a1dc65"
         base="https://github.com/tonky/grafana/releases/download/$tag"
         dest="${ENACT_BINARIES_DIR:?}/$P"
         mkdir -p "$dest"
@@ -1473,7 +1376,7 @@ jobs:
         fi
         echo "enact-gate: all required stages passed"
       env:
-        ENACT_GATE_BINARY_DIGESTS_JSON: "{\"aarch64-linux\":\"sha256:2d48b5d3d4a5ceaed99ffb3a76511e406d38e18614d45b24954f2809c56688aa\",\"x86_64-linux\":\"sha256:4e12a7fa6184e69c3f55a20fb7488b48ae68a286d56244dd2afe9dd03371ae3a\"}"
+        ENACT_GATE_BINARY_DIGESTS_JSON: "{\"aarch64-linux\":\"sha256:0337bd8132c5661d94970dae5dd7b390284d2c2ffdfc41365b0ddf230f2704c7\",\"x86_64-linux\":\"sha256:b979f756ca0ccfddc7686ff90844d7fac1cea8e74d1b61b0347f7c77b56608c4\"}"
         ENACT_GATE_DETECT_RESULT: ${{ needs.detect.result }}
         ENACT_GATE_EMPTY_PLAN: ${{ needs.detect.outputs.empty_plan }}
         ENACT_GATE_EXPECTED: ${{ needs.detect.outputs.gate_expected }}
@@ -1514,10 +1417,146 @@ jobs:
     name: "Stage: Preflight [enact-prefer=ibp8;wait=15]"
     env:
       ENACT_JOB_SPARSE_CONE: |-
+        .browserslistrc
+        .changelog-archive
+        .claude
+        .dockerignore
+        .editorconfig
         .enact
+        .enact/env/e2e
+        .gitattributes
         .github
+        .gitignore
+        .ignore
+        .levignore.js
+        .madgerc
+        .nvmrc
+        .nxignore
+        .policy.yml
+        .policy.yml.tmpl
+        .prettierignore
+        .prettierrc.js
+        .vale.ini
+        .vim
+        .vscode
+        .zed
+        Dockerfile
+        LICENSE
         bin
+        contribute
+        crowdin.yml
         cue.mod
+        docs
+        eslint-suppressions.json
+        eslint.config.js
+        grafana-mixin
+        helpers/e2e-build-cover.sh
+        helpers/e2e-build-frontend.sh
+        helpers/e2e-build-plugins.sh
+        helpers/e2e-build.sh
+        helpers/e2e-cover-select.sh
+        helpers/e2e-cover-shadow.py
+        helpers/e2e-cover-shadow.sh
+        helpers/frontend-lint-all.sh
+        helpers/frontend-lint.sh
+        helpers/frontend-typecheck.sh
+        helpers/jest-attribution.cjs
+        helpers/jest-filter.cjs
+        helpers/jest-related.sh
+        helpers/jest.sh
+        helpers/playwright-enact.config.ts
+        helpers/playwright.sh
+        helpers/plugin-typecheck.sh
+        i18next.config.ts
+        jest.config.codeowner.js
+        jest.config.js
+        knip.config.ts
+        latest.json
+        lefthook.rc
+        lefthook.yml
+        local
+        mise.toml
+        nx.json
+        package.json
+        packages/README.md
+        packages/get-document
+        packages/grafana-alerting/package.json
+        packages/grafana-alerting/rollup.config.ts
+        packages/grafana-alerting/src/index.ts
+        packages/grafana-api-clients/package.json
+        packages/grafana-api-clients/rollup.config.ts
+        packages/grafana-api-clients/src/clients/rtkq
+        packages/grafana-api-clients/src/index.ts
+        packages/grafana-api-clients/src/scripts
+        packages/grafana-data/package.json
+        packages/grafana-data/rollup.config.ts
+        packages/grafana-data/scripts/generateSchema.ts
+        packages/grafana-data/src/index.ts
+        packages/grafana-data/src/themes
+        packages/grafana-e2e-selectors/package.json
+        packages/grafana-e2e-selectors/rollup.config.ts
+        packages/grafana-e2e-selectors/src/index.ts
+        packages/grafana-flamegraph/package.json
+        packages/grafana-flamegraph/rollup.config.ts
+        packages/grafana-flamegraph/src/index.ts
+        packages/grafana-i18n/package.json
+        packages/grafana-i18n/rollup.config.ts
+        packages/grafana-i18n/src/index.ts
+        packages/grafana-o11y-ds-frontend/package.json
+        packages/grafana-o11y-ds-frontend/rollup.config.ts
+        packages/grafana-o11y-ds-frontend/src/index.ts
+        packages/grafana-openapi/package.json
+        packages/grafana-openapi/rollup.config.ts
+        packages/grafana-openapi/src
+        packages/grafana-openapi/src/index.ts
+        packages/grafana-runtime/package.json
+        packages/grafana-runtime/rollup.config.ts
+        packages/grafana-runtime/src/index.ts
+        packages/grafana-schema/package.json
+        packages/grafana-schema/rollup.config.ts
+        packages/grafana-schema/src/index.ts
+        packages/grafana-sql/package.json
+        packages/grafana-sql/rollup.config.ts
+        packages/grafana-sql/src/index.ts
+        packages/grafana-ui/package.json
+        packages/grafana-ui/rollup.config.ts
+        packages/grafana-ui/src/index.ts
+        packages/mapbox-jsonlint-lines-primitives
+        packages/rollup.config.parts.ts
+        packaging
+        pnpm-lock.yaml
+        pnpm-workspace.yaml
+        project.json
+        public/app
+        public/app/plugins/datasource
+        public/app/plugins/panel
+        public/openapi3.json
+        public/sass
+        public/test
+        relyance.yaml
+        scripts/build
+        scripts/catalog-plugins-defaults
+        scripts/ci
+        scripts/cli
+        scripts/cli/generateSassVariableFiles.ts
+        scripts/cli/themeTemplates
+        scripts/codemods
+        scripts/codeowners-manifest
+        scripts/docs
+        scripts/grafana-server
+        scripts/helpers
+        scripts/pack-npm-packages.mjs
+        scripts/prepare-npm-package.js
+        scripts/release
+        scripts/rspack
+        scripts/tests
+        scripts/tsconfig.base.json
+        scripts/validate-npm-packages.sh
+        scripts/verify-repo-update
+        scripts/webpack
+        stylelint.config.js
+        tsconfig.json
+        tsconfig.smoke.json
       ENACT_OBSERVATIONS_ENABLED: "1"
     permissions:
       actions: read
@@ -1550,10 +1589,10 @@ jobs:
       run: |
         set -euo pipefail
         case "$(uname -m)" in
-          aarch64|arm64) P=linux-aarch64; S_enact="2d48b5d3d4a5ceaed99ffb3a76511e406d38e18614d45b24954f2809c56688aa"; S_enve="3ba0c1e55a67866dee484db5bfe0631db509b0284b11043463a5aab51f47f07f"; S_loader="eec10a9aeeba79a401dc6fae9e3c7a3e8d5bded8fa6a92d215a481d8c0a65563" ;;
-          *) P=linux-x86_64; S_enact="4e12a7fa6184e69c3f55a20fb7488b48ae68a286d56244dd2afe9dd03371ae3a"; S_enve="4d2e6ffb38b7a1e6020c2e9baf58daa116870d2c69083a5213045c36a727b7ed"; S_loader="e52501acbee8881d5330c103e6341c0291bd754a67ac367097cb31578ed87701" ;;
+          aarch64|arm64) P=linux-aarch64; S_enact="0337bd8132c5661d94970dae5dd7b390284d2c2ffdfc41365b0ddf230f2704c7"; S_enve="3ba0c1e55a67866dee484db5bfe0631db509b0284b11043463a5aab51f47f07f"; S_loader="eec10a9aeeba79a401dc6fae9e3c7a3e8d5bded8fa6a92d215a481d8c0a65563" ;;
+          *) P=linux-x86_64; S_enact="b979f756ca0ccfddc7686ff90844d7fac1cea8e74d1b61b0347f7c77b56608c4"; S_enve="4d2e6ffb38b7a1e6020c2e9baf58daa116870d2c69083a5213045c36a727b7ed"; S_loader="e52501acbee8881d5330c103e6341c0291bd754a67ac367097cb31578ed87701" ;;
         esac
-        tag="enact-bin-b15a0bed519f6e1c-cb-e21ae1a1dc65"
+        tag="enact-bin-dc463c7885fc1337-cb-e21ae1a1dc65"
         base="https://github.com/tonky/grafana/releases/download/$tag"
         dest="${ENACT_BINARIES_DIR:?}/$P"
         mkdir -p "$dest"
@@ -1605,7 +1644,7 @@ jobs:
       if: ${{ steps.runner_caches.outputs.host != '' }}
       continue-on-error: true
       run: |
-        enact ci checkout --mode host --cone-env ENACT_CONE_0 --cone-env ENACT_CONE_1 --cone-env ENACT_JOB_SPARSE_CONE
+        enact ci checkout --mode host --cone-env ENACT_CONE_0 --cone-env ENACT_CONE_1 --cone-env ENACT_CONE_2 --cone-env ENACT_JOB_SPARSE_CONE
       env:
         ENACT_CONTROL_CHECKOUT_SHA: ${{ inputs.control_checkout_sha }}
         ENACT_CONTROL_PIN_REQUIRED: ${{ inputs.control_pin_required }}
@@ -1615,7 +1654,7 @@ jobs:
       id: sparse_checkout
       if: ${{ steps.runner_caches.outputs.host == '' || steps.host_checkout.outcome == 'failure' }}
       run: |
-        enact ci checkout --mode cold --cone-env ENACT_CONE_0 --cone-env ENACT_CONE_1 --cone-env ENACT_JOB_SPARSE_CONE
+        enact ci checkout --mode cold --cone-env ENACT_CONE_0 --cone-env ENACT_CONE_1 --cone-env ENACT_CONE_2 --cone-env ENACT_JOB_SPARSE_CONE
       env:
         ENACT_CONTROL_CHECKOUT_SHA: ${{ inputs.control_checkout_sha }}
         ENACT_CONTROL_PIN_REQUIRED: ${{ inputs.control_pin_required }}
@@ -1918,10 +1957,10 @@ jobs:
       run: |
         set -euo pipefail
         case "$(uname -m)" in
-          aarch64|arm64) P=linux-aarch64; S_enact="2d48b5d3d4a5ceaed99ffb3a76511e406d38e18614d45b24954f2809c56688aa"; S_enve="3ba0c1e55a67866dee484db5bfe0631db509b0284b11043463a5aab51f47f07f"; S_loader="eec10a9aeeba79a401dc6fae9e3c7a3e8d5bded8fa6a92d215a481d8c0a65563" ;;
-          *) P=linux-x86_64; S_enact="4e12a7fa6184e69c3f55a20fb7488b48ae68a286d56244dd2afe9dd03371ae3a"; S_enve="4d2e6ffb38b7a1e6020c2e9baf58daa116870d2c69083a5213045c36a727b7ed"; S_loader="e52501acbee8881d5330c103e6341c0291bd754a67ac367097cb31578ed87701" ;;
+          aarch64|arm64) P=linux-aarch64; S_enact="0337bd8132c5661d94970dae5dd7b390284d2c2ffdfc41365b0ddf230f2704c7"; S_enve="3ba0c1e55a67866dee484db5bfe0631db509b0284b11043463a5aab51f47f07f"; S_loader="eec10a9aeeba79a401dc6fae9e3c7a3e8d5bded8fa6a92d215a481d8c0a65563" ;;
+          *) P=linux-x86_64; S_enact="b979f756ca0ccfddc7686ff90844d7fac1cea8e74d1b61b0347f7c77b56608c4"; S_enve="4d2e6ffb38b7a1e6020c2e9baf58daa116870d2c69083a5213045c36a727b7ed"; S_loader="e52501acbee8881d5330c103e6341c0291bd754a67ac367097cb31578ed87701" ;;
         esac
-        tag="enact-bin-b15a0bed519f6e1c-cb-e21ae1a1dc65"
+        tag="enact-bin-dc463c7885fc1337-cb-e21ae1a1dc65"
         base="https://github.com/tonky/grafana/releases/download/$tag"
         dest="${ENACT_BINARIES_DIR:?}/$P"
         mkdir -p "$dest"
@@ -2042,10 +2081,10 @@ jobs:
       run: |
         set -euo pipefail
         case "$(uname -m)" in
-          aarch64|arm64) P=linux-aarch64; S_enact="2d48b5d3d4a5ceaed99ffb3a76511e406d38e18614d45b24954f2809c56688aa"; S_enve="3ba0c1e55a67866dee484db5bfe0631db509b0284b11043463a5aab51f47f07f"; S_loader="eec10a9aeeba79a401dc6fae9e3c7a3e8d5bded8fa6a92d215a481d8c0a65563" ;;
-          *) P=linux-x86_64; S_enact="4e12a7fa6184e69c3f55a20fb7488b48ae68a286d56244dd2afe9dd03371ae3a"; S_enve="4d2e6ffb38b7a1e6020c2e9baf58daa116870d2c69083a5213045c36a727b7ed"; S_loader="e52501acbee8881d5330c103e6341c0291bd754a67ac367097cb31578ed87701" ;;
+          aarch64|arm64) P=linux-aarch64; S_enact="0337bd8132c5661d94970dae5dd7b390284d2c2ffdfc41365b0ddf230f2704c7"; S_enve="3ba0c1e55a67866dee484db5bfe0631db509b0284b11043463a5aab51f47f07f"; S_loader="eec10a9aeeba79a401dc6fae9e3c7a3e8d5bded8fa6a92d215a481d8c0a65563" ;;
+          *) P=linux-x86_64; S_enact="b979f756ca0ccfddc7686ff90844d7fac1cea8e74d1b61b0347f7c77b56608c4"; S_enve="4d2e6ffb38b7a1e6020c2e9baf58daa116870d2c69083a5213045c36a727b7ed"; S_loader="e52501acbee8881d5330c103e6341c0291bd754a67ac367097cb31578ed87701" ;;
         esac
-        tag="enact-bin-b15a0bed519f6e1c-cb-e21ae1a1dc65"
+        tag="enact-bin-dc463c7885fc1337-cb-e21ae1a1dc65"
         base="https://github.com/tonky/grafana/releases/download/$tag"
         dest="${ENACT_BINARIES_DIR:?}/$P"
         mkdir -p "$dest"
@@ -2177,10 +2216,10 @@ jobs:
       run: |
         set -euo pipefail
         case "$(uname -m)" in
-          aarch64|arm64) P=linux-aarch64; S_enact="2d48b5d3d4a5ceaed99ffb3a76511e406d38e18614d45b24954f2809c56688aa"; S_enve="3ba0c1e55a67866dee484db5bfe0631db509b0284b11043463a5aab51f47f07f"; S_loader="eec10a9aeeba79a401dc6fae9e3c7a3e8d5bded8fa6a92d215a481d8c0a65563" ;;
-          *) P=linux-x86_64; S_enact="4e12a7fa6184e69c3f55a20fb7488b48ae68a286d56244dd2afe9dd03371ae3a"; S_enve="4d2e6ffb38b7a1e6020c2e9baf58daa116870d2c69083a5213045c36a727b7ed"; S_loader="e52501acbee8881d5330c103e6341c0291bd754a67ac367097cb31578ed87701" ;;
+          aarch64|arm64) P=linux-aarch64; S_enact="0337bd8132c5661d94970dae5dd7b390284d2c2ffdfc41365b0ddf230f2704c7"; S_enve="3ba0c1e55a67866dee484db5bfe0631db509b0284b11043463a5aab51f47f07f"; S_loader="eec10a9aeeba79a401dc6fae9e3c7a3e8d5bded8fa6a92d215a481d8c0a65563" ;;
+          *) P=linux-x86_64; S_enact="b979f756ca0ccfddc7686ff90844d7fac1cea8e74d1b61b0347f7c77b56608c4"; S_enve="4d2e6ffb38b7a1e6020c2e9baf58daa116870d2c69083a5213045c36a727b7ed"; S_loader="e52501acbee8881d5330c103e6341c0291bd754a67ac367097cb31578ed87701" ;;
         esac
-        tag="enact-bin-b15a0bed519f6e1c-cb-e21ae1a1dc65"
+        tag="enact-bin-dc463c7885fc1337-cb-e21ae1a1dc65"
         base="https://github.com/tonky/grafana/releases/download/$tag"
         dest="${ENACT_BINARIES_DIR:?}/$P"
         mkdir -p "$dest"
@@ -2378,9 +2417,27 @@ jobs:
     env:
       ENACT_JOB_SPARSE_CONE: |-
         .enact
+        .enact/env/go-js
         .github
+        apps/dashboard/Makefile
+        apps/dashboard/go.mod
+        apps/dashboard/go.sum
+        apps/dashboard/pkg/apis
+        apps/dashboard/pkg/migration
         bin
         cue.mod
+        devenv/docker/blocks/mysql_tests
+        devenv/docker/blocks/postgres_tests
+        helpers/dashboard-golden.sh
+        public/app/features/dashboard
+        public/app/features/dashboard-scene
+        public/app/features/dashboard-scene/serialization/transformSaveModelV1ToV2.test.ts
+        public/app/features/dashboard-scene/serialization/transformSaveModelV2ToV1.test.ts
+        public/app/features/dashboard-scene/v2schema/dashboardV2Schema.corpus.test.ts
+        public/app/features/dashboard/api/ResponseTransformersToBackend.test.ts
+        public/app/features/dashboard/state/DashboardMigratorSingleVersion.test.ts
+        public/app/features/dashboard/state/DashboardMigratorToBackend.devDashboards.test.ts
+        public/app/features/dashboard/state/DashboardMigratorToBackend.test.ts
     permissions:
       actions: write
       contents: read
@@ -2414,10 +2471,10 @@ jobs:
       run: |
         set -euo pipefail
         case "$(uname -m)" in
-          aarch64|arm64) P=linux-aarch64; S_enact="2d48b5d3d4a5ceaed99ffb3a76511e406d38e18614d45b24954f2809c56688aa"; S_enve="3ba0c1e55a67866dee484db5bfe0631db509b0284b11043463a5aab51f47f07f"; S_loader="eec10a9aeeba79a401dc6fae9e3c7a3e8d5bded8fa6a92d215a481d8c0a65563" ;;
-          *) P=linux-x86_64; S_enact="4e12a7fa6184e69c3f55a20fb7488b48ae68a286d56244dd2afe9dd03371ae3a"; S_enve="4d2e6ffb38b7a1e6020c2e9baf58daa116870d2c69083a5213045c36a727b7ed"; S_loader="e52501acbee8881d5330c103e6341c0291bd754a67ac367097cb31578ed87701" ;;
+          aarch64|arm64) P=linux-aarch64; S_enact="0337bd8132c5661d94970dae5dd7b390284d2c2ffdfc41365b0ddf230f2704c7"; S_enve="3ba0c1e55a67866dee484db5bfe0631db509b0284b11043463a5aab51f47f07f"; S_loader="eec10a9aeeba79a401dc6fae9e3c7a3e8d5bded8fa6a92d215a481d8c0a65563" ;;
+          *) P=linux-x86_64; S_enact="b979f756ca0ccfddc7686ff90844d7fac1cea8e74d1b61b0347f7c77b56608c4"; S_enve="4d2e6ffb38b7a1e6020c2e9baf58daa116870d2c69083a5213045c36a727b7ed"; S_loader="e52501acbee8881d5330c103e6341c0291bd754a67ac367097cb31578ed87701" ;;
         esac
-        tag="enact-bin-b15a0bed519f6e1c-cb-e21ae1a1dc65"
+        tag="enact-bin-dc463c7885fc1337-cb-e21ae1a1dc65"
         base="https://github.com/tonky/grafana/releases/download/$tag"
         dest="${ENACT_BINARIES_DIR:?}/$P"
         mkdir -p "$dest"
@@ -2464,25 +2521,11 @@ jobs:
         fi
       env:
         ENACT_BINARIES_DIR: ${{ runner.temp }}/enact-bin
-    - name: Checkout Repository (sparse) from the Host Mirror
-      id: host_checkout
-      if: ${{ steps.runner_caches.outputs.host != '' }}
-      continue-on-error: true
-      run: |
-        enact ci checkout --mode host --cone-env ENACT_CONE_0 --cone-env ENACT_CONE_1 --cone-env ENACT_JOB_SPARSE_CONE
-      env:
-        ENACT_CONTROL_CHECKOUT_SHA: ${{ inputs.control_checkout_sha }}
-        ENACT_CONTROL_PIN_REQUIRED: ${{ inputs.control_pin_required }}
-        ENACT_GIT_TOKEN: ${{ github.token }}
-        ENACT_PR_BASE_SHA: ${{ github.event.pull_request.base.sha }}
     - name: Checkout Repository (sparse)
       id: sparse_checkout
-      if: ${{ steps.runner_caches.outputs.host == '' || steps.host_checkout.outcome == 'failure' }}
       run: |
         enact ci checkout --mode cold --cone-env ENACT_CONE_0 --cone-env ENACT_CONE_1 --cone-env ENACT_JOB_SPARSE_CONE
       env:
-        ENACT_CONTROL_CHECKOUT_SHA: ${{ inputs.control_checkout_sha }}
-        ENACT_CONTROL_PIN_REQUIRED: ${{ inputs.control_pin_required }}
         ENACT_FETCH_DEPTH: "1"
         ENACT_GIT_TOKEN: ${{ github.token }}
         ENACT_PR_BASE_SHA: ${{ github.event.pull_request.base.sha }}

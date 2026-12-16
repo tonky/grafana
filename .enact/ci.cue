@@ -21,6 +21,9 @@ grafana: services: enve.profiles.dev.services & {
 pipeline: schema.#Pipeline & {
 	name:        "grafana"
 	description: "Grafana: Go backend, pnpm-workspace frontend, database integration suites"
+	reach: {
+		ignore_paths: [".enact/ci.cue"]
+	}
 	resource_forecast: {
 		mode:          "bounded"
 		memory_margin: 1.10
