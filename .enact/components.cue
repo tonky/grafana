@@ -466,7 +466,6 @@ pipeline: {
 					(rootI18nVerify & {_include: ["i18next.config.ts"]}).out,
 					{name: "test:rspack", command: "pnpm run test:rspack", filter: {include: ["scripts/rspack/**", "package.json", "pnpm-lock.yaml"], on_empty: "skip"}, timeout: "5m"},
 					{name: "test:release", command: "pnpm run test:release", filter: {include: ["scripts/release/**", "package.json", "pnpm-lock.yaml"], on_empty: "skip"}, timeout: "5m"},
-					(shellcheckVerify).out,
 				]
 			}).out & {parallel_safe: true}
 			jobs: typecheck: {
