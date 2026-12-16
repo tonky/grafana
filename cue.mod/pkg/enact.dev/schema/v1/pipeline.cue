@@ -541,6 +541,9 @@ package schema
 		env?: [string]: string
 		outputs?: [...string]
 		workspaces?: [...string]
+		// Opt-in streaming R2 directory packfile cache (`enact ci cache-pack`) instead of actions/cache.
+		cache_pack?:          bool | *false
+		cache_pack_symlinks?: "none" | "relative-within-root"
 	}
 	python?: {
 		package_manager?: "uv" | "poetry" | "pip"
@@ -562,6 +565,9 @@ package schema
 	// Additional repository-relative files hashed into the exact seed key
 	// (e.g. relocation/install scripts like "scripts/setup.sh").
 	key_files?: [...string]
+	// Opt-in streaming R2 directory packfile cache (`enact ci cache-pack`) instead of actions/cache.
+	cache_pack?:          bool | *false
+	cache_pack_symlinks?: "none" | "relative-within-root"
 }
 
 // Declarative filesystem scope specification (sparse checkout cone & audit filtering).
@@ -755,6 +761,13 @@ package schema
 }
 
 // Complete Pipeline specification.
+#ReachPolicy: {
+	// Glob patterns ignored ONLY during reach-map diff-aging (never during recording or PR selection).
+	ignore_paths?: [...string]
+	// Optional reach policy version; bumping it intentionally ages all existing footprints.
+	version?: string
+}
+
 #Pipeline: {
 	name:         string
 	description?: string
@@ -792,6 +805,9 @@ package schema
 
 	// Pipeline-wide default resource forecasting policy inherited by components and jobs
 	resource_forecast?: #ResourceForecastPolicy
+
+	// Reach-map aging policy (`ignore_paths` and `version`)
+	reach?: #ReachPolicy
 
 	// Dynamic component discovery command (optional)
 	components_discovery?: string | [...string]

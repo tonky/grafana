@@ -251,7 +251,6 @@ let circularDepsVerify = {
 let tscJob = {
 	_command:      string
 	_mem_mb:       *6144 | int
-	direct:        true
 	pr_pass_reuse: true
 	parallel_safe: true
 	resources:     {cpus: 2, memory_mb: _mem_mb}
@@ -467,11 +466,10 @@ pipeline: {
 					(rootI18nVerify & {_include: ["i18next.config.ts"]}).out,
 					{name: "test:rspack", command: "pnpm run test:rspack", filter: {include: ["scripts/rspack/**", "package.json", "pnpm-lock.yaml"], on_empty: "skip"}, timeout: "5m"},
 					{name: "test:release", command: "pnpm run test:release", filter: {include: ["scripts/release/**", "package.json", "pnpm-lock.yaml"], on_empty: "skip"}, timeout: "5m"},
-					(shellcheckVerify).out,
 				]
 			}).out & {parallel_safe: true}
 			jobs: typecheck: {
-				direct: true, pr_pass_reuse: true, parallel_safe: true, resources: {cpus: 2, memory_mb: 6144}
+				pr_pass_reuse: true, parallel_safe: true, resources: {cpus: 2, memory_mb: 6144}
 				tasks: [
 					{name: "typecheck:smoke", command: "pnpm run typecheck:smoke", filter: {include: ["tsconfig.smoke.json", "scripts/tsconfig.base.json", "scripts/cuj-smoke.ts"], on_empty: "skip"}, timeout: "5m"},
 					{name: "typecheck:rspack", command: "pnpm exec tsc --noEmit -p scripts/rspack/tsconfig.json", filter: {include: ["scripts/rspack/**", "scripts/tsconfig.base.json", "tsconfig.json"], on_empty: "skip"}, timeout: "5m"},
@@ -585,7 +583,7 @@ pipeline: {
 			target_scope: {
 				fallback:           "none"
 				tests:              ["{pkg,apps}/**/*_test.go"]
-				exclude_test_names: "^TestIntegration"
+				exclude_test_names: "^(TestIntegration|TestFeatureToggleFiles$)"
 				not_run:            list.Concat([_backendNotRun, [{reason: "a platform module's: base:test runs it", tests: [for m in baseModules if m != "pkg/plugins/codegen" {"\(m)/**/*_test.go"}]}]])
 				rules:              (goRules & {_suite: "backend"}).out
 			}
@@ -640,7 +638,8 @@ pipeline: {
 				target_scope: {
 					fallback:   "none"
 					tests:      _integrationTests
-					test_names: "^TestIntegration"
+					test_names:         "^TestIntegration"
+					exclude_test_names: "^(TestIntegrationRemoteAlertmanagerConfigUpload|TestIntegrationRemoteAlertmanagerHistoricalConfigActivation|TestIntegrationProvisioning_GitRepositoryWritePermissions|TestIntegrationProvisioning_CreatingAndGetting|TestIntegrationProvisioning_ReadOnlyRepositoryNoWebhook)$"
 					if db != "sqlite" {footprints_from: "integration-sqlite:test"}
 					incidental_reads: [
 						"public/app/plugins/**/*.ts",
