@@ -251,7 +251,6 @@ let circularDepsVerify = {
 let tscJob = {
 	_command:      string
 	_mem_mb:       *6144 | int
-	direct:        true
 	pr_pass_reuse: true
 	parallel_safe: true
 	resources:     {cpus: 2, memory_mb: _mem_mb}
