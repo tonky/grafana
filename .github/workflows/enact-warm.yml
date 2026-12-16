@@ -214,10 +214,10 @@ jobs:
       run: |
         set -euo pipefail
         case "$(uname -m)" in
-          aarch64|arm64) P=linux-aarch64; S_enact="38a1efdc706be2022aa6291db35ea8a5cbbb28546170e971cbce4b9ea663577e"; S_enve="3ba0c1e55a67866dee484db5bfe0631db509b0284b11043463a5aab51f47f07f"; S_loader="eec10a9aeeba79a401dc6fae9e3c7a3e8d5bded8fa6a92d215a481d8c0a65563" ;;
-          *) P=linux-x86_64; S_enact="845881f408777f533480f5e2688e6d0f6d8f8bb0fb0be7b10c83a6bb570d858c"; S_enve="4d2e6ffb38b7a1e6020c2e9baf58daa116870d2c69083a5213045c36a727b7ed"; S_loader="e52501acbee8881d5330c103e6341c0291bd754a67ac367097cb31578ed87701" ;;
+          aarch64|arm64) P=linux-aarch64; S_enact="2d48b5d3d4a5ceaed99ffb3a76511e406d38e18614d45b24954f2809c56688aa"; S_enve="3ba0c1e55a67866dee484db5bfe0631db509b0284b11043463a5aab51f47f07f"; S_loader="eec10a9aeeba79a401dc6fae9e3c7a3e8d5bded8fa6a92d215a481d8c0a65563" ;;
+          *) P=linux-x86_64; S_enact="4e12a7fa6184e69c3f55a20fb7488b48ae68a286d56244dd2afe9dd03371ae3a"; S_enve="4d2e6ffb38b7a1e6020c2e9baf58daa116870d2c69083a5213045c36a727b7ed"; S_loader="e52501acbee8881d5330c103e6341c0291bd754a67ac367097cb31578ed87701" ;;
         esac
-        tag="enact-bin-19b51c1f06a04a98-cb-e21ae1a1dc65"
+        tag="enact-bin-b15a0bed519f6e1c-cb-e21ae1a1dc65"
         base="https://github.com/tonky/grafana/releases/download/$tag"
         dest="${ENACT_BINARIES_DIR:?}/$P"
         mkdir -p "$dest"
@@ -691,10 +691,10 @@ jobs:
       run: |
         set -euo pipefail
         case "$(uname -m)" in
-          aarch64|arm64) P=linux-aarch64; S_enact="38a1efdc706be2022aa6291db35ea8a5cbbb28546170e971cbce4b9ea663577e"; S_enve="3ba0c1e55a67866dee484db5bfe0631db509b0284b11043463a5aab51f47f07f"; S_loader="eec10a9aeeba79a401dc6fae9e3c7a3e8d5bded8fa6a92d215a481d8c0a65563" ;;
-          *) P=linux-x86_64; S_enact="845881f408777f533480f5e2688e6d0f6d8f8bb0fb0be7b10c83a6bb570d858c"; S_enve="4d2e6ffb38b7a1e6020c2e9baf58daa116870d2c69083a5213045c36a727b7ed"; S_loader="e52501acbee8881d5330c103e6341c0291bd754a67ac367097cb31578ed87701" ;;
+          aarch64|arm64) P=linux-aarch64; S_enact="2d48b5d3d4a5ceaed99ffb3a76511e406d38e18614d45b24954f2809c56688aa"; S_enve="3ba0c1e55a67866dee484db5bfe0631db509b0284b11043463a5aab51f47f07f"; S_loader="eec10a9aeeba79a401dc6fae9e3c7a3e8d5bded8fa6a92d215a481d8c0a65563" ;;
+          *) P=linux-x86_64; S_enact="4e12a7fa6184e69c3f55a20fb7488b48ae68a286d56244dd2afe9dd03371ae3a"; S_enve="4d2e6ffb38b7a1e6020c2e9baf58daa116870d2c69083a5213045c36a727b7ed"; S_loader="e52501acbee8881d5330c103e6341c0291bd754a67ac367097cb31578ed87701" ;;
         esac
-        tag="enact-bin-19b51c1f06a04a98-cb-e21ae1a1dc65"
+        tag="enact-bin-b15a0bed519f6e1c-cb-e21ae1a1dc65"
         base="https://github.com/tonky/grafana/releases/download/$tag"
         dest="${ENACT_BINARIES_DIR:?}/$P"
         mkdir -p "$dest"
@@ -829,10 +829,10 @@ jobs:
       run: |
         set -euo pipefail
         case "$(uname -m)" in
-          aarch64|arm64) P=linux-aarch64; S_enact="38a1efdc706be2022aa6291db35ea8a5cbbb28546170e971cbce4b9ea663577e"; S_enve="3ba0c1e55a67866dee484db5bfe0631db509b0284b11043463a5aab51f47f07f"; S_loader="eec10a9aeeba79a401dc6fae9e3c7a3e8d5bded8fa6a92d215a481d8c0a65563" ;;
-          *) P=linux-x86_64; S_enact="845881f408777f533480f5e2688e6d0f6d8f8bb0fb0be7b10c83a6bb570d858c"; S_enve="4d2e6ffb38b7a1e6020c2e9baf58daa116870d2c69083a5213045c36a727b7ed"; S_loader="e52501acbee8881d5330c103e6341c0291bd754a67ac367097cb31578ed87701" ;;
+          aarch64|arm64) P=linux-aarch64; S_enact="2d48b5d3d4a5ceaed99ffb3a76511e406d38e18614d45b24954f2809c56688aa"; S_enve="3ba0c1e55a67866dee484db5bfe0631db509b0284b11043463a5aab51f47f07f"; S_loader="eec10a9aeeba79a401dc6fae9e3c7a3e8d5bded8fa6a92d215a481d8c0a65563" ;;
+          *) P=linux-x86_64; S_enact="4e12a7fa6184e69c3f55a20fb7488b48ae68a286d56244dd2afe9dd03371ae3a"; S_enve="4d2e6ffb38b7a1e6020c2e9baf58daa116870d2c69083a5213045c36a727b7ed"; S_loader="e52501acbee8881d5330c103e6341c0291bd754a67ac367097cb31578ed87701" ;;
         esac
-        tag="enact-bin-19b51c1f06a04a98-cb-e21ae1a1dc65"
+        tag="enact-bin-b15a0bed519f6e1c-cb-e21ae1a1dc65"
         base="https://github.com/tonky/grafana/releases/download/$tag"
         dest="${ENACT_BINARIES_DIR:?}/$P"
         mkdir -p "$dest"
@@ -1238,10 +1238,10 @@ jobs:
       run: |
         set -euo pipefail
         case "$(uname -m)" in
-          aarch64|arm64) P=linux-aarch64; S_enact="38a1efdc706be2022aa6291db35ea8a5cbbb28546170e971cbce4b9ea663577e"; S_enve="3ba0c1e55a67866dee484db5bfe0631db509b0284b11043463a5aab51f47f07f"; S_loader="eec10a9aeeba79a401dc6fae9e3c7a3e8d5bded8fa6a92d215a481d8c0a65563" ;;
-          *) P=linux-x86_64; S_enact="845881f408777f533480f5e2688e6d0f6d8f8bb0fb0be7b10c83a6bb570d858c"; S_enve="4d2e6ffb38b7a1e6020c2e9baf58daa116870d2c69083a5213045c36a727b7ed"; S_loader="e52501acbee8881d5330c103e6341c0291bd754a67ac367097cb31578ed87701" ;;
+          aarch64|arm64) P=linux-aarch64; S_enact="2d48b5d3d4a5ceaed99ffb3a76511e406d38e18614d45b24954f2809c56688aa"; S_enve="3ba0c1e55a67866dee484db5bfe0631db509b0284b11043463a5aab51f47f07f"; S_loader="eec10a9aeeba79a401dc6fae9e3c7a3e8d5bded8fa6a92d215a481d8c0a65563" ;;
+          *) P=linux-x86_64; S_enact="4e12a7fa6184e69c3f55a20fb7488b48ae68a286d56244dd2afe9dd03371ae3a"; S_enve="4d2e6ffb38b7a1e6020c2e9baf58daa116870d2c69083a5213045c36a727b7ed"; S_loader="e52501acbee8881d5330c103e6341c0291bd754a67ac367097cb31578ed87701" ;;
         esac
-        tag="enact-bin-19b51c1f06a04a98-cb-e21ae1a1dc65"
+        tag="enact-bin-b15a0bed519f6e1c-cb-e21ae1a1dc65"
         base="https://github.com/tonky/grafana/releases/download/$tag"
         dest="${ENACT_BINARIES_DIR:?}/$P"
         mkdir -p "$dest"
@@ -1337,63 +1337,6 @@ jobs:
             full_warm=1
           fi
         fi
-        probe_r2_pointer() {
-          _scope="$1"
-          _ver="$2"
-          [ -n "${ENACT_CACHE_PUBLIC_URL:-}" ] && [ -n "${GITHUB_REPOSITORY:-}" ] || {
-            echo "R2 pointer probe: missing_config for ${_scope}; failing open to warm"
-            return 1
-          }
-          _os="$(uname -s | tr '[:upper:]' '[:lower:]')"
-          case "${3:-false}" in
-            true)
-              _os_arch="${_os}"
-              ;;
-            rust)
-              case "$(uname -m)" in
-                x86_64|amd64) _arch="x86_64" ;;
-                aarch64|arm64) _arch="aarch64" ;;
-                *) _arch="$(uname -m)" ;;
-              esac
-              _os_arch="${_os}-${_arch}"
-              ;;
-            *)
-              case "$(uname -m)" in
-                x86_64|amd64) _arch="x64" ;;
-                aarch64|arm64) _arch="arm64" ;;
-                *) _arch="$(uname -m)" ;;
-              esac
-              _os_arch="${_os}-${_arch}"
-              ;;
-          esac
-          _base="${ENACT_CACHE_PUBLIC_URL%/}/cache-pack/v1/${GITHUB_REPOSITORY}/${_scope}/${_os_arch}"
-          if [ -n "$_ver" ]; then
-            _base="${_base}/${_ver}"
-          fi
-          _ptr_tmp="$(mktemp)"
-          _code="$(curl -sS -o "$_ptr_tmp" -w '%{http_code}' --max-time 10 "${_base}/pointers/protected.json" 2>/dev/null || echo 000)"
-          if [ "$_code" = "200" ]; then
-            if [ -n "${ENACT_WARM_WORKFLOW:-}" ]; then
-              _wf="$(jq -r '.provenance.workflow // empty' "$_ptr_tmp" 2>/dev/null || true)"
-              if [ "$_wf" != "$ENACT_WARM_WORKFLOW" ]; then
-                rm -f "$_ptr_tmp"
-                echo "R2 pointer probe: status=200 (provenance_mismatch: workflow=${_wf:-<none>} != ${ENACT_WARM_WORKFLOW}) for ${_scope}; forcing warm"
-                return 1
-              fi
-            fi
-            rm -f "$_ptr_tmp"
-            echo "R2 pointer probe: status=200 (pointer_present) for ${_scope}"
-            return 0
-          elif [ "$_code" = "404" ]; then
-            rm -f "$_ptr_tmp"
-            echo "R2 pointer probe: status=404 (pointer_missing) for ${_scope}; forcing warm"
-            return 1
-          else
-            rm -f "$_ptr_tmp"
-            echo "R2 pointer probe: status=${_code} (transient_error) for ${_scope}; failing open to warm"
-            return 1
-          fi
-        }
         changed=0
         if [ "$full_warm" = "1" ]; then
           changed=1
@@ -1409,7 +1352,7 @@ jobs:
         fi
         skip=false
         if [ "$changed" = "0" ]; then
-          if probe_r2_pointer "$GO_MOD_PACK_SCOPE" "" "rust"; then
+          if enact ci cache-pack probe --scope "$GO_MOD_PACK_SCOPE" --arch-mode rust --workflow "$ENACT_WARM_WORKFLOW"; then
             skip=true
           fi
         fi
@@ -1688,10 +1631,10 @@ jobs:
       run: |
         set -euo pipefail
         case "$(uname -m)" in
-          aarch64|arm64) P=linux-aarch64; S_enact="38a1efdc706be2022aa6291db35ea8a5cbbb28546170e971cbce4b9ea663577e"; S_enve="3ba0c1e55a67866dee484db5bfe0631db509b0284b11043463a5aab51f47f07f"; S_loader="eec10a9aeeba79a401dc6fae9e3c7a3e8d5bded8fa6a92d215a481d8c0a65563" ;;
-          *) P=linux-x86_64; S_enact="845881f408777f533480f5e2688e6d0f6d8f8bb0fb0be7b10c83a6bb570d858c"; S_enve="4d2e6ffb38b7a1e6020c2e9baf58daa116870d2c69083a5213045c36a727b7ed"; S_loader="e52501acbee8881d5330c103e6341c0291bd754a67ac367097cb31578ed87701" ;;
+          aarch64|arm64) P=linux-aarch64; S_enact="2d48b5d3d4a5ceaed99ffb3a76511e406d38e18614d45b24954f2809c56688aa"; S_enve="3ba0c1e55a67866dee484db5bfe0631db509b0284b11043463a5aab51f47f07f"; S_loader="eec10a9aeeba79a401dc6fae9e3c7a3e8d5bded8fa6a92d215a481d8c0a65563" ;;
+          *) P=linux-x86_64; S_enact="4e12a7fa6184e69c3f55a20fb7488b48ae68a286d56244dd2afe9dd03371ae3a"; S_enve="4d2e6ffb38b7a1e6020c2e9baf58daa116870d2c69083a5213045c36a727b7ed"; S_loader="e52501acbee8881d5330c103e6341c0291bd754a67ac367097cb31578ed87701" ;;
         esac
-        tag="enact-bin-19b51c1f06a04a98-cb-e21ae1a1dc65"
+        tag="enact-bin-b15a0bed519f6e1c-cb-e21ae1a1dc65"
         base="https://github.com/tonky/grafana/releases/download/$tag"
         dest="${ENACT_BINARIES_DIR:?}/$P"
         mkdir -p "$dest"
@@ -1824,10 +1767,10 @@ jobs:
       run: |
         set -euo pipefail
         case "$(uname -m)" in
-          aarch64|arm64) P=linux-aarch64; S_enact="38a1efdc706be2022aa6291db35ea8a5cbbb28546170e971cbce4b9ea663577e"; S_enve="3ba0c1e55a67866dee484db5bfe0631db509b0284b11043463a5aab51f47f07f"; S_loader="eec10a9aeeba79a401dc6fae9e3c7a3e8d5bded8fa6a92d215a481d8c0a65563" ;;
-          *) P=linux-x86_64; S_enact="845881f408777f533480f5e2688e6d0f6d8f8bb0fb0be7b10c83a6bb570d858c"; S_enve="4d2e6ffb38b7a1e6020c2e9baf58daa116870d2c69083a5213045c36a727b7ed"; S_loader="e52501acbee8881d5330c103e6341c0291bd754a67ac367097cb31578ed87701" ;;
+          aarch64|arm64) P=linux-aarch64; S_enact="2d48b5d3d4a5ceaed99ffb3a76511e406d38e18614d45b24954f2809c56688aa"; S_enve="3ba0c1e55a67866dee484db5bfe0631db509b0284b11043463a5aab51f47f07f"; S_loader="eec10a9aeeba79a401dc6fae9e3c7a3e8d5bded8fa6a92d215a481d8c0a65563" ;;
+          *) P=linux-x86_64; S_enact="4e12a7fa6184e69c3f55a20fb7488b48ae68a286d56244dd2afe9dd03371ae3a"; S_enve="4d2e6ffb38b7a1e6020c2e9baf58daa116870d2c69083a5213045c36a727b7ed"; S_loader="e52501acbee8881d5330c103e6341c0291bd754a67ac367097cb31578ed87701" ;;
         esac
-        tag="enact-bin-19b51c1f06a04a98-cb-e21ae1a1dc65"
+        tag="enact-bin-b15a0bed519f6e1c-cb-e21ae1a1dc65"
         base="https://github.com/tonky/grafana/releases/download/$tag"
         dest="${ENACT_BINARIES_DIR:?}/$P"
         mkdir -p "$dest"
@@ -2490,10 +2433,10 @@ jobs:
       run: |
         set -euo pipefail
         case "$(uname -m)" in
-          aarch64|arm64) P=linux-aarch64; S_enact="38a1efdc706be2022aa6291db35ea8a5cbbb28546170e971cbce4b9ea663577e"; S_enve="3ba0c1e55a67866dee484db5bfe0631db509b0284b11043463a5aab51f47f07f"; S_loader="eec10a9aeeba79a401dc6fae9e3c7a3e8d5bded8fa6a92d215a481d8c0a65563" ;;
-          *) P=linux-x86_64; S_enact="845881f408777f533480f5e2688e6d0f6d8f8bb0fb0be7b10c83a6bb570d858c"; S_enve="4d2e6ffb38b7a1e6020c2e9baf58daa116870d2c69083a5213045c36a727b7ed"; S_loader="e52501acbee8881d5330c103e6341c0291bd754a67ac367097cb31578ed87701" ;;
+          aarch64|arm64) P=linux-aarch64; S_enact="2d48b5d3d4a5ceaed99ffb3a76511e406d38e18614d45b24954f2809c56688aa"; S_enve="3ba0c1e55a67866dee484db5bfe0631db509b0284b11043463a5aab51f47f07f"; S_loader="eec10a9aeeba79a401dc6fae9e3c7a3e8d5bded8fa6a92d215a481d8c0a65563" ;;
+          *) P=linux-x86_64; S_enact="4e12a7fa6184e69c3f55a20fb7488b48ae68a286d56244dd2afe9dd03371ae3a"; S_enve="4d2e6ffb38b7a1e6020c2e9baf58daa116870d2c69083a5213045c36a727b7ed"; S_loader="e52501acbee8881d5330c103e6341c0291bd754a67ac367097cb31578ed87701" ;;
         esac
-        tag="enact-bin-19b51c1f06a04a98-cb-e21ae1a1dc65"
+        tag="enact-bin-b15a0bed519f6e1c-cb-e21ae1a1dc65"
         base="https://github.com/tonky/grafana/releases/download/$tag"
         dest="${ENACT_BINARIES_DIR:?}/$P"
         mkdir -p "$dest"
@@ -2882,61 +2825,25 @@ jobs:
           done < "$files_tmp"
         fi
         probe_r2_pointer() {
-          _scope="$1"
-          _ver="$2"
-          [ -n "${ENACT_CACHE_PUBLIC_URL:-}" ] && [ -n "${GITHUB_REPOSITORY:-}" ] || {
-            echo "R2 pointer probe: missing_config for ${_scope}; failing open to warm"
-            return 1
-          }
-          _os="$(uname -s | tr '[:upper:]' '[:lower:]')"
-          case "${3:-false}" in
-            true)
-              _os_arch="${_os}"
-              ;;
-            rust)
-              case "$(uname -m)" in
-                x86_64|amd64) _arch="x86_64" ;;
-                aarch64|arm64) _arch="aarch64" ;;
-                *) _arch="$(uname -m)" ;;
-              esac
-              _os_arch="${_os}-${_arch}"
-              ;;
-            *)
-              case "$(uname -m)" in
-                x86_64|amd64) _arch="x64" ;;
-                aarch64|arm64) _arch="arm64" ;;
-                *) _arch="$(uname -m)" ;;
-              esac
-              _os_arch="${_os}-${_arch}"
-              ;;
-          esac
-          _base="${ENACT_CACHE_PUBLIC_URL%/}/cache-pack/v1/${GITHUB_REPOSITORY}/${_scope}/${_os_arch}"
-          if [ -n "$_ver" ]; then
-            _base="${_base}/${_ver}"
+          _sc="$1"; _v="$2"; _m="${3:-node}"
+          [ "$_m" = true ] && _m=arch-independent; [ "$_m" = false ] && _m=node
+          if command -v enact >/dev/null 2>&1; then
+            set -- --scope "$_sc" --arch-mode "$_m"
+            [ -n "$_v" ] && set -- "$@" --version "$_v"
+            [ -n "${ENACT_WARM_WORKFLOW:-}" ] && set -- "$@" --workflow "$ENACT_WARM_WORKFLOW"
+            enact ci cache-pack probe "$@"; return $?
           fi
-          _ptr_tmp="$(mktemp)"
-          _code="$(curl -sS -o "$_ptr_tmp" -w '%{http_code}' --max-time 10 "${_base}/pointers/protected.json" 2>/dev/null || echo 000)"
-          if [ "$_code" = "200" ]; then
-            if [ -n "${ENACT_WARM_WORKFLOW:-}" ]; then
-              _wf="$(jq -r '.provenance.workflow // empty' "$_ptr_tmp" 2>/dev/null || true)"
-              if [ "$_wf" != "$ENACT_WARM_WORKFLOW" ]; then
-                rm -f "$_ptr_tmp"
-                echo "R2 pointer probe: status=200 (provenance_mismatch: workflow=${_wf:-<none>} != ${ENACT_WARM_WORKFLOW}) for ${_scope}; forcing warm"
-                return 1
-              fi
-            fi
-            rm -f "$_ptr_tmp"
-            echo "R2 pointer probe: status=200 (pointer_present) for ${_scope}"
-            return 0
-          elif [ "$_code" = "404" ]; then
-            rm -f "$_ptr_tmp"
-            echo "R2 pointer probe: status=404 (pointer_missing) for ${_scope}; forcing warm"
-            return 1
-          else
-            rm -f "$_ptr_tmp"
-            echo "R2 pointer probe: status=${_code} (transient_error) for ${_scope}; failing open to warm"
-            return 1
+          [ -n "${ENACT_CACHE_PUBLIC_URL:-}" ] && [ -n "${GITHUB_REPOSITORY:-}" ] || { echo "R2 pointer probe: transient_error (missing_config) for $_sc"; return 1; }
+          _os=$(uname -s | tr '[:upper:]' '[:lower:]'); _a=$(uname -m)
+          case "$_m:$_a" in arch-independent:*) _oa="$_os";; rust:x86_64|rust:amd64) _oa="$_os-x86_64";; rust:aarch64|rust:arm64) _oa="$_os-aarch64";; *:x86_64|*:amd64) _oa="$_os-x64";; *:aarch64|*:arm64) _oa="$_os-arm64";; *) _oa="$_os-$_a";; esac
+          _u="${ENACT_CACHE_PUBLIC_URL%/}/cache-pack/v1/${GITHUB_REPOSITORY}/${_sc}/${_oa}${_v:+/$_v}/pointers/protected.json"
+          _t=$(mktemp); _c=$(curl -sS -o "$_t" -w '%{http_code}' --max-time 10 "$_u" 2>/dev/null || echo 000)
+          if [ "$_c" = 200 ]; then
+            _wf=$(jq -r '.provenance.workflow // empty' "$_t" 2>/dev/null || true); rm -f "$_t"
+            [ -z "${ENACT_WARM_WORKFLOW:-}" ] || [ "$_wf" = "$ENACT_WARM_WORKFLOW" ] && { echo "R2 pointer probe: fresh ($_sc)"; return 0; }
+            echo "R2 pointer probe: present_refused (provenance_mismatch) for $_sc"; return 1
           fi
+          rm -f "$_t"; [ "$_c" = 404 ] && echo "R2 pointer probe: missing ($_sc)" || echo "R2 pointer probe: transient_error (http=$_c) for $_sc"; return 1
         }
         if [ "$node" = "false" ] && [ -n "${ENACT_WARM_NODE_PACK_SCOPE:-}" ]; then
           if ! probe_r2_pointer "$ENACT_WARM_NODE_PACK_SCOPE" "${ENACT_WARM_NODE_PACK_VERSION:-}"; then
@@ -3798,10 +3705,10 @@ jobs:
       run: |
         set -euo pipefail
         case "$(uname -m)" in
-          aarch64|arm64) P=linux-aarch64; S_enact="38a1efdc706be2022aa6291db35ea8a5cbbb28546170e971cbce4b9ea663577e"; S_enve="3ba0c1e55a67866dee484db5bfe0631db509b0284b11043463a5aab51f47f07f"; S_loader="eec10a9aeeba79a401dc6fae9e3c7a3e8d5bded8fa6a92d215a481d8c0a65563" ;;
-          *) P=linux-x86_64; S_enact="845881f408777f533480f5e2688e6d0f6d8f8bb0fb0be7b10c83a6bb570d858c"; S_enve="4d2e6ffb38b7a1e6020c2e9baf58daa116870d2c69083a5213045c36a727b7ed"; S_loader="e52501acbee8881d5330c103e6341c0291bd754a67ac367097cb31578ed87701" ;;
+          aarch64|arm64) P=linux-aarch64; S_enact="2d48b5d3d4a5ceaed99ffb3a76511e406d38e18614d45b24954f2809c56688aa"; S_enve="3ba0c1e55a67866dee484db5bfe0631db509b0284b11043463a5aab51f47f07f"; S_loader="eec10a9aeeba79a401dc6fae9e3c7a3e8d5bded8fa6a92d215a481d8c0a65563" ;;
+          *) P=linux-x86_64; S_enact="4e12a7fa6184e69c3f55a20fb7488b48ae68a286d56244dd2afe9dd03371ae3a"; S_enve="4d2e6ffb38b7a1e6020c2e9baf58daa116870d2c69083a5213045c36a727b7ed"; S_loader="e52501acbee8881d5330c103e6341c0291bd754a67ac367097cb31578ed87701" ;;
         esac
-        tag="enact-bin-19b51c1f06a04a98-cb-e21ae1a1dc65"
+        tag="enact-bin-b15a0bed519f6e1c-cb-e21ae1a1dc65"
         base="https://github.com/tonky/grafana/releases/download/$tag"
         dest="${ENACT_BINARIES_DIR:?}/$P"
         mkdir -p "$dest"
@@ -4092,10 +3999,10 @@ jobs:
       run: |
         set -euo pipefail
         case "$(uname -m)" in
-          aarch64|arm64) P=linux-aarch64; S_enact="38a1efdc706be2022aa6291db35ea8a5cbbb28546170e971cbce4b9ea663577e"; S_enve="3ba0c1e55a67866dee484db5bfe0631db509b0284b11043463a5aab51f47f07f"; S_loader="eec10a9aeeba79a401dc6fae9e3c7a3e8d5bded8fa6a92d215a481d8c0a65563" ;;
-          *) P=linux-x86_64; S_enact="845881f408777f533480f5e2688e6d0f6d8f8bb0fb0be7b10c83a6bb570d858c"; S_enve="4d2e6ffb38b7a1e6020c2e9baf58daa116870d2c69083a5213045c36a727b7ed"; S_loader="e52501acbee8881d5330c103e6341c0291bd754a67ac367097cb31578ed87701" ;;
+          aarch64|arm64) P=linux-aarch64; S_enact="2d48b5d3d4a5ceaed99ffb3a76511e406d38e18614d45b24954f2809c56688aa"; S_enve="3ba0c1e55a67866dee484db5bfe0631db509b0284b11043463a5aab51f47f07f"; S_loader="eec10a9aeeba79a401dc6fae9e3c7a3e8d5bded8fa6a92d215a481d8c0a65563" ;;
+          *) P=linux-x86_64; S_enact="4e12a7fa6184e69c3f55a20fb7488b48ae68a286d56244dd2afe9dd03371ae3a"; S_enve="4d2e6ffb38b7a1e6020c2e9baf58daa116870d2c69083a5213045c36a727b7ed"; S_loader="e52501acbee8881d5330c103e6341c0291bd754a67ac367097cb31578ed87701" ;;
         esac
-        tag="enact-bin-19b51c1f06a04a98-cb-e21ae1a1dc65"
+        tag="enact-bin-b15a0bed519f6e1c-cb-e21ae1a1dc65"
         base="https://github.com/tonky/grafana/releases/download/$tag"
         dest="${ENACT_BINARIES_DIR:?}/$P"
         mkdir -p "$dest"
