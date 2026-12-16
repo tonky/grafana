@@ -120,7 +120,7 @@ def verify_and_extract_deltas(
         size = int(art.get("size_in_bytes") or 0)
         if art.get("expired"):
             raise ValueError(f"expired artifact {art_name} ({art_id}) refused")
-        if size <= 0 or size > 32 * 1024 * 1024:
+        if size <= 0 or size > 128 * 1024 * 1024:
             raise ValueError(f"artifact {art_name} ({art_id}) size {size} out of bounds")
         if art_name not in passing_jobs:
             raise ValueError(
