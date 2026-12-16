@@ -119,7 +119,10 @@ import "time"
 	host:              *false | bool
 	optional:          *false | bool
 	arch_independent?: bool | *false
-	name?:             string
+	// Opt-in streaming R2 directory packfile cache (`enact ci cache-pack`).
+	cache_pack?:          bool | *false
+	cache_pack_symlinks?: "none" | "relative-within-root"
+	name?:                string
 	// Failure retention is opt-in and requires a complete-publication verifier.
 	save: *{when: "success"} | {
 		when: "validated_failure"
@@ -169,6 +172,8 @@ import "time"
 		services?: [...string & =~"^[A-Za-z0-9][A-Za-z0-9._-]*$"]
 		// Declared cache IDs to restore read-only before running `seed.command`
 		restore_caches?: [...string & =~"[^[:space:]]"]
+		// Optional enve.cue path for component-scoped dependency pull and seed execution
+		environment_file?: string & =~"[^[:space:]]"
 	}
 }
 
