@@ -3,7 +3,7 @@
     "aarch64-darwin": {
       "binding": {
         "environment_sha256": "e88c16da292d6972af458733038543c0c0f5c593afcf4c6b1419c28cabbad3b1",
-        "inventory_sha256": "146261eddad7049faa8e1f6ba5b95a8dfaf1d7abe323a6637def852d3a066434",
+        "inventory_sha256": "e153942d9f701f4f5fc92a6feea04e68bd0ddc6a159c6e1f057c18b80279749a",
         "profile": null,
         "version": 2
       },
@@ -412,7 +412,11 @@
           ]
         },
         {
-          "hash_name": "8x8pg47rimy4mjk10jhi4zmab0890wqn-postgresql-with-pgvector-17"
+          "hash_name": "8x8pg47rimy4mjk10jhi4zmab0890wqn-postgresql-with-pgvector-17",
+          "references": [
+            "377v6451p425mp7ns8zfagl35pcfr68s-pgvector-0.8.7",
+            "49clcn9sh3nkb47bxqllzrhwh89v95q7-postgresql-17.11"
+          ]
         },
         {
           "hash_name": "8z7gv889g2cxbvmwcibdzvmikllc51qv-clang-wrapper-21.1.8",
@@ -2121,7 +2125,7 @@
     "aarch64-linux": {
       "binding": {
         "environment_sha256": "e88c16da292d6972af458733038543c0c0f5c593afcf4c6b1419c28cabbad3b1",
-        "inventory_sha256": "461ed4ceb8a21b98df4086039c2082ccece2f243ade3ad8817e48926f5c18405",
+        "inventory_sha256": "4d278a89ea9f988d03b8437f283d035c310f4272e71b9ac85c36bac650f166e1",
         "profile": null,
         "version": 2
       },
@@ -2481,7 +2485,11 @@
           ]
         },
         {
-          "hash_name": "ai04qgyljj7dvy8qynhc2jjc4i52bqkl-postgresql-with-pgvector-17"
+          "hash_name": "ai04qgyljj7dvy8qynhc2jjc4i52bqkl-postgresql-with-pgvector-17",
+          "references": [
+            "2rs7i7bnykchjvh7dn7x748xq6x31ci5-pgvector-0.8.7",
+            "30hi5ip6ia5rlv2zmh8i9xd6hgwynkjh-postgresql-17.11"
+          ]
         },
         {
           "hash_name": "brnhnyb8lq3sfkdsdq10i5w85b120imz-bash-interactive-5.3p20",
@@ -4131,7 +4139,7 @@
     "x86_64-linux": {
       "binding": {
         "environment_sha256": "e88c16da292d6972af458733038543c0c0f5c593afcf4c6b1419c28cabbad3b1",
-        "inventory_sha256": "2559c5e923c28132bf8790106cdfc745394377009e5f2dfe2981b60168ab8829",
+        "inventory_sha256": "5d6f9a4f189b3a43f71baaaae616e9d4d1b0e4164a7320e4c6383d9777d34aa6",
         "profile": null,
         "version": 2
       },
@@ -4329,7 +4337,11 @@
           ]
         },
         {
-          "hash_name": "6irqz4c18rsbwvn4ybpc62qxiny1jmwh-postgresql-with-pgvector-17"
+          "hash_name": "6irqz4c18rsbwvn4ybpc62qxiny1jmwh-postgresql-with-pgvector-17",
+          "references": [
+            "nc73390m4wghklbssya65zb6lfr18adj-pgvector-0.8.7",
+            "vync24csmxy5saql5ah77vkn59yg2x5h-postgresql-17.11"
+          ]
         },
         {
           "hash_name": "7a2cjhcgzyym5zaz6m4fksw47qvm150w-gcc-16.2.0-lib",

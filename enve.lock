@@ -3,7 +3,7 @@
     "aarch64-darwin": {
       "binding": {
         "environment_sha256": "b954054bc81e5ef5c0b32ae58c18b971568e1f254ac8d7b8dc3590c5638a949b",
-        "inventory_sha256": "9ee5519a18a025529830843301af3ea0f0c5399f003be54bd07be5d54bf6f1e3",
+        "inventory_sha256": "12bab4608a4567c1b5706c7d9435a85ad184b807f4a599a5271f80434c173519",
         "profile": null,
         "version": 2
       },
@@ -433,7 +433,8 @@
           ]
         },
         {
-          "hash_name": "6pxxygkbshrw5jyllp0wm3x5a4l3n0iv-pnpm-12.15.0"
+          "hash_name": "6pxxygkbshrw5jyllp0wm3x5a4l3n0iv-pnpm-12.15.0",
+          "references": []
         },
         {
           "hash_name": "6q0ch426vjf3pfhy67y876p24yf100kz-perl5.42.3-FCGI-ProcManager-0.28",
@@ -558,7 +559,11 @@
           ]
         },
         {
-          "hash_name": "8x8pg47rimy4mjk10jhi4zmab0890wqn-postgresql-with-pgvector-17"
+          "hash_name": "8x8pg47rimy4mjk10jhi4zmab0890wqn-postgresql-with-pgvector-17",
+          "references": [
+            "377v6451p425mp7ns8zfagl35pcfr68s-pgvector-0.8.7",
+            "49clcn9sh3nkb47bxqllzrhwh89v95q7-postgresql-17.11"
+          ]
         },
         {
           "hash_name": "8z7gv889g2cxbvmwcibdzvmikllc51qv-clang-wrapper-21.1.8",
@@ -1654,7 +1659,8 @@
           ]
         },
         {
-          "hash_name": "zjkck85kpyd0gj1pkzwzw9blhyx5nnnk-playwright-browsers-1.64.1"
+          "hash_name": "zjkck85kpyd0gj1pkzwzw9blhyx5nnnk-playwright-browsers-1.64.1",
+          "references": []
         },
         {
           "hash_name": "znv86xpn7cav9xpmngpaanwwk8c3izqn-perl5.42.3-IO-Socket-SSL-2.083",
@@ -2823,7 +2829,7 @@
     "aarch64-linux": {
       "binding": {
         "environment_sha256": "b954054bc81e5ef5c0b32ae58c18b971568e1f254ac8d7b8dc3590c5638a949b",
-        "inventory_sha256": "9afa27b001556daf39dce869cc0e4b88f0d20ada9ee97d2cbb8660052783814e",
+        "inventory_sha256": "6bf26d99731806e824192f47ef3d08854cf79ef847815b0e7eb911558034c428",
         "profile": null,
         "version": 2
       },
@@ -3144,7 +3150,31 @@
           ]
         },
         {
-          "hash_name": "3di0b0pazj2bsar8w0hjk67q727zf1jm-playwright-browsers-1.64.1"
+          "hash_name": "3di0b0pazj2bsar8w0hjk67q727zf1jm-playwright-browsers-1.64.1",
+          "references": [
+            "0k3kng2rr1adpbf8arpx2fwijvkwj7gi-at-spi2-core-2.60.6",
+            "0pccgl1hspv34592bhh88b6618090fsr-systemd-minimal-libs-262",
+            "436wszxjxx193gfpj2swpqzx0fhxlk4a-libxkbcommon-1.13.2",
+            "57a353ppmcwm9l6r3r3z5kjbdwrmhhlj-dbus-1.16.2-lib",
+            "9drcxizh69156rz75arx94jk4qsr0djn-alsa-lib-1.2.16.1",
+            "avan613krswz2a74fy43ilc0498ir99h-libxext-1.3.7",
+            "blbxb64vkcwrrhvd5gvyb00p5l9qdbzr-libxcomposite-0.4.7",
+            "c1h1q4h9bfmb5d0w342qwjmhw8cxkxzc-gcc-16.2.0-libgcc",
+            "dh3wwkih3n12rwx026qarmv2f85733vg-noto-fonts-color-emoji-2.051",
+            "jirvs16bd53a8i2xz54q8jhlkv1ya32i-nspr-4.40",
+            "jq6ir7kjvz0amnhj1xspsb9hxl91ffic-libxdamage-1.1.7",
+            "l8xpwwa62pxa48ng6bzv18qwskp8ln7s-expat-2.9.0",
+            "mww6mnkyqd2czy5fr96dmid9jswp967x-libxrandr-1.5.5",
+            "n40nvc716hibm9mf0v1pzlwm7mk4ziyr-mesa-libgbm-26.1.3",
+            "nhphqkv18x8fpf3flz0bsm1h554pawn7-glibc-2.44-57",
+            "nnds8i3p28i492w5dg146wc46snlrixk-libx11-1.8.14",
+            "pm6r5y15ip4bp0xqm1nb780zd1sizxkb-dejavu-fonts-2.37",
+            "q0gs421161nl12h2b7qa770d0i203b6r-nss-3.112.5",
+            "rnyizbn322pm08wy8j4afr63k59cxww0-libxcb-1.17.0",
+            "sni0rr5c7q7l9kxhkal5wvr1xcdmsfxg-glib-2.88.3",
+            "x5ppkhjf0ka8wcjqzcglvwws4dx3az4f-libxfixes-6.0.2",
+            "yggih4x107bxf2vl162yxy1ypm9jhhwm-liberation-fonts-2.1.5"
+          ]
         },
         {
           "hash_name": "3g2mlwyf1wkiwkjcv86hi9j9d73r9xz9-pcre2-10.49",
@@ -3272,7 +3302,8 @@
           ]
         },
         {
-          "hash_name": "4vl895s5ynpq7vj9w4pdj1fir6fzrp1i-pnpm-12.15.0"
+          "hash_name": "4vl895s5ynpq7vj9w4pdj1fir6fzrp1i-pnpm-12.15.0",
+          "references": []
         },
         {
           "hash_name": "537vb3z09ap7v0jgwacrv7mrq2c1y7z9-libxi-1.8.4",
@@ -3667,7 +3698,11 @@
           ]
         },
         {
-          "hash_name": "ai04qgyljj7dvy8qynhc2jjc4i52bqkl-postgresql-with-pgvector-17"
+          "hash_name": "ai04qgyljj7dvy8qynhc2jjc4i52bqkl-postgresql-with-pgvector-17",
+          "references": [
+            "2rs7i7bnykchjvh7dn7x748xq6x31ci5-pgvector-0.8.7",
+            "30hi5ip6ia5rlv2zmh8i9xd6hgwynkjh-postgresql-17.11"
+          ]
         },
         {
           "hash_name": "avan613krswz2a74fy43ilc0498ir99h-libxext-1.3.7",
@@ -7247,7 +7282,7 @@
     "x86_64-linux": {
       "binding": {
         "environment_sha256": "b954054bc81e5ef5c0b32ae58c18b971568e1f254ac8d7b8dc3590c5638a949b",
-        "inventory_sha256": "ff3bede6b644456912ed94d0e9d33fe9c505f54d7a13fde8bb37e774cb3400ea",
+        "inventory_sha256": "796fe223de49a0dbe45f57673d37b6e418df6432fda8d7ae53808f07ed376410",
         "profile": null,
         "version": 2
       },
@@ -7719,7 +7754,11 @@
           ]
         },
         {
-          "hash_name": "6irqz4c18rsbwvn4ybpc62qxiny1jmwh-postgresql-with-pgvector-17"
+          "hash_name": "6irqz4c18rsbwvn4ybpc62qxiny1jmwh-postgresql-with-pgvector-17",
+          "references": [
+            "nc73390m4wghklbssya65zb6lfr18adj-pgvector-0.8.7",
+            "vync24csmxy5saql5ah77vkn59yg2x5h-postgresql-17.11"
+          ]
         },
         {
           "hash_name": "6xqfv5lvb42x59imw1dwqy3wmwpws7hl-lief-1.0.0",
@@ -7967,7 +8006,8 @@
           ]
         },
         {
-          "hash_name": "9zrs57hrmqgk8d536xdw57r9cfhdh9kz-pnpm-12.15.0"
+          "hash_name": "9zrs57hrmqgk8d536xdw57r9cfhdh9kz-pnpm-12.15.0",
+          "references": []
         },
         {
           "hash_name": "a4g87k8a55dj4pp8g03wjy04aighrfa4-libxcomposite-0.4.7",
@@ -9721,7 +9761,31 @@
           ]
         },
         {
-          "hash_name": "zpp7i94s575k5pmfbmp8y16c29s3rd9n-playwright-browsers-1.64.1"
+          "hash_name": "zpp7i94s575k5pmfbmp8y16c29s3rd9n-playwright-browsers-1.64.1",
+          "references": [
+            "0c701ppqas1m3ldi0l7yzgbjqzc4i0xa-libxext-1.3.7",
+            "1ai5h17z7mr1ls781ijikg32bsmhm8qp-noto-fonts-color-emoji-2.051",
+            "3sj8msrsym648f35mk3gb3pp385hhk8r-gcc-16.2.0-libgcc",
+            "4kj51k0kzrbwx5m4h3fpjkkl5wc2gdbd-alsa-lib-1.2.16.1",
+            "7rx5im6jbgyfhrl0lc0kyxd9yf14rdxc-expat-2.9.0",
+            "a4g87k8a55dj4pp8g03wjy04aighrfa4-libxcomposite-0.4.7",
+            "a5diwsvrwyx715bb1i8hgbji0wyinpsc-nss-3.112.5",
+            "b1l7xgbsd30sxxyg4ky013j2y4m4xrww-mesa-libgbm-26.1.3",
+            "cgzr5afjdbx30j7g44z2h92i8h3828k2-systemd-minimal-libs-262",
+            "d5dsf0h0r0fpi48rgvi7hmnac3mzj2s8-libxcb-1.17.0",
+            "d6ygipmny4pw7h61b255yafbnvqjbmnx-libx11-1.8.14",
+            "ddqbzpn77xmi900rj1a7wy8b5lbwm4ay-glib-2.88.3",
+            "f071zdsvhigzjm4c4xk4chvpfmkl0cvd-at-spi2-core-2.60.6",
+            "mp9krn4yrm1hwh657y1aa2jv0x97fbin-libxkbcommon-1.13.2",
+            "mz1hvwkd5i24d93ihpdczqhn65mik69d-dejavu-fonts-2.37",
+            "nmazql7qnldjj5bwaldiyaw2hgbz7aha-libxfixes-6.0.2",
+            "pqyiidz5mi73wv5f91d48s9plcqyj5bz-glibc-2.44-57",
+            "rn85i5gfri2zsalrvbcihqbb4g84sbsq-libxrandr-1.5.5",
+            "szyh5qg39v1cm1a13lwzqxgdwp0vaprv-liberation-fonts-2.1.5",
+            "wbikdcgx3q49lbvlcgscg0bb8xdkaiz7-nspr-4.40",
+            "x0mrv10p8wk6h8znq6fkn6rgkgdwbgr3-libxdamage-1.1.7",
+            "xj28m1zm1qn3a0zjlvwcz0v4jlg0csi8-dbus-1.16.2-lib"
+          ]
         },
         {
           "hash_name": "zrr9acf2m60fkzdhrk434wf69sfgavl6-util-linux-minimal-2.42.4-swap",
