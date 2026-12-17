@@ -52,10 +52,7 @@ module.exports = async (paths) => {
   if (!wantedFiles) {
     return { filtered: candidatePaths.map((test) => ({ test })) };
   }
-  const allLabels = new Set([
-    ...wantedFiles.values(),
-    ...wantedDirs.map((d) => d.label),
-  ]);
+  const allLabels = new Set([...wantedFiles.values(), ...wantedDirs.map((d) => d.label)]);
   const matchedLabels = new Set();
   const matchedPaths = new Set();
 
@@ -118,8 +115,6 @@ module.exports = async (paths) => {
   if (unmatched.length > 0) {
     throw new Error(`JEST_TARGETS_FILE target(s) matched no Jest test suite: ${unmatched.join(', ')}`);
   }
-  const filtered = candidatePaths
-    .filter((p) => matchedPaths.has(p))
-    .map((test) => ({ test }));
+  const filtered = candidatePaths.filter((p) => matchedPaths.has(p)).map((test) => ({ test }));
   return { filtered };
 };

@@ -42,9 +42,7 @@ const resolvedProjects = baseDefaultConfig.projects?.map((project) => {
   }
 
   const existingArgs = baseUse?.launchOptions?.args ?? baseDefaultConfig.use?.launchOptions?.args ?? [];
-  const launchArgs = existingArgs.includes(blockGrafanaComArg)
-    ? existingArgs
-    : [...existingArgs, blockGrafanaComArg];
+  const launchArgs = existingArgs.includes(blockGrafanaComArg) ? existingArgs : [...existingArgs, blockGrafanaComArg];
 
   return {
     ...project,
