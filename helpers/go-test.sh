@@ -4,8 +4,9 @@
 #
 #   helpers/go-test.sh <base|backend|integration> <shard index> <shard total> [target...]
 #
-# Targets are import paths (go-packages.sh selects them) or changed _test.go files, which
-# stand for their package; enact has already split them across the shards. With none (a
+# Targets are import paths (go-packages.sh selects them), changed _test.go files, which
+# stand for their package, or single tests: `<dir>::<Test>`, or `<file>_test.go::<Test>` when
+# enact splits a slow file. enact has already split them across the shards. With none (a
 # whole-suite run) this shard takes its share of every package of the suite.
 #
 # integration runs `-run ^TestIntegration` against GRAFANA_TEST_DB (sqlite by default). The
@@ -96,7 +97,7 @@ fi
 module="$(awk '$1 == "module" {print $2; exit}' go.mod)"
 packages=()
 # Packages a target names whole (an import path, a _test.go file): they run every test. A
-# package named only through `<dir>::<Test>` targets runs those tests alone.
+# package named only through `<dir>::<Test>` or `<file>::<Test>` targets runs those tests alone.
 whole=()
 declare -A pkg_tests=()
 has_named=0
@@ -107,6 +108,7 @@ if [[ $# -gt 0 ]]; then
             *::*)
                 dir="${target%%::*}"
                 dir="${dir#./}"
+                [[ "${dir}" == *_test.go ]] && dir="$(dirname "${dir}")"
                 [[ "${dir}" == "." || -z "${dir}" ]] && pkg="${module}" || pkg="${module}/${dir}"
                 packages+=("${pkg}")
                 tname="${target#*::}"
