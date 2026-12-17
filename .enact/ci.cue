@@ -42,6 +42,9 @@ pipeline: schema.#Pipeline & {
 		// raises per-shard trace budget from 20s -> 120s so aged integration-sqlite targets heal ~100-200/PR
 		// (inherited by postgres/mysql via footprints_from) while keeping sqlite well off critical path.
 		ENACT_TRACE_BUDGET_SECS:  "120"
+		// Building a package, `go` reads the test files of the packages it imports. Record
+		// those apart from real reads: a change to such a file's body doesn't rerun its tests.
+		ENACT_GO_DRIVER_DISCOVERY: "1"
 	}
 	workspace_scope: {
 		include: [".enact", "cue.mod", "enve.cue", "enve.lock", "helpers"]

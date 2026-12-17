@@ -533,9 +533,18 @@ pipeline: {
 				_lock: "grafana-go-checkout"
 				_more: [
 					(goWorkspaceVerify & {_include: [for m in baseModules {"\(m)/go.{mod,sum}"}], _lock: "grafana-go-checkout"}).out,
-					{name: "k8s-codegen", command: "helpers/k8s-codegen.sh --common", filter: {include: ["pkg/apimachinery/apis/**", "pkg/apimachinery/generated/**"], on_empty: "skip"}, lock: "grafana-go-checkout", timeout: "10m"},
 				]
 			}).out
+			// Apart from lint: it deletes and recreates files that lint and tests read.
+			jobs: codegen: {
+				direct:          true
+				pr_pass_reuse:   true
+				writes_checkout: true
+				resources: {cpus: 2, memory_mb: 2048}
+				tasks: [
+					{name: "k8s-codegen", command: "helpers/k8s-codegen.sh --common", filter: {include: ["pkg/apimachinery/apis/**", "pkg/apimachinery/generated/**"], on_empty: "skip"}, lock: "grafana-go-checkout", timeout: "10m"},
+				]
+			}
 			jobs: test: {pr_pass_reuse: true, tasks: [{command: "helpers/go-test.sh base {shard_index} {shard_total} @{targets_file}", timeout: "30m"}]}
 			target_scope: {
 				fallback:           "none"
@@ -567,7 +576,9 @@ pipeline: {
 			jobs: codegen: {
 				direct:        true
 				pr_pass_reuse: true
-				resources:     {cpus: 3, memory_mb: 7168}
+				// Generators delete and recreate tracked files that lint and type checks read.
+				writes_checkout: true
+				resources: {cpus: 3, memory_mb: 7168}
 				tasks: [
 					(goWorkspaceVerify & {_include: ["{pkg,apps}/**/go.{mod,sum}"], _lock: "grafana-go-checkout"}).out,
 					{name: "wire", command: "make gen-go && git diff --exit-code -- pkg/server/wire_gen.go pkg/server/bootstrap/wire/", filter: {include: ["pkg/build/wire/**", "pkg/server/**", "pkg/services/**", "pkg/api/**"], exclude: ["**/*_test.go"], on_empty: "skip"}, lock: "grafana-go-checkout", timeout: "10m"},
@@ -1008,7 +1019,7 @@ pipeline: {
 			]
 			depends_on: ["js-root", "@grafana/openapi", "@grafana/api-clients", "frontend"]
 			jobs: codegen: {
-				direct: true, pr_pass_reuse: true, resources: {cpus: 2, memory_mb: 3072}
+				direct: true, pr_pass_reuse: true, writes_checkout: true, resources: {cpus: 2, memory_mb: 3072}
 				tasks: [
 					{name: "openapi", command: "pnpm -C packages/grafana-openapi run process-specs && git diff --exit-code -- packages/grafana-openapi/src/api packages/grafana-openapi/src/apis", filter: {include: ["public/openapi3.json", "packages/grafana-openapi/src/**"], exclude: ["**/*.{test,spec}.{ts,tsx}"], on_empty: "skip"}, lock: "grafana-js-checkout", timeout: "5m"},
 					{name: "api-clients", command: "pnpm run generate-apis && git diff --exit-code -- packages/grafana-api-clients/src/clients/rtkq packages/grafana-openapi/src", filter: {include: ["public/openapi3.json", "packages/grafana-openapi/src/apis/**", "packages/grafana-api-clients/src/scripts/**", "packages/grafana-api-clients/src/clients/rtkq/**"], exclude: ["**/*.{test,spec}.{ts,tsx}"], on_empty: "skip"}, lock: "grafana-js-checkout", timeout: "5m"},
@@ -1028,7 +1039,7 @@ pipeline: {
 			]
 			depends_on: ["js-root", "@grafana/data", "frontend"]
 			jobs: codegen: {
-				direct: true, pr_pass_reuse: true, resources: {cpus: 2, memory_mb: 2048}
+				direct: true, pr_pass_reuse: true, writes_checkout: true, resources: {cpus: 2, memory_mb: 2048}
 				tasks: [
 					(themesVerify & {_include: ["scripts/cli/generateSassVariableFiles.ts", "scripts/cli/themeTemplates/**", "packages/grafana-data/src/themes/**", "packages/grafana-data/scripts/generateSchema.ts", "public/sass/**"], _lock: "grafana-js-checkout"}).out,
 				]

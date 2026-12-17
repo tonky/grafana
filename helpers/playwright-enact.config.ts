@@ -62,6 +62,10 @@ const resolvedProjects = baseDefaultConfig.projects?.map((project) => {
 
 export default {
   ...baseDefaultConfig,
+  // Upstream traces every test (`retain-on-failure`) and throws the traces of passing ones
+  // away. With two workers on four CPUs that pushes long tests past their 30 s limit, so
+  // only a retry is traced; a failure still keeps its screenshot and error context.
+  use: { ...baseDefaultConfig.use, trace: 'on-first-retry' as const },
   testDir: resolveFromRoot(baseDefaultConfig.testDir),
   reporter: resolvedReporters,
   projects: resolvedProjects,

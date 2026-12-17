@@ -124,6 +124,10 @@ package schema
 	// on undeclared side-effects from upstream components' jobs in the same stage.
 	// Defaults to false (preserves strict `component.depends_on` serialization).
 	parallel_safe?: bool
+	// The job rewrites files of its checkout that other jobs may read (a code generator
+	// deleting and recreating tracked files): while it runs, no other job of the run does in
+	// that checkout. Changes neither ordering (`needs`, `depends_on`) nor any cache key.
+	writes_checkout?: bool
 	// Whether this job restores, prunes, and saves its component's Cargo target cache
 	// (`cargo-target`). Unset: automatically skipped for format-only jobs (`cargo fmt` /
 	// `rustfmt`) and enabled for all other jobs in a Rust component. Set `false` to opt a
