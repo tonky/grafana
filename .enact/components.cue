@@ -266,7 +266,7 @@ let tscJob = {
 	pr_pass_reuse: true
 	parallel_safe: true
 	resources:     {cpus: 2, memory_mb: _mem_mb}
-	tasks:         [{command: _command, timeout: "20m"}]
+	tasks:         [{command: _command, filter: {exclude: ["**/*.md"], on_empty: "skip"}, timeout: "20m"}]
 }
 
 let packages = {
@@ -576,6 +576,7 @@ pipeline: {
 						command: "make fix-cue && git diff --exit-code -- '**/*.cue' && CODEGEN_VERIFY=1 make gen-cue && git diff --exit-code -- apps/dashboard/pkg/apis/dashboard/ && CODEGEN_VERIFY=1 make gen-jsonnet && git diff --exit-code -- devenv/ && CODEGEN_VERIFY=1 make gen-app-manifests-unistore"
 						filter: {
 							include: ["kinds/**", "pkg/codegen/**", "pkg/kindsys/**", "pkg/plugins/codegen/**", "public/app/plugins/gen.go", "public/app/plugins/**/plugin.json", "apps/**/*.cue", "devenv/jsonnet/**", "devenv/dev-dashboards/**", "pkg/storage/unified/resource/**"]
+							exclude: ["**/*_test.go"]
 							on_empty: "skip"
 						}
 						lock:    "grafana-go-checkout"
@@ -809,7 +810,7 @@ pipeline: {
 			jobs: typecheck: {
 				direct: true, pr_pass_reuse: true, parallel_safe: true, resources: {cpus: 4, memory_mb: 8192}
 				tasks: [
-					{command: "helpers/frontend-typecheck.sh", timeout: "30m"},
+					{command: "helpers/frontend-typecheck.sh", filter: {exclude: ["**/*.md"], on_empty: "skip"}, timeout: "30m"},
 					{name: "typecheck:smoke", command: "pnpm run typecheck:smoke", filter: {include: ["public/app/core/journeys/__smoke__/**/*.ts", "public/app/core/journeys/*.smoke.ts"], on_empty: "skip"}, timeout: "5m"},
 				]
 			}
