@@ -181,8 +181,10 @@ _playwrightLibraries: {
 	"libxml2.so.2": "libxml2_13"
 }
 
-// The nixpkgs attribute of a _playwrightLibraries package that is not a top-level attribute.
+// The nixpkgs attribute of a _playwrightLibraries package that is not a top-level attribute,
+// or needs a specific runtime output (`gcc-unwrapped.lib` instead of the ~294 MB compiler `out`).
 _playwrightAttrs: {
+	"gcc-unwrapped":    "gcc-unwrapped.lib"
 	"gstreamer":        "gst_all_1.gstreamer"
 	"gst-plugins-base": "gst_all_1.gst-plugins-base"
 	"gst-plugins-good": "gst_all_1.gst-plugins-good"

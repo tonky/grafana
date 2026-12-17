@@ -97,7 +97,7 @@ on:
 permissions:
   contents: read
 concurrency:
-  group: ${{ github.workflow }}-${{ github.event_name }}-${{ github.head_ref || github.ref }}
+  group: ${{ (github.event_name == 'pull_request' && github.event.action == 'edited' && github.event.changes.title != null && github.event.changes.body == null && github.event.changes.base == null) && format('noop-title-edit-{0}', github.run_id) || format('{0}-{1}-{2}', github.workflow, github.event_name, github.head_ref || github.ref) }}
   cancel-in-progress: ${{ github.event_name != 'push' }}
 env:
   ACTIONS_ALLOW_USE_UNSECURE_NODE_VERSION: "true"
@@ -276,6 +276,7 @@ jobs:
     permissions:
       actions: read
       contents: read
+    if: github.event_name != 'pull_request' || github.event.action != 'edited' || github.event.changes.title == null || github.event.changes.body != null || github.event.changes.base != null
     runs-on:
     - self-hosted
     - Linux
@@ -325,10 +326,10 @@ jobs:
       run: |
         set -euo pipefail
         case "$(uname -m)" in
-          aarch64|arm64) P=linux-aarch64; S_enact="5fdf43268a6add68a8b5a713dbad80d2349d08bdebbde3d0bdff946b722bc1f3"; S_enve="3ba0c1e55a67866dee484db5bfe0631db509b0284b11043463a5aab51f47f07f"; S_loader="eec10a9aeeba79a401dc6fae9e3c7a3e8d5bded8fa6a92d215a481d8c0a65563" ;;
-          *) P=linux-x86_64; S_enact="027fd4c9213a7f38a157830a29cd14105fffda05196c2b5bc3c1e639bb292b37"; S_enve="4d2e6ffb38b7a1e6020c2e9baf58daa116870d2c69083a5213045c36a727b7ed"; S_loader="e52501acbee8881d5330c103e6341c0291bd754a67ac367097cb31578ed87701" ;;
+          aarch64|arm64) P=linux-aarch64; S_enact="216c612a732b4650c4d4aacdb4462e4340e59fadd35fe1b987f0d3087247262e"; S_enve="931b0a50565ad53cea1918ae6c1a16ac8c183d9b5b58e49635de701958821507"; S_loader="eec10a9aeeba79a401dc6fae9e3c7a3e8d5bded8fa6a92d215a481d8c0a65563" ;;
+          *) P=linux-x86_64; S_enact="73cd57e7bd657cc8383e2edcbad3b7b4305da7751514e20dab418077bfe94cd1"; S_enve="2a194b1efc2ad3cf30ceca285bd9b40cfbdeb99308a7d835c643601c2571c5ee"; S_loader="e52501acbee8881d5330c103e6341c0291bd754a67ac367097cb31578ed87701" ;;
         esac
-        tag="enact-bin-170a743421c4c26b-cb-e21ae1a1dc65-fast"
+        tag="enact-bin-75d2357aeacc7cb3-cb-e21ae1a1dc65-fast"
         base="https://github.com/tonky/grafana/releases/download/$tag"
         dest="${ENACT_BINARIES_DIR:?}/$P"
         mkdir -p "$dest"
@@ -650,6 +651,7 @@ jobs:
             --head-sha "$ENACT_HEAD_SHA" \
             "${base_arg[@]}" \
             --out-reach-file "$RUNNER_TEMP/enact-recording-reach/map.bin" \
+            --out-key-index-file "$RUNNER_TEMP/enact-recording-reach/pr-key-index.zst" \
             --scope-recorders-json "$ENACT_SCOPE_RECORDERS_JSON"
           if [ -s "$RUNNER_TEMP/enact-recording-reach/map.bin" ]; then
             echo "ready=true" >> "$GITHUB_OUTPUT"
@@ -659,10 +661,12 @@ jobs:
             echo "artifact=" >> "$GITHUB_OUTPUT"
           fi
         env:
+          ENACT_CACHE_S3_ENDPOINT: ${{ secrets.R2_ENDPOINT || env.R2_ENDPOINT }}
           ENACT_HEAD_BRANCH: ${{ github.head_ref }}
           ENACT_HEAD_REPO_ID: ${{ github.event.pull_request.head.repo.id }}
           ENACT_HEAD_SHA: ${{ github.event.pull_request.head.sha }}
           ENACT_PR_NUMBER: ${{ github.event.pull_request.number }}
+          ENACT_PR_R2_BUCKET: ${{ (github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository && github.head_ref != github.event.repository.default_branch) && (secrets.R2_PR_BUCKET || env.R2_PR_BUCKET) || '' }}
           ENACT_SAME_REPO_PR: "true"
           ENACT_SCOPE_RECORDERS_JSON: "{\"backend\":[\"enact-trace\"],\"backend-test\":[\"enact-trace\"],\"base\":[\"enact-trace\"],\"base-test\":[\"enact-trace\"],\"dashboard-golden\":[\"enact-node\",\"enact-trace\"],\"dashboard-golden-test\":[\"enact-node\",\"enact-trace\"],\"frontend\":[\"enact-node\",\"enact-trace\"],\"frontend-test\":[\"enact-node\",\"enact-trace\"],\"grafana-alerting\":[\"enact-node\",\"enact-trace\"],\"grafana-alerting-test\":[\"enact-node\",\"enact-trace\"],\"grafana-api-clients\":[\"enact-node\",\"enact-trace\"],\"grafana-api-clients-test\":[\"enact-node\",\"enact-trace\"],\"grafana-data\":[\"enact-node\",\"enact-trace\"],\"grafana-data-test\":[\"enact-node\",\"enact-trace\"],\"grafana-e2e-selectors\":[\"enact-node\",\"enact-trace\"],\"grafana-e2e-selectors-test\":[\"enact-node\",\"enact-trace\"],\"grafana-eslint-plugin\":[\"enact-node\",\"enact-trace\"],\"grafana-eslint-plugin-test\":[\"enact-node\",\"enact-trace\"],\"grafana-flamegraph\":[\"enact-node\",\"enact-trace\"],\"grafana-flamegraph-test\":[\"enact-node\",\"enact-trace\"],\"grafana-i18n\":[\"enact-node\",\"enact-trace\"],\"grafana-i18n-test\":[\"enact-node\",\"enact-trace\"],\"grafana-o11y-ds-frontend\":[\"enact-node\",\"enact-trace\"],\"grafana-o11y-ds-frontend-test\":[\"enact-node\",\"enact-trace\"],\"grafana-openapi\":[\"enact-node\",\"enact-trace\"],\"grafana-openapi-test\":[\"enact-node\",\"enact-trace\"],\"grafana-plugin-compat\":[\"enact-node\",\"enact-trace\"],\"grafana-plugin-compat-test\":[\"enact-node\",\"enact-trace\"],\"grafana-plugins-grafana-azure-monitor-datasource\":[\"enact-node\",\"enact-trace\"],\"grafana-plugins-grafana-azure-monitor-datasource-test\":[\"enact-node\",\"enact-trace\"],\"grafana-plugins-grafana-testdata-datasource\":[\"enact-node\",\"enact-trace\"],\"grafana-plugins-grafana-testdata-datasource-test\":[\"enact-node\",\"enact-trace\"],\"grafana-plugins-graphite\":[\"enact-node\",\"enact-trace\"],\"grafana-plugins-graphite-test\":[\"enact-node\",\"enact-trace\"],\"grafana-runtime\":[\"enact-node\",\"enact-trace\"],\"grafana-runtime-test\":[\"enact-node\",\"enact-trace\"],\"grafana-sql\":[\"enact-node\",\"enact-trace\"],\"grafana-sql-test\":[\"enact-node\",\"enact-trace\"],\"grafana-test-utils\":[\"enact-node\",\"enact-trace\"],\"grafana-test-utils-test\":[\"enact-node\",\"enact-trace\"],\"grafana-ui\":[\"enact-node\",\"enact-trace\"],\"grafana-ui-test\":[\"enact-node\",\"enact-trace\"],\"integration-mysql\":[],\"integration-mysql-test\":[],\"integration-postgres\":[],\"integration-postgres-test\":[],\"integration-sqlite\":[\"enact-trace\"],\"integration-sqlite-test\":[\"enact-trace\"]}"
           ENACT_WORKFLOW_ID: .github/workflows/ci.yml
@@ -675,6 +679,9 @@ jobs:
         fi
         RESOLVED=$(enact ci resolve-base) || exit
         eval "$RESOLVED"
+        if [ -s "$RUNNER_TEMP/enact-recording-reach/pr-key-index.zst" ]; then
+          export ENACT_CACHE_KEY_INDEX_PR="$RUNNER_TEMP/enact-recording-reach/pr-key-index.zst"
+        fi
         REC_REACH_ARGS=()
         if [ "${ENACT_PR_REACH_SEED_READY:-}" = true ] && [ -s "$RUNNER_TEMP/enact-recording-reach/map.bin" ]; then
           REC_REACH_ARGS=(--recording-reach-file "$RUNNER_TEMP/enact-recording-reach/map.bin")
@@ -764,6 +771,10 @@ jobs:
         AWS_SECRET_ACCESS_KEY: ${{ secrets.R2_READ_SECRET_ACCESS_KEY || env.R2_READ_SECRET_ACCESS_KEY }}
         ENACT_BASE_REF: ${{ inputs.base_ref || github.base_ref || github.event.pull_request.base.ref }}
         ENACT_BASE_SHA: ${{ github.event.pull_request.base.sha }}
+        ENACT_CACHE_KEY_INDEX_MODE: ${{ vars.ENACT_CACHE_KEY_INDEX_MODE || '' }}
+        ENACT_CACHE_KEY_INDEX_OBSERVED_OUT: ${{ (github.event_name == 'push' && github.ref_name == github.event.repository.default_branch) && format('{0}/enact-key-index-observed.keys', runner.temp) || '' }}
+        ENACT_CACHE_KEY_INDEX_PRIMARY: ${{ vars.ENACT_CACHE_KEY_INDEX_PRIMARY || '' }}
+        ENACT_CACHE_KEY_INDEX_PR_MODE: ${{ vars.ENACT_CACHE_KEY_INDEX_PR_MODE || '' }}
         ENACT_CACHE_S3_ENDPOINT: ${{ secrets.R2_ENDPOINT || env.R2_ENDPOINT }}
         ENACT_CONTROL_PIN_REQUIRED: ${{ inputs.control_pin_required }}
         ENACT_DEFAULT_BRANCH: ${{ github.event.repository.default_branch || 'master' }}
@@ -773,7 +784,7 @@ jobs:
         ENACT_EVENT_BEFORE: ${{ github.event.before }}
         ENACT_FORCE_NO_CACHE: ${{ inputs.no_cache == 'true' || vars.ENACT_NO_CACHE == 'true' || contains(github.event.pull_request.title, '[no-cache]') || contains(github.event.pull_request.body, '[no-cache]') || contains(github.event.pull_request.labels.*.name, 'no-cache') }}
         ENACT_FORCE_RERUN: ${{ contains(github.event.pull_request.title, '[rerun]') || contains(github.event.pull_request.body, '[rerun]') || contains(github.event.pull_request.labels.*.name, 'rerun') || contains(github.event.pull_request.labels.*.name, 'showcase') || startsWith(github.head_ref, 'showcase/') || startsWith(github.ref_name, 'showcase/') }}
-        ENACT_GATE_BINARY_DIGESTS_JSON: "{\"aarch64-linux\":\"sha256:5fdf43268a6add68a8b5a713dbad80d2349d08bdebbde3d0bdff946b722bc1f3\",\"x86_64-linux\":\"sha256:027fd4c9213a7f38a157830a29cd14105fffda05196c2b5bc3c1e639bb292b37\"}"
+        ENACT_GATE_BINARY_DIGESTS_JSON: "{\"aarch64-linux\":\"sha256:216c612a732b4650c4d4aacdb4462e4340e59fadd35fe1b987f0d3087247262e\",\"x86_64-linux\":\"sha256:73cd57e7bd657cc8383e2edcbad3b7b4305da7751514e20dab418077bfe94cd1\"}"
         ENACT_GATE_HEAD_REPOSITORY_ID: ${{ github.event.pull_request.head.repo.id || github.repository_id }}
         ENACT_GATE_REPOSITORY_ID: ${{ github.repository_id }}
         ENACT_INPUT_ALL: ${{ inputs.all }}
@@ -809,6 +820,15 @@ jobs:
       run: enact ci handoff history --publish --artifact "$ENACT_HANDOFF_ARTIFACT" --directory "$RUNNER_TEMP/enact-history-handoff"
       env:
         ENACT_HANDOFF_ARTIFACT: enact-history-input-v1-${{ github.run_attempt }}
+    - name: Upload Observed Cache Keys
+      if: ${{ always() && github.event_name == 'push' && github.ref_name == github.event.repository.default_branch }}
+      continue-on-error: true
+      uses: actions/upload-artifact@v7
+      with:
+        if-no-files-found: ignore
+        name: enact-key-index-observed-a${{ github.run_attempt }}-detect
+        path: ${{ runner.temp }}/enact-key-index-observed.keys
+        retention-days: "1"
     - name: Cache reach Handoff on the Receiving Host
       if: env.ENACT_HOST_CACHE != '' && steps.diff.outputs.reach_map_ready == 'true' && steps.diff.outputs.needs_reach != 'false' && (steps.diff.outputs.matrix != '' && steps.diff.outputs.matrix != '{"include":[]}' || steps.diff.outputs.builds_backend__build_cover != '' && steps.diff.outputs.builds_backend__build_cover != '{"include":[]}' || steps.diff.outputs.builds_e2e__build_catalog_plugins != '' && steps.diff.outputs.builds_e2e__build_catalog_plugins != '{"include":[]}' || steps.diff.outputs.builds_frontend__build != '' && steps.diff.outputs.builds_frontend__build != '{"include":[]}' || steps.diff.outputs.built != '' && steps.diff.outputs.built != '{"include":[]}')
       continue-on-error: true
@@ -932,7 +952,7 @@ jobs:
         ENACT_HANDOFF_ARTIFACT_ID: ${{ steps.upload_shard_manifest.outputs.artifact-id || steps.upload_shard_manifest_retry.outputs.artifact-id }}
   dev-scope-guard:
     name: Dev Scope Guard
-    if: github.event_name == 'pull_request'
+    if: github.event_name == 'pull_request' && (github.event_name != 'pull_request' || github.event.action != 'edited' || github.event.changes.title == null || github.event.changes.body != null || github.event.changes.base != null)
     runs-on:
     - self-hosted
     - Linux
@@ -981,7 +1001,7 @@ jobs:
     - build-outputs-e2e--build-catalog-plugins
     - build-outputs-frontend--build
     - test-built
-    if: always() && !(github.event_name == 'workflow_dispatch' && inputs.seed_caches == 'true')
+    if: always() && !(github.event_name == 'workflow_dispatch' && inputs.seed_caches == 'true') && (github.event_name != 'pull_request' || github.event.action != 'edited' || github.event.changes.title == null || github.event.changes.body != null || github.event.changes.base != null)
     runs-on: ubuntu-26.04
     timeout-minutes: 5
     steps:
@@ -990,10 +1010,10 @@ jobs:
       run: |
         set -euo pipefail
         case "$(uname -m)" in
-          aarch64|arm64) P=linux-aarch64; S_enact="5fdf43268a6add68a8b5a713dbad80d2349d08bdebbde3d0bdff946b722bc1f3"; S_enve="3ba0c1e55a67866dee484db5bfe0631db509b0284b11043463a5aab51f47f07f"; S_loader="eec10a9aeeba79a401dc6fae9e3c7a3e8d5bded8fa6a92d215a481d8c0a65563" ;;
-          *) P=linux-x86_64; S_enact="027fd4c9213a7f38a157830a29cd14105fffda05196c2b5bc3c1e639bb292b37"; S_enve="4d2e6ffb38b7a1e6020c2e9baf58daa116870d2c69083a5213045c36a727b7ed"; S_loader="e52501acbee8881d5330c103e6341c0291bd754a67ac367097cb31578ed87701" ;;
+          aarch64|arm64) P=linux-aarch64; S_enact="216c612a732b4650c4d4aacdb4462e4340e59fadd35fe1b987f0d3087247262e"; S_enve="931b0a50565ad53cea1918ae6c1a16ac8c183d9b5b58e49635de701958821507"; S_loader="eec10a9aeeba79a401dc6fae9e3c7a3e8d5bded8fa6a92d215a481d8c0a65563" ;;
+          *) P=linux-x86_64; S_enact="73cd57e7bd657cc8383e2edcbad3b7b4305da7751514e20dab418077bfe94cd1"; S_enve="2a194b1efc2ad3cf30ceca285bd9b40cfbdeb99308a7d835c643601c2571c5ee"; S_loader="e52501acbee8881d5330c103e6341c0291bd754a67ac367097cb31578ed87701" ;;
         esac
-        tag="enact-bin-170a743421c4c26b-cb-e21ae1a1dc65-fast"
+        tag="enact-bin-75d2357aeacc7cb3-cb-e21ae1a1dc65-fast"
         base="https://github.com/tonky/grafana/releases/download/$tag"
         dest="${ENACT_BINARIES_DIR:?}/$P"
         mkdir -p "$dest"
@@ -1377,7 +1397,7 @@ jobs:
         fi
         echo "enact-gate: all required stages passed"
       env:
-        ENACT_GATE_BINARY_DIGESTS_JSON: "{\"aarch64-linux\":\"sha256:5fdf43268a6add68a8b5a713dbad80d2349d08bdebbde3d0bdff946b722bc1f3\",\"x86_64-linux\":\"sha256:027fd4c9213a7f38a157830a29cd14105fffda05196c2b5bc3c1e639bb292b37\"}"
+        ENACT_GATE_BINARY_DIGESTS_JSON: "{\"aarch64-linux\":\"sha256:216c612a732b4650c4d4aacdb4462e4340e59fadd35fe1b987f0d3087247262e\",\"x86_64-linux\":\"sha256:73cd57e7bd657cc8383e2edcbad3b7b4305da7751514e20dab418077bfe94cd1\"}"
         ENACT_GATE_DETECT_RESULT: ${{ needs.detect.result }}
         ENACT_GATE_EMPTY_PLAN: ${{ needs.detect.outputs.empty_plan }}
         ENACT_GATE_EXPECTED: ${{ needs.detect.outputs.gate_expected }}
@@ -1590,10 +1610,10 @@ jobs:
       run: |
         set -euo pipefail
         case "$(uname -m)" in
-          aarch64|arm64) P=linux-aarch64; S_enact="5fdf43268a6add68a8b5a713dbad80d2349d08bdebbde3d0bdff946b722bc1f3"; S_enve="3ba0c1e55a67866dee484db5bfe0631db509b0284b11043463a5aab51f47f07f"; S_loader="eec10a9aeeba79a401dc6fae9e3c7a3e8d5bded8fa6a92d215a481d8c0a65563" ;;
-          *) P=linux-x86_64; S_enact="027fd4c9213a7f38a157830a29cd14105fffda05196c2b5bc3c1e639bb292b37"; S_enve="4d2e6ffb38b7a1e6020c2e9baf58daa116870d2c69083a5213045c36a727b7ed"; S_loader="e52501acbee8881d5330c103e6341c0291bd754a67ac367097cb31578ed87701" ;;
+          aarch64|arm64) P=linux-aarch64; S_enact="216c612a732b4650c4d4aacdb4462e4340e59fadd35fe1b987f0d3087247262e"; S_enve="931b0a50565ad53cea1918ae6c1a16ac8c183d9b5b58e49635de701958821507"; S_loader="eec10a9aeeba79a401dc6fae9e3c7a3e8d5bded8fa6a92d215a481d8c0a65563" ;;
+          *) P=linux-x86_64; S_enact="73cd57e7bd657cc8383e2edcbad3b7b4305da7751514e20dab418077bfe94cd1"; S_enve="2a194b1efc2ad3cf30ceca285bd9b40cfbdeb99308a7d835c643601c2571c5ee"; S_loader="e52501acbee8881d5330c103e6341c0291bd754a67ac367097cb31578ed87701" ;;
         esac
-        tag="enact-bin-170a743421c4c26b-cb-e21ae1a1dc65-fast"
+        tag="enact-bin-75d2357aeacc7cb3-cb-e21ae1a1dc65-fast"
         base="https://github.com/tonky/grafana/releases/download/$tag"
         dest="${ENACT_BINARIES_DIR:?}/$P"
         mkdir -p "$dest"
@@ -1809,6 +1829,7 @@ jobs:
       env:
         ENACT_ENVIRONMENT_FILE: .enact/env/js/enve.cue
         ENACT_MATRIX_FILTER_ARGS: ${{ steps.stage_plan.outputs.stage_filter_args }}
+        ENACT_PNPM_STORE_VERIFIED_PACK: ${{ steps.node_l1_cache.outcome == 'success' && steps.node_l1_cache.outputs.cache_pack == 'ok' && steps.node_l1_cache.outputs.cache_pack_dir || '' }}
     - name: Execute Stage [Preflight]
       if: ${{ steps.stage_plan.outputs.stage_has_work == 'true' }}
       run: |-
@@ -1821,6 +1842,7 @@ jobs:
         AWS_SECRET_ACCESS_KEY: ${{ secrets.R2_READ_SECRET_ACCESS_KEY || env.R2_READ_SECRET_ACCESS_KEY }}
         ENACT_BASE_REF: ${{ inputs.base_ref || github.base_ref || github.event.pull_request.base.ref }}
         ENACT_BASE_SHA: ${{ github.event.pull_request.base.sha }}
+        ENACT_CACHE_KEY_INDEX_OBSERVED_OUT: ${{ (github.event_name == 'push' && github.ref_name == github.event.repository.default_branch) && format('{0}/enact-key-index-observed.keys', runner.temp) || '' }}
         ENACT_CACHE_OUTCOMES_FILE: ${{ runner.temp }}/enact-cache-outcomes.jsonl
         ENACT_CACHE_S3_ENDPOINT: ${{ secrets.R2_ENDPOINT || env.R2_ENDPOINT }}
         ENACT_CACHE_WRITE: ${{ (github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository && github.head_ref != github.event.repository.default_branch) && 'pr_only' || '' }}
@@ -1916,6 +1938,16 @@ jobs:
           name: enact-pr-receipts-a${{ github.run_attempt }}-stage-preflight
           path: ${{ runner.temp }}/enact-pr-receipts-stage-preflight.json
           retention-days: "1"
+      - name: Upload Observed Cache Keys
+        id: upload_artifact_2
+        if: ${{ always() && github.event_name == 'push' && github.ref_name == github.event.repository.default_branch }}
+        continue-on-error: true
+        uses: actions/upload-artifact@v7
+        with:
+          if-no-files-found: ignore
+          name: enact-key-index-observed-a${{ github.run_attempt }}-stage-preflight
+          path: ${{ runner.temp }}/enact-key-index-observed.keys
+          retention-days: "1"
     - name: Retry Upload Telemetry [telemetry-stage-preflight]
       if: ${{ always() && !cancelled() && steps.upload_artifact_0.outcome == 'failure' }}
       continue-on-error: true
@@ -1940,6 +1972,15 @@ jobs:
         name: enact-pr-receipts-a${{ github.run_attempt }}-stage-preflight
         path: ${{ runner.temp }}/enact-pr-receipts-stage-preflight.json
         retention-days: "1"
+    - name: Retry Upload Observed Cache Keys
+      if: ${{ always() && !cancelled() && steps.upload_artifact_2.outcome == 'failure' }}
+      continue-on-error: true
+      uses: actions/upload-artifact@v7
+      with:
+        if-no-files-found: ignore
+        name: enact-key-index-observed-a${{ github.run_attempt }}-stage-preflight
+        path: ${{ runner.temp }}/enact-key-index-observed.keys
+        retention-days: "1"
   publish:
     name: Publish Reach & Outputs
     permissions:
@@ -1948,7 +1989,7 @@ jobs:
     needs:
     - detect
     - enact-gate
-    if: ${{ always() && (github.event_name == 'push' || github.event_name == 'workflow_dispatch' || github.event_name == 'schedule') && github.ref == format('refs/heads/{0}', github.event.repository.default_branch) && needs.enact-gate.result == 'success' }}
+    if: ${{ always() && (github.event_name == 'push' || github.event_name == 'workflow_dispatch' || github.event_name == 'schedule') && github.ref == format('refs/heads/{0}', github.event.repository.default_branch) && needs.enact-gate.result == 'success' && (github.event_name != 'pull_request' || github.event.action != 'edited' || github.event.changes.title == null || github.event.changes.body != null || github.event.changes.base != null) }}
     environment: enact-publisher
     runs-on: ubuntu-26.04
     timeout-minutes: 15
@@ -1958,10 +1999,10 @@ jobs:
       run: |
         set -euo pipefail
         case "$(uname -m)" in
-          aarch64|arm64) P=linux-aarch64; S_enact="5fdf43268a6add68a8b5a713dbad80d2349d08bdebbde3d0bdff946b722bc1f3"; S_enve="3ba0c1e55a67866dee484db5bfe0631db509b0284b11043463a5aab51f47f07f"; S_loader="eec10a9aeeba79a401dc6fae9e3c7a3e8d5bded8fa6a92d215a481d8c0a65563" ;;
-          *) P=linux-x86_64; S_enact="027fd4c9213a7f38a157830a29cd14105fffda05196c2b5bc3c1e639bb292b37"; S_enve="4d2e6ffb38b7a1e6020c2e9baf58daa116870d2c69083a5213045c36a727b7ed"; S_loader="e52501acbee8881d5330c103e6341c0291bd754a67ac367097cb31578ed87701" ;;
+          aarch64|arm64) P=linux-aarch64; S_enact="216c612a732b4650c4d4aacdb4462e4340e59fadd35fe1b987f0d3087247262e"; S_enve="931b0a50565ad53cea1918ae6c1a16ac8c183d9b5b58e49635de701958821507"; S_loader="eec10a9aeeba79a401dc6fae9e3c7a3e8d5bded8fa6a92d215a481d8c0a65563" ;;
+          *) P=linux-x86_64; S_enact="73cd57e7bd657cc8383e2edcbad3b7b4305da7751514e20dab418077bfe94cd1"; S_enve="2a194b1efc2ad3cf30ceca285bd9b40cfbdeb99308a7d835c643601c2571c5ee"; S_loader="e52501acbee8881d5330c103e6341c0291bd754a67ac367097cb31578ed87701" ;;
         esac
-        tag="enact-bin-170a743421c4c26b-cb-e21ae1a1dc65-fast"
+        tag="enact-bin-75d2357aeacc7cb3-cb-e21ae1a1dc65-fast"
         base="https://github.com/tonky/grafana/releases/download/$tag"
         dest="${ENACT_BINARIES_DIR:?}/$P"
         mkdir -p "$dest"
@@ -2064,6 +2105,34 @@ jobs:
         ENACT_R2_BUCKET: ${{ secrets.R2_BUCKET || env.R2_BUCKET }}
         ENACT_WARM_REACH: ${{ inputs.warm_reach == 'true' }}
         GH_TOKEN: ${{ github.token }}
+    - name: Download Observed Cache Keys
+      if: ${{ github.event_name == 'push' }}
+      uses: actions/download-artifact@v8
+      with:
+        path: ${{ runner.temp }}/enact-key-index-observed
+        pattern: enact-key-index-observed-*
+    - name: Publish Primary Cache Key Index
+      id: publish_key_index
+      if: ${{ github.event_name == 'push' }}
+      continue-on-error: true
+      run: |
+        set -u
+        if ! git cat-file -e "$GITHUB_SHA^{commit}" 2>/dev/null; then
+          export GIT_DIR="$RUNNER_TEMP/enact-key-index-git"
+          git init -q --bare "$GIT_DIR"
+          AUTH_HEADER="AUTHORIZATION: basic $(printf 'x-access-token:%s' "$GH_TOKEN" | base64 | tr -d '\n')"
+          git -c "http.extraheader=$AUTH_HEADER" fetch --no-tags --quiet --filter=blob:none --depth=1 "${GITHUB_SERVER_URL}/${GITHUB_REPOSITORY}.git" "$GITHUB_SHA" || true
+        fi
+        PARENT="$(git cat-file commit "$GITHUB_SHA" 2>/dev/null | sed -n 's/^parent //p' | head -n 1 || true)"
+        unset GIT_DIR
+        enact cache publish-key-index --observed-dir "$RUNNER_TEMP/enact-key-index-observed" --sha "$GITHUB_SHA" --parent-sha "$PARENT"
+      env:
+        AWS_ACCESS_KEY_ID: ${{ secrets.R2_ACCESS_KEY_ID || env.R2_ACCESS_KEY_ID }}
+        AWS_REGION: auto
+        AWS_SECRET_ACCESS_KEY: ${{ secrets.R2_SECRET_ACCESS_KEY || env.R2_SECRET_ACCESS_KEY }}
+        ENACT_CACHE_S3_ENDPOINT: ${{ secrets.R2_ENDPOINT || env.R2_ENDPOINT }}
+        ENACT_R2_BUCKET: ${{ secrets.R2_BUCKET || env.R2_BUCKET }}
+        GH_TOKEN: ${{ github.token }}
   publish-warm-reach-partial:
     name: Publish Partial Warm Reach
     permissions:
@@ -2072,7 +2141,7 @@ jobs:
     needs:
     - detect
     - enact-gate
-    if: ${{ always() && github.event_name == 'workflow_dispatch' && inputs.warm_reach == 'true' && github.ref == format('refs/heads/{0}', github.event.repository.default_branch) && needs.detect.result == 'success' && needs.enact-gate.result == 'failure' }}
+    if: ${{ always() && github.event_name == 'workflow_dispatch' && inputs.warm_reach == 'true' && github.ref == format('refs/heads/{0}', github.event.repository.default_branch) && needs.detect.result == 'success' && needs.enact-gate.result == 'failure' && (github.event_name != 'pull_request' || github.event.action != 'edited' || github.event.changes.title == null || github.event.changes.body != null || github.event.changes.base != null) }}
     environment: enact-publisher
     runs-on: ubuntu-26.04
     timeout-minutes: 15
@@ -2082,10 +2151,10 @@ jobs:
       run: |
         set -euo pipefail
         case "$(uname -m)" in
-          aarch64|arm64) P=linux-aarch64; S_enact="5fdf43268a6add68a8b5a713dbad80d2349d08bdebbde3d0bdff946b722bc1f3"; S_enve="3ba0c1e55a67866dee484db5bfe0631db509b0284b11043463a5aab51f47f07f"; S_loader="eec10a9aeeba79a401dc6fae9e3c7a3e8d5bded8fa6a92d215a481d8c0a65563" ;;
-          *) P=linux-x86_64; S_enact="027fd4c9213a7f38a157830a29cd14105fffda05196c2b5bc3c1e639bb292b37"; S_enve="4d2e6ffb38b7a1e6020c2e9baf58daa116870d2c69083a5213045c36a727b7ed"; S_loader="e52501acbee8881d5330c103e6341c0291bd754a67ac367097cb31578ed87701" ;;
+          aarch64|arm64) P=linux-aarch64; S_enact="216c612a732b4650c4d4aacdb4462e4340e59fadd35fe1b987f0d3087247262e"; S_enve="931b0a50565ad53cea1918ae6c1a16ac8c183d9b5b58e49635de701958821507"; S_loader="eec10a9aeeba79a401dc6fae9e3c7a3e8d5bded8fa6a92d215a481d8c0a65563" ;;
+          *) P=linux-x86_64; S_enact="73cd57e7bd657cc8383e2edcbad3b7b4305da7751514e20dab418077bfe94cd1"; S_enve="2a194b1efc2ad3cf30ceca285bd9b40cfbdeb99308a7d835c643601c2571c5ee"; S_loader="e52501acbee8881d5330c103e6341c0291bd754a67ac367097cb31578ed87701" ;;
         esac
-        tag="enact-bin-170a743421c4c26b-cb-e21ae1a1dc65-fast"
+        tag="enact-bin-75d2357aeacc7cb3-cb-e21ae1a1dc65-fast"
         base="https://github.com/tonky/grafana/releases/download/$tag"
         dest="${ENACT_BINARIES_DIR:?}/$P"
         mkdir -p "$dest"
@@ -2217,10 +2286,10 @@ jobs:
       run: |
         set -euo pipefail
         case "$(uname -m)" in
-          aarch64|arm64) P=linux-aarch64; S_enact="5fdf43268a6add68a8b5a713dbad80d2349d08bdebbde3d0bdff946b722bc1f3"; S_enve="3ba0c1e55a67866dee484db5bfe0631db509b0284b11043463a5aab51f47f07f"; S_loader="eec10a9aeeba79a401dc6fae9e3c7a3e8d5bded8fa6a92d215a481d8c0a65563" ;;
-          *) P=linux-x86_64; S_enact="027fd4c9213a7f38a157830a29cd14105fffda05196c2b5bc3c1e639bb292b37"; S_enve="4d2e6ffb38b7a1e6020c2e9baf58daa116870d2c69083a5213045c36a727b7ed"; S_loader="e52501acbee8881d5330c103e6341c0291bd754a67ac367097cb31578ed87701" ;;
+          aarch64|arm64) P=linux-aarch64; S_enact="216c612a732b4650c4d4aacdb4462e4340e59fadd35fe1b987f0d3087247262e"; S_enve="931b0a50565ad53cea1918ae6c1a16ac8c183d9b5b58e49635de701958821507"; S_loader="eec10a9aeeba79a401dc6fae9e3c7a3e8d5bded8fa6a92d215a481d8c0a65563" ;;
+          *) P=linux-x86_64; S_enact="73cd57e7bd657cc8383e2edcbad3b7b4305da7751514e20dab418077bfe94cd1"; S_enve="2a194b1efc2ad3cf30ceca285bd9b40cfbdeb99308a7d835c643601c2571c5ee"; S_loader="e52501acbee8881d5330c103e6341c0291bd754a67ac367097cb31578ed87701" ;;
         esac
-        tag="enact-bin-170a743421c4c26b-cb-e21ae1a1dc65-fast"
+        tag="enact-bin-75d2357aeacc7cb3-cb-e21ae1a1dc65-fast"
         base="https://github.com/tonky/grafana/releases/download/$tag"
         dest="${ENACT_BINARIES_DIR:?}/$P"
         mkdir -p "$dest"
@@ -2442,7 +2511,7 @@ jobs:
     permissions:
       actions: write
       contents: read
-    if: ${{ (github.event_name == 'schedule' || (github.event_name == 'push' || github.event_name == 'workflow_dispatch') && github.ref_type == 'branch' && github.ref_name == github.event.repository.default_branch) && (github.event_name == 'push' && github.ref_name == github.event.repository.default_branch || github.event_name == 'workflow_dispatch' && inputs.seed_caches == 'true') }}
+    if: ${{ (github.event_name == 'schedule' || (github.event_name == 'push' || github.event_name == 'workflow_dispatch') && github.ref_type == 'branch' && github.ref_name == github.event.repository.default_branch) && (github.event_name == 'push' && github.ref_name == github.event.repository.default_branch || github.event_name == 'workflow_dispatch' && inputs.seed_caches == 'true') && (github.event_name != 'pull_request' || github.event.action != 'edited' || github.event.changes.title == null || github.event.changes.body != null || github.event.changes.base != null) }}
     environment: enact-publisher
     runs-on: ubuntu-26.04
     timeout-minutes: 90
@@ -2472,10 +2541,10 @@ jobs:
       run: |
         set -euo pipefail
         case "$(uname -m)" in
-          aarch64|arm64) P=linux-aarch64; S_enact="5fdf43268a6add68a8b5a713dbad80d2349d08bdebbde3d0bdff946b722bc1f3"; S_enve="3ba0c1e55a67866dee484db5bfe0631db509b0284b11043463a5aab51f47f07f"; S_loader="eec10a9aeeba79a401dc6fae9e3c7a3e8d5bded8fa6a92d215a481d8c0a65563" ;;
-          *) P=linux-x86_64; S_enact="027fd4c9213a7f38a157830a29cd14105fffda05196c2b5bc3c1e639bb292b37"; S_enve="4d2e6ffb38b7a1e6020c2e9baf58daa116870d2c69083a5213045c36a727b7ed"; S_loader="e52501acbee8881d5330c103e6341c0291bd754a67ac367097cb31578ed87701" ;;
+          aarch64|arm64) P=linux-aarch64; S_enact="216c612a732b4650c4d4aacdb4462e4340e59fadd35fe1b987f0d3087247262e"; S_enve="931b0a50565ad53cea1918ae6c1a16ac8c183d9b5b58e49635de701958821507"; S_loader="eec10a9aeeba79a401dc6fae9e3c7a3e8d5bded8fa6a92d215a481d8c0a65563" ;;
+          *) P=linux-x86_64; S_enact="73cd57e7bd657cc8383e2edcbad3b7b4305da7751514e20dab418077bfe94cd1"; S_enve="2a194b1efc2ad3cf30ceca285bd9b40cfbdeb99308a7d835c643601c2571c5ee"; S_loader="e52501acbee8881d5330c103e6341c0291bd754a67ac367097cb31578ed87701" ;;
         esac
-        tag="enact-bin-170a743421c4c26b-cb-e21ae1a1dc65-fast"
+        tag="enact-bin-75d2357aeacc7cb3-cb-e21ae1a1dc65-fast"
         base="https://github.com/tonky/grafana/releases/download/$tag"
         dest="${ENACT_BINARIES_DIR:?}/$P"
         mkdir -p "$dest"
@@ -2604,123 +2673,176 @@ jobs:
         ENACT_R2_BUCKET: ${{ secrets.R2_BUCKET || env.R2_BUCKET }}
         ENVE_CACHE_CONCURRENCY: "16"
       background: true
-    - name: Restore Prior R2 Node Cache Pack
-      id: node_l1_cache_prior_restore
-      if: ${{ steps.node_l1_cache.outputs.cache-hit != 'true' && steps.runner_caches.outputs.host == '' }}
-      continue-on-error: true
-      run: |
-        set -eu
-        set -- ci cache-pack restore --scope "$ENACT_CACHE_PACK_SCOPE" --short-os-arch --require-inheritance-eligible --expected-git-ref "refs/heads/${ENACT_DEFAULT_BRANCH}" --expected-workflow "$ENACT_WARM_WORKFLOW" --symlinks "$ENACT_CACHE_PACK_SYMLINKS" --link-target "$ENACT_CACHE_PACK_TARGET"
-        [ "${ENACT_CACHE_PACK_ARCH_INDEPENDENT:-}" = true ] && set -- "$@" --arch-independent
-        [ -n "${ENACT_CACHE_PACK_VERSION:-}" ] && set -- "$@" --version "$ENACT_CACHE_PACK_VERSION"
-        [ -n "${ENACT_CACHE_PACK_EXPECTED_INPUTS_DIGEST:-}" ] && set -- "$@" --expected-inputs-digest "$ENACT_CACHE_PACK_EXPECTED_INPUTS_DIGEST"
-        enact "$@" || { echo "cache-hit=false" >> "$GITHUB_OUTPUT"; echo "cache_pack=fallback" >> "$GITHUB_OUTPUT"; }
-      env:
-        ENACT_CACHE_PACK_SCOPE: node-cache
-        ENACT_CACHE_PACK_SYMLINKS: relative-within-root
-        ENACT_CACHE_PACK_TARGET: .enact/state/pnpm-store
-        ENACT_CACHE_PACK_VERSION: v4
-        ENACT_CACHE_PUBLIC_URL: https://grafana-cache.tonky.dev
-        ENACT_DEFAULT_BRANCH: ${{ github.event.repository.default_branch }}
-        ENACT_WARM_WORKFLOW: grafana - Warm Hosted Caches
     - wait: enve_pull
     - name: Check enve Stores into the Host Cache
       if: ${{ steps.runner_caches.outputs.host != '' && steps.node_l1_cache.outputs.cache-hit != 'true' }}
       run: enact ci check-store
     - name: Install Project Dependencies
       if: ${{ steps.node_l1_cache.outputs.cache-hit != 'true' }}
-      run: enact ci deps install node --manager pnpm
+      run: |-
+        RUN_PREFIX=""
+        ENACT_ENV_FILE=${ENACT_ENVIRONMENT_FILE:-enve.cue}
+        ENACT_LOCK_FILE="${ENACT_ENV_FILE%enve.cue}enve.lock"
+        if [ -n "${ENACT_ENVIRONMENT_FILE:-}" ] && [ ! -f "$ENACT_ENV_FILE" ]; then
+          echo "::error::Declared ENACT_ENVIRONMENT_FILE '$ENACT_ENV_FILE' not found" >&2
+          exit 1
+        fi
+        if [ -f "$ENACT_ENV_FILE" ]; then
+          if ! command -v enve >/dev/null 2>&1; then
+            echo "::error::enve binary not found on PATH for $ENACT_ENV_FILE" >&2
+            exit 1
+          fi
+          if [ ! -f "$ENACT_LOCK_FILE" ]; then
+            echo "::error::Missing $ENACT_LOCK_FILE for $ENACT_ENV_FILE; run 'enve lock' before CI" >&2
+            exit 1
+          fi
+          RUN_PREFIX="enve run --locked -f $ENACT_ENV_FILE -- "
+        fi
+        _pnpm_store="$npm_config_store_dir"
+        case "$_pnpm_store" in
+          '~/'*) _pnpm_store="$HOME/${_pnpm_store#'~/'}" ;;
+          '~') _pnpm_store="$HOME" ;;
+        esac
+        _pnpm_cache="${ENACT_PNPM_CACHE:-$PWD/.enact/state/pnpm-cache}"
+        rm -rf "$_pnpm_store"
+        mkdir -p "$_pnpm_store" "$_pnpm_cache"
+        export pnpm_config_cache_dir="$_pnpm_cache"
+        echo "📦 Populating fresh pnpm store..."
+        ENACT_INSTALL_INPUTS=$(mktemp "$RUNNER_TEMP/enact-install-inputs.XXXXXX")
+        sha256sum pnpm-lock.yaml > "$ENACT_INSTALL_INPUTS"
+        for input in package.json pnpm-workspace.yaml "$ENACT_ENV_FILE" "${ENACT_ENV_FILE%enve.cue}enve.lock"; do
+          if [ -f "$input" ]; then sha256sum "$input" >> "$ENACT_INSTALL_INPUTS"; fi
+        done
+        $RUN_PREFIX pnpm install --frozen-lockfile --ignore-scripts --store-dir "$_pnpm_store" --config.cache-dir="$_pnpm_cache" --config.audit=false --config.minimum-release-age=0 --config.package-import-method=copy --config.fetch-retries=2 --config.fetch-retry-maxtimeout=10000 --network-concurrency=16 || exit $?
+        sha256sum --check "$ENACT_INSTALL_INPUTS"
+        rm "$ENACT_INSTALL_INPUTS"
       env:
         ENACT_ENVIRONMENT_FILE: .enact/env/js/enve.cue
-    - parallel:
-      - name: Prune R2 Node Store
-        id: node_store_prune
-        if: ${{ (github.event_name == 'schedule' || (github.event_name == 'push' || github.event_name == 'workflow_dispatch') && github.ref_type == 'branch' && github.ref_name == github.event.repository.default_branch) && steps.node_l1_cache.outputs.cache-hit != 'true' && (github.event_name == 'schedule' || (github.event_name == 'push' || github.event_name == 'workflow_dispatch') && github.ref_type == 'branch' && github.ref_name == github.event.repository.default_branch) }}
-        run: |-
-          RUN_PREFIX=""
-          ENACT_ENV_FILE=${ENACT_ENVIRONMENT_FILE:-enve.cue}
-          ENACT_LOCK_FILE="${ENACT_ENV_FILE%enve.cue}enve.lock"
-          if [ -n "${ENACT_ENVIRONMENT_FILE:-}" ] && [ ! -f "$ENACT_ENV_FILE" ]; then
-            echo "::error::Declared ENACT_ENVIRONMENT_FILE '$ENACT_ENV_FILE' not found" >&2
+        npm_config_store_dir: .enact/state/pnpm-store
+    - name: Prune R2 Node Store
+      id: node_store_prune
+      if: ${{ (github.event_name == 'schedule' || (github.event_name == 'push' || github.event_name == 'workflow_dispatch') && github.ref_type == 'branch' && github.ref_name == github.event.repository.default_branch) && steps.node_l1_cache.outputs.cache-hit != 'true' && (github.event_name == 'schedule' || (github.event_name == 'push' || github.event_name == 'workflow_dispatch') && github.ref_type == 'branch' && github.ref_name == github.event.repository.default_branch) }}
+      run: |-
+        RUN_PREFIX=""
+        ENACT_ENV_FILE=${ENACT_ENVIRONMENT_FILE:-enve.cue}
+        ENACT_LOCK_FILE="${ENACT_ENV_FILE%enve.cue}enve.lock"
+        if [ -n "${ENACT_ENVIRONMENT_FILE:-}" ] && [ ! -f "$ENACT_ENV_FILE" ]; then
+          echo "::error::Declared ENACT_ENVIRONMENT_FILE '$ENACT_ENV_FILE' not found" >&2
+          exit 1
+        fi
+        if [ -f "$ENACT_ENV_FILE" ]; then
+          if ! command -v enve >/dev/null 2>&1; then
+            echo "::error::enve binary not found on PATH for $ENACT_ENV_FILE" >&2
             exit 1
           fi
-          if [ -f "$ENACT_ENV_FILE" ]; then
-            if ! command -v enve >/dev/null 2>&1; then
-              echo "::error::enve binary not found on PATH for $ENACT_ENV_FILE" >&2
-              exit 1
-            fi
-            if [ ! -f "$ENACT_LOCK_FILE" ]; then
-              echo "::error::Missing $ENACT_LOCK_FILE for $ENACT_ENV_FILE; run 'enve lock' before CI" >&2
-              exit 1
-            fi
-            RUN_PREFIX="enve run --locked -f $ENACT_ENV_FILE -- "
-          fi
-          $RUN_PREFIX pnpm store prune
-        env:
-          ENACT_ENVIRONMENT_FILE: .enact/env/js/enve.cue
-          npm_config_store_dir: .enact/state/pnpm-store
-      - name: Save R2 Node Cache Pack
-        if: (github.event_name == 'schedule' || (github.event_name == 'push' || github.event_name == 'workflow_dispatch') && github.ref_type == 'branch' && github.ref_name == github.event.repository.default_branch) && steps.node_l1_cache.outputs.cache-hit != 'true' && (github.event_name == 'schedule' || (github.event_name == 'push' || github.event_name == 'workflow_dispatch') && github.ref_type == 'branch' && github.ref_name == github.event.repository.default_branch)
-        run: |
-          set -eu
-          target="$ENACT_CACHE_PACK_TARGET"
-          case "$target" in
-            '~/'*) target="$HOME/${target#'~/'}" ;;
-            '~') target="$HOME" ;;
-          esac
-          if [ ! -d "$target" ] || [ -z "$(ls -A "$target" 2>/dev/null)" ]; then
-            echo "::error::cache-pack source directory missing or empty: $target" >&2
+          if [ ! -f "$ENACT_LOCK_FILE" ]; then
+            echo "::error::Missing $ENACT_LOCK_FILE for $ENACT_ENV_FILE; run 'enve lock' before CI" >&2
             exit 1
           fi
-          if [ "${ENACT_CACHE_PACK_STRIP_EXTERNAL_SYMLINKS:-false}" = "true" ]; then
-            for _link in "$target"/venv/bin/python "$target"/venv/bin/python3 "$target"/venv/bin/python3.* "$target"/bin/python "$target"/bin/python3 "$target"/bin/python3.*; do
-              if [ -L "$_link" ]; then
-                case "$(readlink "$_link")" in
-                  /*|..|../*) rm -f "$_link" ;;
-                esac
-              fi
-            done
-          fi
-          os="$(uname -s | tr '[:upper:]' '[:lower:]')"
-          case "$(uname -m)" in
-            x86_64|amd64) arch="x64" ;;
-            aarch64|arm64) arch="arm64" ;;
-            *) arch="$(uname -m)" ;;
-          esac
-          if [ "${ENACT_CACHE_PACK_ARCH_INDEPENDENT:-false}" = "true" ]; then
-            os_arch="$os"
+          RUN_PREFIX="enve run --locked -f $ENACT_ENV_FILE -- "
+        fi
+        $RUN_PREFIX pnpm store prune
+      env:
+        ENACT_ENVIRONMENT_FILE: .enact/env/js/enve.cue
+        npm_config_store_dir: .enact/state/pnpm-store
+    - name: Save R2 Node Cache Pack
+      if: (github.event_name == 'schedule' || (github.event_name == 'push' || github.event_name == 'workflow_dispatch') && github.ref_type == 'branch' && github.ref_name == github.event.repository.default_branch) && steps.node_l1_cache.outputs.cache-hit != 'true' && steps.node_store_prune.outcome == 'success' && (github.event_name == 'schedule' || (github.event_name == 'push' || github.event_name == 'workflow_dispatch') && github.ref_type == 'branch' && github.ref_name == github.event.repository.default_branch)
+      run: |
+        set -eu
+        target="$ENACT_CACHE_PACK_TARGET"
+        case "$target" in
+          '~/'*) target="$HOME/${target#'~/'}" ;;
+          '~') target="$HOME" ;;
+        esac
+        if [ ! -d "$target" ] || [ -z "$(ls -A "$target" 2>/dev/null)" ]; then
+          echo "::error::cache-pack source directory missing or empty: $target" >&2
+          exit 1
+        fi
+        if [ "${ENACT_CACHE_PACK_STRIP_EXTERNAL_SYMLINKS:-false}" = "true" ]; then
+          for _link in "$target"/venv/bin/python "$target"/venv/bin/python3 "$target"/venv/bin/python3.* "$target"/bin/python "$target"/bin/python3 "$target"/bin/python3.*; do
+            if [ -L "$_link" ]; then
+              case "$(readlink "$_link")" in
+                /*|..|../*) rm -f "$_link" ;;
+              esac
+            fi
+          done
+        fi
+        if [ "${ENACT_CACHE_PACK_PNPM_STORE:-false}" = "true" ]; then
+          rm -f "$target/.enact-pnpm-store-verified"
+        fi
+        if [ "${ENACT_CACHE_PACK_VERIFY_PNPM_STORE:-false}" = "true" ]; then
+          rm -f "$target/.enact-pnpm-store-verified"
+          _status_rc=0
+          _pnpm_ver="unknown"
+          if [ -n "${RUN_PREFIX:-}" ]; then
+            _pnpm_ver="$($RUN_PREFIX pnpm --version 2>/dev/null | head -n 1 || echo unknown)"
+            $RUN_PREFIX pnpm store status --store-dir "$target" || _status_rc=$?
+          elif command -v enve >/dev/null 2>&1; then
+            if [ -n "${ENACT_ENVIRONMENT_FILE:-}" ]; then
+              _pnpm_ver="$(enve run --locked -f "$ENACT_ENVIRONMENT_FILE" -- pnpm --version 2>/dev/null | head -n 1 || echo unknown)"
+              enve run --locked -f "$ENACT_ENVIRONMENT_FILE" -- pnpm store status --store-dir "$target" || _status_rc=$?
+            else
+              _pnpm_ver="$(enve run --locked -- pnpm --version 2>/dev/null | head -n 1 || echo unknown)"
+              enve run --locked -- pnpm store status --store-dir "$target" || _status_rc=$?
+            fi
+          elif command -v pnpm >/dev/null 2>&1; then
+            _pnpm_ver="$(pnpm --version 2>/dev/null | head -n 1 || echo unknown)"
+            pnpm store status --store-dir "$target" || _status_rc=$?
           else
-            os_arch="${os}-${arch}"
+            _status_rc=127
           fi
-          set -- ci cache-pack save \
-            --source "$target" \
-            --scope "$ENACT_CACHE_PACK_SCOPE" \
-            --os-arch "$os_arch" \
-            --pointer protected \
-            --inheritance-eligible \
-            --expected-protected-ref "refs/heads/${ENACT_DEFAULT_BRANCH}" \
-            --symlinks "$ENACT_CACHE_PACK_SYMLINKS"
-          if [ -n "${ENACT_CACHE_PACK_VERSION:-}" ]; then
-            set -- "$@" --version "$ENACT_CACHE_PACK_VERSION"
+          if [ "$_status_rc" -eq 0 ]; then
+            echo "Verified pnpm store (pnpm $_pnpm_ver) in $target; stamping .enact-pnpm-store-verified" >&2
+            touch "$target/.enact-pnpm-store-verified"
+          elif [ "$_status_rc" -eq 127 ]; then
+            echo "::warning::pnpm unavailable for store verification in $target; omitting .enact-pnpm-store-verified so consumers keep verify-store-integrity=true" >&2
+          else
+            echo "::warning::pnpm store status (pnpm $_pnpm_ver) exited $_status_rc for $target; omitting .enact-pnpm-store-verified and publishing unmarked pack (consumers keep verify-store-integrity=true)" >&2
           fi
-          if [ -n "${ENACT_CACHE_PACK_INPUTS_DIGEST:-}" ]; then
-            set -- "$@" --inputs-digest "$ENACT_CACHE_PACK_INPUTS_DIGEST"
-          fi
-          if [ "${ENACT_CACHE_PACK_ALLOW_HARDLINKS:-false}" = "true" ]; then
-            set -- "$@" --allow-hardlinks
-          fi
-          enact "$@"
-        env:
-          AWS_ACCESS_KEY_ID: ${{ secrets.R2_ACCESS_KEY_ID || env.R2_ACCESS_KEY_ID }}
-          AWS_REGION: auto
-          AWS_SECRET_ACCESS_KEY: ${{ secrets.R2_SECRET_ACCESS_KEY || env.R2_SECRET_ACCESS_KEY }}
-          ENACT_CACHE_PACK_ALLOW_HARDLINKS: "true"
-          ENACT_CACHE_PACK_ARCH_INDEPENDENT: "false"
-          ENACT_CACHE_PACK_INPUTS_DIGEST: ${{ hashFiles('package.json', 'pnpm-lock.yaml', 'enve.lock', 'pnpm-workspace.yaml') }}
-          ENACT_CACHE_PACK_SCOPE: node-cache
-          ENACT_CACHE_PACK_SYMLINKS: relative-within-root
-          ENACT_CACHE_PACK_TARGET: .enact/state/pnpm-store
-          ENACT_CACHE_PACK_VERSION: v4
-          ENACT_CACHE_S3_ENDPOINT: ${{ secrets.R2_ENDPOINT || env.R2_ENDPOINT }}
-          ENACT_DEFAULT_BRANCH: ${{ github.event.repository.default_branch }}
-          ENACT_R2_BUCKET: ${{ secrets.R2_BUCKET || env.R2_BUCKET }}
+        fi
+        os="$(uname -s | tr '[:upper:]' '[:lower:]')"
+        case "$(uname -m)" in
+          x86_64|amd64) arch="x64" ;;
+          aarch64|arm64) arch="arm64" ;;
+          *) arch="$(uname -m)" ;;
+        esac
+        if [ "${ENACT_CACHE_PACK_ARCH_INDEPENDENT:-false}" = "true" ]; then
+          os_arch="$os"
+        else
+          os_arch="${os}-${arch}"
+        fi
+        set -- ci cache-pack save \
+          --source "$target" \
+          --scope "$ENACT_CACHE_PACK_SCOPE" \
+          --os-arch "$os_arch" \
+          --pointer protected \
+          --inheritance-eligible \
+          --expected-protected-ref "refs/heads/${ENACT_DEFAULT_BRANCH}" \
+          --symlinks "$ENACT_CACHE_PACK_SYMLINKS"
+        if [ -n "${ENACT_CACHE_PACK_VERSION:-}" ]; then
+          set -- "$@" --version "$ENACT_CACHE_PACK_VERSION"
+        fi
+        if [ -n "${ENACT_CACHE_PACK_INPUTS_DIGEST:-}" ]; then
+          set -- "$@" --inputs-digest "$ENACT_CACHE_PACK_INPUTS_DIGEST"
+        fi
+        if [ "${ENACT_CACHE_PACK_ALLOW_HARDLINKS:-false}" = "true" ]; then
+          set -- "$@" --allow-hardlinks
+        fi
+        enact "$@"
+      env:
+        AWS_ACCESS_KEY_ID: ${{ secrets.R2_ACCESS_KEY_ID || env.R2_ACCESS_KEY_ID }}
+        AWS_REGION: auto
+        AWS_SECRET_ACCESS_KEY: ${{ secrets.R2_SECRET_ACCESS_KEY || env.R2_SECRET_ACCESS_KEY }}
+        ENACT_CACHE_PACK_ALLOW_HARDLINKS: "true"
+        ENACT_CACHE_PACK_ARCH_INDEPENDENT: "false"
+        ENACT_CACHE_PACK_INPUTS_DIGEST: ${{ hashFiles('package.json', 'pnpm-lock.yaml', 'enve.lock', 'pnpm-workspace.yaml') }}
+        ENACT_CACHE_PACK_PNPM_STORE: "true"
+        ENACT_CACHE_PACK_SCOPE: node-cache
+        ENACT_CACHE_PACK_SYMLINKS: relative-within-root
+        ENACT_CACHE_PACK_TARGET: .enact/state/pnpm-store
+        ENACT_CACHE_PACK_VERIFY_PNPM_STORE: "true"
+        ENACT_CACHE_PACK_VERSION: v4
+        ENACT_CACHE_S3_ENDPOINT: ${{ secrets.R2_ENDPOINT || env.R2_ENDPOINT }}
+        ENACT_DEFAULT_BRANCH: ${{ github.event.repository.default_branch }}
+        ENACT_ENVIRONMENT_FILE: .enact/env/js/enve.cue
+        ENACT_R2_BUCKET: ${{ secrets.R2_BUCKET || env.R2_BUCKET }}

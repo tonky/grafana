@@ -50,8 +50,8 @@ jobs:
     runs-on: ubuntu-26.04
     timeout-minutes: 15
     env:
-      ENACT_BIN_TAG: enact-bin-170a743421c4c26b-cb-e21ae1a1dc65-fast
-      ENACT_BIN_SHA256: 027fd4c9213a7f38a157830a29cd14105fffda05196c2b5bc3c1e639bb292b37
+      ENACT_BIN_TAG: enact-bin-75d2357aeacc7cb3-cb-e21ae1a1dc65-fast
+      ENACT_BIN_SHA256: 73cd57e7bd657cc8383e2edcbad3b7b4305da7751514e20dab418077bfe94cd1
       MODE: ${{ github.event_name == 'workflow_dispatch' && inputs.mode || 'promote' }}
       TARGET_SHA: ${{ inputs.merge_sha || github.sha }}
       SEED_ASSET_URL: ${{ inputs.seed_asset_url || '' }}
@@ -314,7 +314,7 @@ jobs:
           printf '%s' "$e2e_arts" > "$work/artifacts.json"
           printf '{}' > "$work/jobs-by-attempt.json"
           for a in $(seq 1 "${run_attempt}"); do
-            att_jobs=$(gh_api_retry --paginate "repos/${GITHUB_REPOSITORY}/actions/runs/${run_id}/attempts/${a}/jobs?per_page=100" | jq -sc '[.[].jobs[] | {name, conclusion, started_at, completed_at}]')
+            att_jobs=$(gh_api_retry --paginate "repos/${GITHUB_REPOSITORY}/actions/runs/${run_id}/attempts/${a}/jobs?per_page=30" | jq -sc '[.[].jobs[] | {name, conclusion, started_at, completed_at}]')
             jq --arg k "$a" --argjson v "$att_jobs" '.[$k] = $v' "$work/jobs-by-attempt.json" > "$work/jobs-by-attempt.tmp"
             mv "$work/jobs-by-attempt.tmp" "$work/jobs-by-attempt.json"
           done
