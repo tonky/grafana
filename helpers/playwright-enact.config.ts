@@ -21,7 +21,7 @@ const blockGrafanaComArg = '--host-resolver-rules=MAP grafana.com ~NOTFOUND';
 const resolvedReporters = Array.isArray(baseDefaultConfig.reporter)
   ? baseDefaultConfig.reporter.map((entry) => {
       if (Array.isArray(entry) && typeof entry[0] === 'string' && entry[0].startsWith('.')) {
-        return [path.resolve(rootDir, entry[0]), ...entry.slice(1)] as typeof entry;
+        return [path.resolve(rootDir, entry[0]), ...entry.slice(1)];
       }
       return entry;
     })
