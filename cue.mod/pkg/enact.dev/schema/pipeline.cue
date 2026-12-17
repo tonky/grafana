@@ -74,6 +74,9 @@ package schema
 	// falls back to its component's `target_scope` (or `scoping.selector`).
 	target_scope?: #TargetScope
 	tools?: [...(#Tool | string)]
+	// Typed cache references (`#PackageCache` / `#BuildCachePack` / `#BuildCacheCas`)
+	// consumed or populated by this job.
+	caches?: [...#CacheRef]
 	// Whether running the job starts its component's services. Unset: a `jobs` entry
 	// starts them; a slot job as its slot says (lint, fmt, typecheck, audit, build and
 	// pack start none; smoke, migrate, schema_check and test start them). Set it false
@@ -525,6 +528,9 @@ package schema
 	batch_size?:             int | *16
 	default_shm_mb?:         int | *2048
 	default_db_connections?: int | *20
+	// Optional ceiling (seconds) on projected self-hosted queue wait before portable jobs
+	// spill to available hosted runners instead of queueing behind Wave 1 (`1402`).
+	max_queue_wait_s?: number & >=0
 }
 
 // Repository-wide toolchains installed before running tasks: by CI's install steps, and

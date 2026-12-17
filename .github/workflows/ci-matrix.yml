@@ -134,10 +134,10 @@ jobs:
       run: |
         set -euo pipefail
         case "$(uname -m)" in
-          aarch64|arm64) P=linux-aarch64; S_enact="5fdf43268a6add68a8b5a713dbad80d2349d08bdebbde3d0bdff946b722bc1f3"; S_enve="3ba0c1e55a67866dee484db5bfe0631db509b0284b11043463a5aab51f47f07f"; S_loader="eec10a9aeeba79a401dc6fae9e3c7a3e8d5bded8fa6a92d215a481d8c0a65563" ;;
-          *) P=linux-x86_64; S_enact="027fd4c9213a7f38a157830a29cd14105fffda05196c2b5bc3c1e639bb292b37"; S_enve="4d2e6ffb38b7a1e6020c2e9baf58daa116870d2c69083a5213045c36a727b7ed"; S_loader="e52501acbee8881d5330c103e6341c0291bd754a67ac367097cb31578ed87701" ;;
+          aarch64|arm64) P=linux-aarch64; S_enact="216c612a732b4650c4d4aacdb4462e4340e59fadd35fe1b987f0d3087247262e"; S_enve="931b0a50565ad53cea1918ae6c1a16ac8c183d9b5b58e49635de701958821507"; S_loader="eec10a9aeeba79a401dc6fae9e3c7a3e8d5bded8fa6a92d215a481d8c0a65563" ;;
+          *) P=linux-x86_64; S_enact="73cd57e7bd657cc8383e2edcbad3b7b4305da7751514e20dab418077bfe94cd1"; S_enve="2a194b1efc2ad3cf30ceca285bd9b40cfbdeb99308a7d835c643601c2571c5ee"; S_loader="e52501acbee8881d5330c103e6341c0291bd754a67ac367097cb31578ed87701" ;;
         esac
-        tag="enact-bin-170a743421c4c26b-cb-e21ae1a1dc65-fast"
+        tag="enact-bin-75d2357aeacc7cb3-cb-e21ae1a1dc65-fast"
         base="https://github.com/tonky/grafana/releases/download/$tag"
         dest="${ENACT_BINARIES_DIR:?}/$P"
         mkdir -p "$dest"
@@ -861,6 +861,7 @@ jobs:
       env:
         ENACT_ENVIRONMENT_FILE: .enact/env/js/enve.cue
         ENACT_MATRIX_FILTER_ARGS: ${{ matrix.filter_args }}
+        ENACT_PNPM_STORE_VERIFIED_PACK: ${{ steps.node_l1_cache.outcome == 'success' && steps.node_l1_cache.outputs.cache_pack == 'ok' && steps.node_l1_cache.outputs.cache_pack_dir || '' }}
     - name: Execute Component Task
       run: eval "$ENACT_MATRIX_COMMAND"
       env:
@@ -868,6 +869,7 @@ jobs:
         AWS_REGION: auto
         AWS_SECRET_ACCESS_KEY: ${{ secrets.R2_READ_SECRET_ACCESS_KEY || env.R2_READ_SECRET_ACCESS_KEY }}
         CI_COMPONENT: ${{ matrix.component }}
+        ENACT_CACHE_KEY_INDEX_OBSERVED_OUT: ${{ (github.event_name == 'push' && github.ref_name == github.event.repository.default_branch) && format('{0}/enact-key-index-observed.keys', runner.temp) || '' }}
         ENACT_CACHE_OUTCOMES_FILE: ${{ runner.temp }}/enact-cache-outcomes.jsonl
         ENACT_CACHE_S3_ENDPOINT: ${{ secrets.R2_ENDPOINT || env.R2_ENDPOINT }}
         ENACT_CACHE_WRITE: ${{ (github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository && github.head_ref != github.event.repository.default_branch) && 'pr_only' || '' }}
@@ -1017,6 +1019,16 @@ jobs:
           name: enact-pr-receipts-a${{ github.run_attempt }}-${{ matrix.task_id }}
           path: ${{ runner.temp }}/enact-pr-receipts-${{ matrix.task_id }}.json
           retention-days: "1"
+      - name: Upload Observed Cache Keys
+        id: upload_artifact_4
+        if: ${{ always() && github.event_name == 'push' && github.ref_name == github.event.repository.default_branch }}
+        continue-on-error: true
+        uses: actions/upload-artifact@v7
+        with:
+          if-no-files-found: ignore
+          name: enact-key-index-observed-a${{ github.run_attempt }}-${{ matrix.task_id }}
+          path: ${{ runner.temp }}/enact-key-index-observed.keys
+          retention-days: "1"
     - name: Retry Upload Telemetry [telemetry-${{ matrix.task_id }}]
       if: ${{ always() && !cancelled() && steps.upload_artifact_0.outcome == 'failure' }}
       continue-on-error: true
@@ -1056,6 +1068,15 @@ jobs:
         if-no-files-found: ignore
         name: enact-pr-receipts-a${{ github.run_attempt }}-${{ matrix.task_id }}
         path: ${{ runner.temp }}/enact-pr-receipts-${{ matrix.task_id }}.json
+        retention-days: "1"
+    - name: Retry Upload Observed Cache Keys
+      if: ${{ always() && !cancelled() && steps.upload_artifact_4.outcome == 'failure' }}
+      continue-on-error: true
+      uses: actions/upload-artifact@v7
+      with:
+        if-no-files-found: ignore
+        name: enact-key-index-observed-a${{ github.run_attempt }}-${{ matrix.task_id }}
+        path: ${{ runner.temp }}/enact-key-index-observed.keys
         retention-days: "1"
     - name: Upload Go Cache Helper Stats [go-cacheprog-stats-${{ matrix.task_id }}]
       if: always() && vars.ENACT_DEBUG_TELEMETRY == 'true' && contains(matrix.technology, 'go') && runner.environment == 'github-hosted' && (steps.go_cacheprog_verify.outputs.ready == 'true' || steps.go_cacheprog_packs.outputs.pack_restore == 'ok')

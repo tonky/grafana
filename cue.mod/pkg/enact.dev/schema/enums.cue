@@ -212,13 +212,68 @@ package schema
 }
 #FilterScopeMode: #FilterScope.Own | #FilterScope.Repo
 
-// Cache storage hierarchy
+// Cache storage hierarchy (legacy `#Cache.tier`) and disjoint pack role splits
+// (`#PackageCache`, `#BuildCachePack`, `#CacheRef`).
 #CacheTier: {
 	L1Only: "l1_only"
 	L2Only: "l2_only"
 	Tiered: "tiered"
+	Core:   "core"
+	Prod:   "prod"
+	Dev:    "dev"
+	Test:   "test"
 }
-#CacheTierMode: #CacheTier.L1Only | #CacheTier.L2Only | #CacheTier.Tiered
+#CacheStorageTierMode: #CacheTier.L1Only | #CacheTier.L2Only | #CacheTier.Tiered
+#CacheRoleMode:        #CacheTier.Core | #CacheTier.Prod | #CacheTier.Dev | #CacheTier.Test
+#CacheTierMode:        #CacheStorageTierMode | #CacheRoleMode
+
+// Typed cache primitive kind (`#PackageCache` vs `#BuildCache`)
+#CacheKind: {
+	Package: "package" // lockfile-verifiable package/dependency cache
+	Build:   "build"   // compiled intermediate build cache
+}
+#CacheKindMode: #CacheKind.Package | #CacheKind.Build
+
+// Build cache storage driver
+#CacheDriver: {
+	Pack: "pack" // streaming R2 directory packfile (e.g. ENGOPAK2, pnpm store)
+	Cas:  "cas"  // per-object remote CAS (e.g. sccache, GOCACHEPROG, Turbo)
+}
+#CacheDriverMode: #CacheDriver.Pack | #CacheDriver.Cas
+
+// Supported remote CAS compiler/build tools
+#CasTool: {
+	Sccache:     "sccache"
+	GoCacheProg: "gocacheprog"
+	Turbo:       "turbo"
+}
+#CasToolMode: #CasTool.Sccache | #CasTool.GoCacheProg | #CasTool.Turbo
+
+// Cache trust boundary
+#CacheTrust: {
+	Verified:   "verified"    // independently verifiable against lockfile checksums
+	Protected:  "protected"   // protected-branch writes only; PRs read-only
+	PrIsolated: "pr_isolated" // PRs read protected + write only to per-PR isolated prefix
+}
+#CacheTrustMode: #CacheTrust.Verified | #CacheTrust.Protected | #CacheTrust.PrIsolated
+
+// Package cache ecosystem
+#PackageEcosystem: {
+	CargoRegistry: "cargo_registry"
+	CargoGit:      "cargo_git"
+	GoMod:         "go_mod"
+	Pnpm:          "pnpm"
+	Uv:            "uv"
+}
+#PackageEcosystemMode: #PackageEcosystem.CargoRegistry | #PackageEcosystem.CargoGit |
+	#PackageEcosystem.GoMod | #PackageEcosystem.Pnpm | #PackageEcosystem.Uv
+
+// Symlink policy for streaming R2 directory packs
+#SymlinkPolicy: {
+	None:               "none"
+	RelativeWithinRoot: "relative_within_root"
+}
+#SymlinkPolicyMode: #SymlinkPolicy.None | #SymlinkPolicy.RelativeWithinRoot
 
 // Cache mutation mode
 #CacheMode: {

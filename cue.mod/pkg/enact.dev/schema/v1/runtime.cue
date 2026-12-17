@@ -37,6 +37,12 @@ import "time"
 	// Optional explicit steady-state memory reservation (MB), overriding the
 	// kind/name-based default table for multi-service runner sizing.
 	memory_mb?: int & >=0
+	// Optional explicit steady-state CPU reservation (cores) reserved once per container for
+	// this service. Omitted, no additive CPU reserve is added (0.0). When declared on one or
+	// more of a job's services, `resources.cpus` is the test-process budget and the container
+	// reserves `resources.cpus + sum(declared service cpus)` (used for container quantization
+	// and hosted `<= 4c` eligibility).
+	cpus?: number & >=0
 	mode?:      #ServiceTransportMode
 	placement?: #ServicePlacementMode
 	// The Redis service owning the unprefixed REDIS_* variables when a component uses several.
@@ -137,7 +143,7 @@ import "time"
 	version?: string
 	// `task`: each CI task (matrix entry or stage) keeps its own entry.
 	scope:     *"shared" | "task"
-	tier:      *#CacheTier.Tiered | #CacheTierMode
+	tier:      *#CacheTier.Tiered | #CacheStorageTierMode
 	mode:      *#CacheMode.ReadWrite | #CacheModeValue
 	// Tasks that read or write the cache; absent means every task. Both lists narrow the match.
 	used_by?: {
@@ -157,24 +163,28 @@ import "time"
 	// restores no entry fails, saying a seed is needed. A seed job per user, run only by a
 	// `workflow_dispatch` with `seed_caches` (on the default branch) or by `schedule`, runs
 	// it cold and saves the cache.
-	seed?: {
-		// cron
-		schedule?: string
-		// Trusted default-branch producer command run in `enact-warm.yml` on push/schedule/dispatch
-		command?: string & =~"[^[:space:]]"
-		// Optional worker name for the `warm-cache-<id>` producer job
-		worker?: string & =~"[^[:space:]]"
-		// Fail users closed on a cache miss outside a seed run (default: true without command, false with command)
-		required?: bool
-		// Ecosystem toolchains to restore & install before running `seed.command`
-		install?: [...("python" | "node" | "go")]
-		// Declared service names to boot via `enve run --locked --wait=10m --no-deps --with-services=<csv>`
-		services?: [...string & =~"^[A-Za-z0-9][A-Za-z0-9._-]*$"]
-		// Declared cache IDs to restore read-only before running `seed.command`
-		restore_caches?: [...string & =~"[^[:space:]]"]
-		// Optional enve.cue path for component-scoped dependency pull and seed execution
-		environment_file?: string & =~"[^[:space:]]"
-	}
+	seed?: #CacheSeed
+}
+
+// Trusted default-branch cache seeding configuration shared by `#Cache`, `#PackageCache`,
+// `#BuildCachePack`, and `#BuildCacheCas`.
+#CacheSeed: {
+	// cron
+	schedule?: string
+	// Trusted default-branch producer command run in `enact-warm.yml` on push/schedule/dispatch
+	command?: string & =~"[^[:space:]]"
+	// Optional worker name for the `warm-cache-<id>` producer job
+	worker?: string & =~"[^[:space:]]"
+	// Fail users closed on a cache miss outside a seed run (default: true without command, false with command)
+	required?: bool
+	// Ecosystem toolchains to restore & install before running `seed.command`
+	install?: [...("python" | "node" | "go")]
+	// Declared service names to boot via `enve run --locked --wait=10m --no-deps --with-services=<csv>`
+	services?: [...string & =~"^[A-Za-z0-9][A-Za-z0-9._-]*$"]
+	// Declared cache IDs to restore read-only before running `seed.command`
+	restore_caches?: [...string & =~"[^[:space:]]"]
+	// Optional enve.cue path for component-scoped dependency pull and seed execution
+	environment_file?: string & =~"[^[:space:]]"
 }
 
 // A component inside a larger Cargo workspace, or building elsewhere (repository-relative,
