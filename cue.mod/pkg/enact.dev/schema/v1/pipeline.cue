@@ -48,6 +48,11 @@ package schema
 	// enact-go, enact-node; or an `analysis.recorders` name). A footprint naming none of
 	// one is stale and records again, as at its version bump.
 	recorded_by?: [...string]
+	// The literal skip decorators (`@pytest.mark.skip`, `@unittest.skip`) of the job's tests
+	// skip on every platform: the repository has no plugin, hook or subclass lifting one on
+	// some platform. A test file those alone skipped where CI recorded it is then selected as
+	// any other on another platform, not run there on every change. Default: false.
+	literal_skips_everywhere?: bool
 	resources?:         #ResourceSpec
 	resource_forecast?: #ResourceForecastPolicy
 	// What one shard takes while it records footprints (a coverage build, its linked
@@ -112,6 +117,8 @@ package schema
 	collection_identity?: #CollectionIdentity
 	// Opt this job into PR-attempt incremental pass reuse (`pr_pass_reuse`).
 	pr_pass_reuse?: bool
+	// Opt this split job into pre-sharding per-file PR pass reuse (`pr_pass_reuse_files`).
+	pr_pass_reuse_files?: bool
 	// Opt this job into concurrent execution across `component.depends_on` edges inside a
 	// dedicated stage (`--stage`) when it neither mutates shared workspace trees nor relies
 	// on undeclared side-effects from upstream components' jobs in the same stage.
@@ -122,6 +129,39 @@ package schema
 	// `rustfmt`) and enabled for all other jobs in a Rust component. Set `false` to opt a
 	// non-compiling wrapper script out, or `true` to force provisioning.
 	cargo_target_cache?: bool
+	// Python distributions this job's tests never use, keyed by distribution name, as
+	// `enact helper py-skip generate` writes them. An indexed Python restore leaves them (and the
+	// dependencies only they need) out of the install, and the `pytest_py_skip_guard`
+	// recorder fails a run that imports, probes or executes one.
+	python_skip?: [string]: #PythonSkip
+	// Optional alternative placement shape evaluated after the baseline fleet schedule is
+	// computed (leaf jobs only). Adopted only when it fits on `worker` without displacing
+	// other jobs, finishes no later than the baseline plan, and strictly reduces allocated
+	// vCPU-minutes.
+	alternative_shape?: #AlternativeShape
+}
+
+// Opt-in alternative execution shape for a leaf job evaluated against the finished
+// baseline schedule without pinning or displacing other jobs.
+#AlternativeShape: {
+	worker:    string & !=""
+	shards:    int & >0
+	resources: #ResourceSpec
+	// Measured full-suite execution duration (seconds, excluding CI runner setup overhead,
+	// which is charged once per shard from `worker.setup_overhead_sec`). Required unless
+	// enough own-shape history runs exist; omitted with no history refuses the alternative.
+	duration_sec?: number & >0
+	// Optional fixed in-job startup (seconds, e.g. service boot) kept unscaled when a
+	// partial selection scales `duration_sec` by known per-target weights.
+	startup_sec?: number & >=0
+}
+
+// What a skipped Python distribution provides, so a run can recognize a use of it.
+#PythonSkip: {
+	// Top-level import names (`sklearn` for `scikit-learn`).
+	modules?: [...string]
+	// Console scripts it installs.
+	scripts?: [...string]
 }
 
 // Lightweight collection identity producer for a job's configured exclusion role.
@@ -289,6 +329,17 @@ package schema
 		ranked_fallback?:               bool | *false
 		weight_by_planned_host?:        bool | *false
 	}
+	// Two suites at once on one capped hosted machine, half its cores each, when the matrix
+	// would queue for machines and ends sooner that way. `slowdown`: how much longer a suite
+	// takes beside another one (1.25: a quarter). `alone`: components that name a database,
+	// topic or port the same way in every run (a trailing `*` matches any ending).
+	side_by_side?: {
+		slowdown: number & >=1 & <=2 | *1.25
+		alone?: [...string & !=""]
+	}
+	// Hosted matrix rows GitHub may have released at once; the rest start longest first. Set
+	// it to the hosted machines the workflow gets. Self-hosted rows are never held back.
+	matrix_window?: int & >0
 	history?: #CiHistory
 	// Available worker / runner types in the CI environment
 	workers?: [string]: #WorkerSpec
@@ -315,11 +366,13 @@ package schema
 		timeout_minutes?:      int & >0
 	}
 	plan_artifact?:       bool | *false
+	git_seed?:            bool | *false
 	dispatch?:       *"static" | "work_stealing"
 	work_stealing?:  #WorkStealingConfig
 	row_fleet_label?:     string & !=""
 	row_fleet_replace?:   string & !=""
 	publish_environment?: string & !=""
+	base_branch?:         string & !=""
 
 	// Global concurrency limits across the pipeline
 	concurrency?: {
@@ -473,6 +526,13 @@ package schema
 	// With `go_mod_pack: true`, selects whether to pack `$GOMODCACHE/cache/download` only
 	// (`"download"`, default) or full `$GOMODCACHE` (`"full"`) for live canary A/B testing.
 	go_mod_pack_mode?: "download" | "full"
+	// Unified indexed streaming pack cache (`enact ci indexed-pack`) across Go, Node (pnpm),
+	// Python (uv/wheels/venv), and Rust (Cargo). Off by default; when true, replaces legacy
+	// bespoke cache restore/warm steps with unified indexed-pack steps.
+	indexed_packs?: bool
+	// Optional max in-flight range concurrency override for `restore-indexed-pnpm` on
+	// GitHub-hosted runners (`runner.environment == 'github-hosted'`).
+	pnpm_max_concurrency?: int & >0
 }
 
 // Dedicated ephemeral PR-only remote cache bucket configuration (`ci.remote_cache.pr`).
@@ -666,6 +726,9 @@ package schema
 	// instrumentation. They remain owned by the suite and run conservatively as untraced
 	// in CI, excluded from recording requests (`ENACT_FOOTPRINT_TARGETS` / `recorder: "trace"`).
 	untraced?: [...#Untraced]
+	// Repository-relative globs that always run the whole suite when changed,
+	// without turning off default `rules: []` behavior for other files.
+	full_component_paths?: [...string]
 	// Tests of the suite only one architecture runs (a wheel the other lacks), with why: CI
 	// runs them in an entry of their own pinned to `arch`, and the rest of the suite on any.
 	arch_exclusions?: [...#ArchExclusion]
@@ -690,6 +753,12 @@ package schema
 	// the read as REACH_UNDECLARED_INPUT and a change to it alone doesn't select the
 	// suite's untraced tests.
 	incidental_reads?: [...string]
+	// Literal paths of files in other jobs' `outputs` that the suite's setup creates empty
+	// when missing, before any test starts, and that nothing in the suite writes again
+	// (`touch frontend/dist/index.html`). A test that read one empty saw that placeholder,
+	// not the build: edits to the build's sources don't select it by that read. Declare a
+	// file only when the setup is fixed; any content found there still selects.
+	placeholder_files?: [...string]
 	// Shard partitioning order: "balanced" (LPT greedy bin-packing) or "contiguous"
 	// (contiguous min-max block partitioning that preserves test declaration order).
 	shard_order?: #ShardOrder
@@ -717,7 +786,8 @@ package schema
 }
 
 #NotRun: {
-	// Path patterns naming the tests, under this component's roots.
+	// Path patterns naming the tests, under this component's roots (`target_scope.not_run`)
+	// or anywhere in the repository (`tests_not_run`).
 	tests: [...string] & [_, ...]
 	reason: string & =~"\\S"
 }
@@ -797,6 +867,11 @@ package schema
 
 	// Global filesystem cone for sparse checkout and unmapped audit
 	workspace_scope?: #WorkspaceScope
+
+	// Test files no suite of this pipeline knows, and why: another workflow runs them, or
+	// nothing does. `enact check` flags every other test file outside the suites. Leave a
+	// suite's own tests out with its `target_scope.not_run`.
+	tests_not_run?: [...#NotRun]
 
 	// Where a run's services run. "per_run": an enve instance of the run's own, every port
 	// a free one (tasks read ports from ENVE_SERVICE_<NAME>_PORT), so concurrent runs,

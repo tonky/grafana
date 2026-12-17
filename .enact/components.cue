@@ -365,7 +365,7 @@ pipeline: {
 			title: "Environment, pipeline and CI"
 			root:  "."
 			watch_paths: [
-				"enve.cue", "enve.lock", ".enact/{ci,components}.cue",
+				"enve.cue", "enve.lock", ".enact/{ci,components,tests_not_run}.cue",
 				"helpers/lib.sh", "helpers/flake-retry.sh", "helpers/flake-quarantine.json",
 			]
 		}
@@ -583,8 +583,9 @@ pipeline: {
 			target_scope: {
 				fallback:           "none"
 				tests:              ["{pkg,apps}/**/*_test.go"]
+				exclude:            list.Concat([_backendExclude, [for m in baseModules if m != "pkg/plugins/codegen" {"\(m)/**/*_test.go"}]])
 				exclude_test_names: "^(TestIntegration|TestFeatureToggleFiles$)"
-				not_run:            list.Concat([_backendNotRun, [{reason: "a platform module's: base:test runs it", tests: [for m in baseModules if m != "pkg/plugins/codegen" {"\(m)/**/*_test.go"}]}]])
+				not_run:            _backendNotRun
 				rules:              (goRules & {_suite: "backend"}).out
 			}
 		}
@@ -617,12 +618,6 @@ pipeline: {
 					max_shards:       16
 					recorder:         "trace"
 					record_resources: {cpus: 4, memory_mb: 7168}
-				}
-				// Keep postgres/mysql integration shards on the dedicated self-hosted fleet (ibp8/l7/mac1)
-				// so wave-2 DB shards never spill onto the 20-slot GitHub hosted pool and starve e2e:test /
-				// backend:test / integration-sqlite while self-hosted hosts sit idle (#21).
-				if db != "sqlite" {
-					worker: "dedicated"
 				}
 				services: dbServices
 				jobs: test: {

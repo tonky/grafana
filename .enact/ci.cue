@@ -30,7 +30,8 @@ pipeline: schema.#Pipeline & {
 		cpu_margin:    1.25
 		min_attempts:  3
 		min: {cpus: 1.0, memory_mb: 1024}
-		// Cap at 6.0 CPUs so e2e:test / e2e:build never exceed ibp8's max.cpus=6 and trap 20 shards on l7 alone (#171).
+		// Keep at 6.0 CPUs for the first Grafana comparison (note: e2e:test and e2e:build-catalog-plugins
+		// use worker: "github", and ax102 is the sole active dedicated host; re-check ax102 placement on DB shards).
 		max: {cpus: 6.0, memory_mb: 16384}
 	}
 	env: {
@@ -70,16 +71,21 @@ pipeline: schema.#Pipeline & {
 		}
 	}
 	// CI's matrix jobs install the pnpm workspace (pnpm-lock.yaml) before the frontend's tasks.
+	// `ci.remote_cache.indexed_packs: true` supersedes legacy `toolchain.node.cache_pack` (and avoids
+	// dev.39's enact-gha `install.rs:203` emitting a dangling `steps.node_l1_cache` reference).
 	toolchain: node: {
 		package_manager: "pnpm"
-		cache_pack:      true
 	}
 	ci: {
 		gate:                true
 		dev_mode:            true
+		plan_artifact:       true
+		git_seed:            true
+		base_branch:         "enact"
 		publish_environment: "enact-publisher"
+		detect:              {cpus: 4, memory_mb: 6144, prefer: "ax102"}
 		soft_placement: {fallback_seconds: 15, ranked_fallback: true, weight_by_planned_host: true}
-		scheduler: {makespan_tolerance: 1.05, default_task_sec: 180, max_matrix_size: 128}
+		scheduler: {makespan_tolerance: 1.05, default_task_sec: 180, max_matrix_size: 128, max_queue_wait_s: 120}
 		history: {workflow: ".github/workflows/ci.yml"}
 		diagnostic_paths: [
 			".enact/state/diagnostics/grafana-e2e/*/results/**",
@@ -101,19 +107,9 @@ pipeline: schema.#Pipeline & {
 			public_key: "enve-r2-1:ckHPTeWVef6mba+1AwWHjKYCsUWKPfP9IXPm5YXNoHg="
 			repo:       "tonky/grafana"
 			branch:     "enact"
-			// Hosted Go jobs read the Go build cache keyless through public_url; only the
-			// protected warm-go-r2 writer (publish_environment) gets write credentials.
-			go_cacheprog:             true
-			go_cacheprog_canary_only: true
-			go_cacheprog_packs:        true
-			go_cacheprog_pack_base:    true
-			go_cacheprog_pack_default: "protected-v2-clean"
-			go_mod_pack:               true
-			go_mod_pack_mode:          "download"
-			go_cacheprog_pack_env_aliases: {
-				".enact/env/pg/enve.cue":    ".enact/env/go/enve.cue"
-				".enact/env/mysql/enve.cue": ".enact/env/go/enve.cue"
-			}
+			// Unified indexed streaming pack cache (Go, pnpm) replacing legacy go_cacheprog*/go_mod_pack.
+			indexed_packs:        true
+			pnpm_max_concurrency: 16
 			pr: {
 				secrets: {
 					bucket:            "R2_PR_BUCKET"
@@ -125,23 +121,31 @@ pipeline: schema.#Pipeline & {
 		}
 		allow_broad: branch_prefixes: ["mirror-broad/"]
 		budget: {enforce: false, untraced_tests: 100, wall_minutes: 30}
+		// Start waiting hosted jobs longest first, as many at once as we get hosted machines.
+		// Jobs for ax102 are never held back: its dispatcher picks the longest itself.
+		matrix_window: 20
+		// Every self-hosted job gets a label of its own, so that GitHub hands it to the machine
+		// the dispatcher started for it. Without it any job of the same size can take that machine.
+		row_fleet_label: "tonky-ci-row"
 		// Runner pools calibrated from measured Grafana/PostHog/n8n runs (agentic/KNOWLEDGE.md tonky-ci).
 		workers: {
 			github: {
 				// Standard x86_64 public capacity (20-VM quota_group). Public spill uses x64 only;
-				// self-hosted keeps mac1 ARM64 + ibp8/l7 x64 (avoids noisy ubuntu-24.04-arm VMs).
+				// self-hosted keeps ax102 x64 (mac1/ibp8/l7 offline; avoids noisy ubuntu-24.04-arm VMs).
 				preset: "github-public", labels: ["ubuntu-26.04"], quota_group: "github-public"
 				tier: "on_demand", available: 20, cost_per_min: 0
-				// Calibrated from measured 58-87s cold preparation on ubuntu-24.04.
-				setup_overhead_sec: 80
-				throughput:         0.75
+				// Initial values carried over from PostHog (Grafana's own hosted prep measured 58-87 s);
+				// recalibrate from the first dev.72 Grafana runs.
+				setup_overhead_sec: 61
+				throughput:         1.0
 				timeout_minutes:    90
 			}
 			"mac1": {
+				// Kept off CI per 24 Dec decision (CI uses ax102 + GitHub-hosted only so the Mac stays free).
 				labels:          ["self-hosted", "Linux", "ARM64", "tonky-ci"]
 				host_id:         "mac1"
 				tier:            "dedicated"
-				available:       1
+				available:       0
 				cost_per_min:    0.010
 				// Calibrated from #168-#208 fleet runs (balanced self-hosted vs hosted overflow).
 				throughput:      1.0
@@ -164,7 +168,7 @@ pipeline: schema.#Pipeline & {
 				labels:          ["self-hosted", "Linux", "X64", "tonky-ci"]
 				host_id:         "ibp8"
 				tier:            "dedicated"
-				available:       1
+				available:       0
 				cost_per_min:    0.010
 				throughput:      0.6
 				timeout_minutes: 90
@@ -183,9 +187,8 @@ pipeline: schema.#Pipeline & {
 				}
 			}
 			l7: {
-				// A second X64 host (16t, ~13 GiB free), up to 8c/8G allocations when idle.
-				// A gate lane holding l7 drains its dispatcher to zero.
-				labels: ["self-hosted", "Linux", "X64", "tonky-ci"], host_id: "l7", tier: "dedicated", available: 1, cost_per_min: 0.006, throughput: 1.0, timeout_minutes: 90
+				// Offline alongside ibp8; kept declared with available: 0 until back in rotation.
+				labels: ["self-hosted", "Linux", "X64", "tonky-ci"], host_id: "l7", tier: "dedicated", available: 0, cost_per_min: 0.006, throughput: 1.0, timeout_minutes: 90
 				pool: {
 					cpus: 16, memory_mb: 12288
 					quantization: {
@@ -195,6 +198,31 @@ pipeline: schema.#Pipeline & {
 						runtime_reserve_mb: 1024
 						min: {cpus: 1, memory_mb: 2048}
 						max: {cpus: 8, memory_mb: 8192}
+						control: {cpus: 2, memory_mb: 6144}
+					}
+				}
+			}
+			ax102: {
+				labels:             ["self-hosted", "Linux", "X64", "tonky-ci"]
+				host_id:            "ax102"
+				tier:               "dedicated"
+				available:          1
+				cost_per_min:       0.008
+				// 70 s with the 2 s warm start, the median of its test jobs.
+				setup_overhead_sec: 68
+				// Measured 1.28 over 1,611 test files; 1.35 to 1.45 plan a large PR best.
+				throughput:         1.4
+				timeout_minutes:    90
+				pool: {
+					cpus:      28
+					memory_mb: 114688
+					quantization: {
+						label_prefix:       "tonky-ci"
+						cpu_step:           1
+						memory_step_mb:     1024
+						runtime_reserve_mb: 1024
+						min: {cpus: 1, memory_mb: 2048}
+						max: {cpus: 16, memory_mb: 32768}
 						control: {cpus: 2, memory_mb: 6144}
 					}
 				}

@@ -2,9 +2,37 @@ package enact
 
 import "list"
 
-// Go _test.go files that `backend:test` (`go test -short` rootless without Docker) does
-// not run: Docker container suites (Gitea / Alertmanager), integration-only or external
-// service (Redis / Memcached / Postgres / Vertex / Bedrock) suites, and helper-only files.
+// Go `_test.go` files skipped by `backend:test` (`go test -short`) because they are
+// integration-only and already run by `integration-{sqlite,postgres,mysql}:test`.
+_backendExclude: [
+	"apps/live/pkg/managedstream/cache_redis_test.go",
+	"pkg/infra/filestorage/fs_integration_test.go",
+	"pkg/infra/remotecache/memcached_storage_integration_test.go",
+	"pkg/infra/remotecache/redis_storage_integration_test.go",
+	"pkg/registry/apis/provisioning/jobs/sync/worker_integration_test.go",
+	"pkg/registry/apps/annotation/postgres_backfill_integration_test.go",
+	"pkg/registry/apps/annotation/postgres_store_test.go",
+	"pkg/registry/apps/annotation/tags_handler_test.go",
+	"pkg/server/module_server_test.go",
+	"pkg/services/libraryelements/libraryelements_k8s_folder_test.go",
+	"pkg/storage/unified/migrations/resource_migration_test.go",
+	"pkg/storage/unified/migrations/table_locker_test.go",
+	"pkg/tests/api/alerting/api_remote_alertmanager_test.go",
+	"pkg/tests/api/alerting/high_availability_test.go",
+	"pkg/tests/api/azuremonitor/azuremonitor_test.go",
+	"pkg/tests/apis/dashboard/snapshot_test.go",
+	"pkg/tests/apis/folder/folder_tree_test.go",
+	"pkg/tests/apis/folder/parity_test.go",
+	"pkg/tests/apis/iam/teambinding/team_binding_integration_test.go",
+	"pkg/tests/apis/provisioning/orgs/namespace_isolation_test.go",
+	"pkg/tests/apis/provisioning/orgs/usagestats_test.go",
+	"pkg/tests/apis/provisioning/repository_conditions_patch_test.go",
+	"pkg/tests/apis/provisioning/status_patch_test.go",
+]
+
+// Go _test.go files that no suite runs (`backend:test` is rootless `go test -short`
+// without Docker): Docker container suites (Gitea / Alertmanager), external-service
+// or short-mode-skipped suites not in `_integrationTests`, and helper-only files.
 _backendNotRun: [
 	{
 		reason: "needs Docker testcontainers (Gitea git server or Alertmanager/Prometheus)"
@@ -13,21 +41,13 @@ _backendNotRun: [
 		]
 	},
 	{
-		reason: "integration-only, external service, skipped in short mode, or helper-only _test.go"
+		reason: "external service, skipped in short mode, or helper-only _test.go not in integration suites"
 		tests: [
-			"apps/live/pkg/managedstream/cache_redis_test.go", "pkg/components/imguploader/localuploader_test.go",
-			"pkg/infra/filestorage/fs_integration_test.go", "pkg/infra/remotecache/memcached_storage_integration_test.go",
-			"pkg/infra/remotecache/redis_storage_integration_test.go", "pkg/registry/apps/annotation/postgres_backfill_integration_test.go",
-			"pkg/registry/apps/annotation/postgres_store_test.go", "pkg/registry/apps/annotation/tags_handler_test.go",
-			"pkg/server/module_server_test.go",
+			"pkg/components/imguploader/localuploader_test.go",
 			"pkg/services/provisioning/plugins/config_reader_test.go",
-			"pkg/storage/unified/migrations/registry_test.go", "pkg/storage/unified/migrations/resource_migration_test.go",
-			"pkg/storage/unified/migrations/resources_test.go", "pkg/storage/unified/migrations/service_test.go",
-			"pkg/storage/unified/migrations/status_reader_test.go", "pkg/storage/unified/migrations/table_locker_test.go",
+			"pkg/storage/unified/migrations/registry_test.go", "pkg/storage/unified/migrations/resources_test.go",
+			"pkg/storage/unified/migrations/service_test.go", "pkg/storage/unified/migrations/status_reader_test.go",
 			"pkg/storage/unified/migrations/validator_test.go", "pkg/storage/unified/search/rerank/provider/provider_test.go",
-			"pkg/tests/api/alerting/api_remote_alertmanager_test.go", "pkg/tests/api/alerting/high_availability_test.go",
-			"pkg/tests/api/azuremonitor/azuremonitor_test.go", "pkg/tests/apis/folder/folder_tree_test.go",
-			"pkg/tests/apis/folder/parity_test.go", "pkg/tests/apis/iam/teambinding/team_binding_integration_test.go",
 			"pkg/util/interface_test.go",
 			"pkg/util/ip_address_test.go", "pkg/util/json_test.go",
 			"pkg/util/md5_test.go", "pkg/util/reverse_test.go",
@@ -35,13 +55,6 @@ _backendNotRun: [
 			"pkg/util/strings_test.go", "pkg/util/svg_test.go",
 			"pkg/util/xorm/sequence_test.go", "pkg/util/xorm/session_reset_test.go",
 			"pkg/util/xorm/xorm_test.go",
-			"pkg/services/libraryelements/libraryelements_k8s_folder_test.go",
-			"pkg/registry/apis/provisioning/jobs/sync/worker_integration_test.go",
-			"pkg/tests/apis/provisioning/repository_conditions_patch_test.go",
-			"pkg/tests/apis/provisioning/status_patch_test.go",
-			"pkg/tests/apis/dashboard/snapshot_test.go",
-			"pkg/tests/apis/provisioning/orgs/namespace_isolation_test.go",
-			"pkg/tests/apis/provisioning/orgs/usagestats_test.go",
 		]
 	},
 ]

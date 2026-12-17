@@ -2,8 +2,8 @@
   "platforms": {
     "aarch64-darwin": {
       "binding": {
-        "environment_sha256": "fc5a3ecea314704bd625f5ab457afeee4e9a1a09cd3e9a9b6dc596d1b5feaed7",
-        "inventory_sha256": "61246e45472ac4e4fe49408963ab94a6bc1af4d00dc2143f94399d1816ce5244",
+        "environment_sha256": "b954054bc81e5ef5c0b32ae58c18b971568e1f254ac8d7b8dc3590c5638a949b",
+        "inventory_sha256": "9ee5519a18a025529830843301af3ea0f0c5399f003be54bd07be5d54bf6f1e3",
         "profile": null,
         "version": 2
       },
@@ -2389,7 +2389,7 @@
           }
         },
         "lockSourcePath": "enve.lock",
-        "projectSha256": "e9ba7c9b9a09cc760aec4ce11790523412565e3df607ee60e5841bea53c7e891"
+        "projectSha256": "ca40e3b3139c2630bdf6d3ce2ccb2a66fa805b3f134333cd6570d3517f406544"
       },
       "environment": {
         "CGO_ENABLED": "0",
@@ -2822,8 +2822,8 @@
     },
     "aarch64-linux": {
       "binding": {
-        "environment_sha256": "fc5a3ecea314704bd625f5ab457afeee4e9a1a09cd3e9a9b6dc596d1b5feaed7",
-        "inventory_sha256": "1d0bfd3347ec55aaa535be803295ea06f1cce6be89508e522dde6022709b6e80",
+        "environment_sha256": "b954054bc81e5ef5c0b32ae58c18b971568e1f254ac8d7b8dc3590c5638a949b",
+        "inventory_sha256": "9afa27b001556daf39dce869cc0e4b88f0d20ada9ee97d2cbb8660052783814e",
         "profile": null,
         "version": 2
       },
@@ -3144,6 +3144,9 @@
           ]
         },
         {
+          "hash_name": "3di0b0pazj2bsar8w0hjk67q727zf1jm-playwright-browsers-1.64.1"
+        },
+        {
           "hash_name": "3g2mlwyf1wkiwkjcv86hi9j9d73r9xz9-pcre2-10.49",
           "nar_hash": "sha256:1dp91x77pwsy8ibgxbm1ndzjbrrb85i0vz6qnl2iv7ci2m77x9vm",
           "nar_size": 1984920,
@@ -3178,9 +3181,6 @@
           "nar_hash": "sha256:09gzvj49kawdvxxdqfhwh2nnb92zkyab6a3m37nqq11aszf2xbnq",
           "nar_size": 668368,
           "references": []
-        },
-        {
-          "hash_name": "3vh5l0d10k0vgmv5vrz3n34wsnn6pd6r-playwright-browsers-1.64.1"
         },
         {
           "hash_name": "3vmr8i728qd2xw01rdpiadcg88x6d5xn-libxrandr-1.5.5-dev",
@@ -5837,7 +5837,7 @@
               "constraint": {
                 "attr": "gcc-unwrapped",
                 "context": "profiles.dev",
-                "output": null,
+                "output": "lib",
                 "system": "aarch64-linux",
                 "version": null
               },
@@ -6771,7 +6771,7 @@
           }
         },
         "lockSourcePath": "enve.lock",
-        "projectSha256": "e9ba7c9b9a09cc760aec4ce11790523412565e3df607ee60e5841bea53c7e891"
+        "projectSha256": "ca40e3b3139c2630bdf6d3ce2ccb2a66fa805b3f134333cd6570d3517f406544"
       },
       "environment": {
         "CGO_ENABLED": "0",
@@ -6783,13 +6783,13 @@
         "ENVE_SERVICE_POSTGRES_HOST": "127.0.0.1",
         "ENVE_SERVICE_POSTGRES_PORT": "5442",
         "ENVE_SERVICE_POSTGRES_URL": "postgresql://postgres@127.0.0.1:5442/postgres",
-        "FONTCONFIG_FILE": "$ENVE_STORE_DIR/3vh5l0d10k0vgmv5vrz3n34wsnn6pd6r-playwright-browsers-1.64.1/fonts.conf",
+        "FONTCONFIG_FILE": "$ENVE_STORE_DIR/3di0b0pazj2bsar8w0hjk67q727zf1jm-playwright-browsers-1.64.1/fonts.conf",
         "GOTOOLCHAIN": "local",
         "MYSQL_HOST": "127.0.0.1",
         "MYSQL_PORT": "${ENVE_SERVICE_MYSQL_PORT}",
         "MYSQL_URL": "mysql://root@127.0.0.1:3316",
         "PGVECTOR_TEST_DB": "host=127.0.0.1 port=${ENVE_SERVICE_POSTGRES_PORT} dbname=grafana_vectors user=grafanatest password=grafanatest sslmode=disable",
-        "PLAYWRIGHT_BROWSERS_PATH": "$ENVE_STORE_DIR/3vh5l0d10k0vgmv5vrz3n34wsnn6pd6r-playwright-browsers-1.64.1",
+        "PLAYWRIGHT_BROWSERS_PATH": "$ENVE_STORE_DIR/3di0b0pazj2bsar8w0hjk67q727zf1jm-playwright-browsers-1.64.1",
         "PLAYWRIGHT_SKIP_VALIDATE_HOST_REQUIREMENTS": "1",
         "PNPM_MANAGE_PACKAGE_MANAGER_VERSIONS": "false",
         "POSTGRES_HOST": "127.0.0.1",
@@ -7069,7 +7069,6 @@
             "436wszxjxx193gfpj2swpqzx0fhxlk4a-libxkbcommon-1.13.2",
             "57a353ppmcwm9l6r3r3z5kjbdwrmhhlj-dbus-1.16.2-lib",
             "64hhb5cd6hzjlv4qpas8dnipys3za328-nspr-4.40-dev",
-            "812525ks0y12m1nzrxwlrnq945skg7ll-gcc-16.2.0",
             "8g5mv7lflm3mpxjjxja9k25ya9mynjqz-libxkbcommon-1.13.2-dev",
             "9drcxizh69156rz75arx94jk4qsr0djn-alsa-lib-1.2.16.1",
             "avan613krswz2a74fy43ilc0498ir99h-libxext-1.3.7",
@@ -7108,7 +7107,7 @@
             "yggih4x107bxf2vl162yxy1ypm9jhhwm-liberation-fonts-2.1.5",
             "zgmaizk43g99ihidpl181wbf5cfgkj3p-glibc-2.44-57-bin"
           ],
-          "closure": "3vh5l0d10k0vgmv5vrz3n34wsnn6pd6r-playwright-browsers-1.64.1",
+          "closure": "3di0b0pazj2bsar8w0hjk67q727zf1jm-playwright-browsers-1.64.1",
           "version": "1.64.1"
         },
         "pnpm": {
@@ -7247,8 +7246,8 @@
     },
     "x86_64-linux": {
       "binding": {
-        "environment_sha256": "fc5a3ecea314704bd625f5ab457afeee4e9a1a09cd3e9a9b6dc596d1b5feaed7",
-        "inventory_sha256": "618744e4a9a208342605be252c068a9d3c91920bb66c181228e5dea52d214372",
+        "environment_sha256": "b954054bc81e5ef5c0b32ae58c18b971568e1f254ac8d7b8dc3590c5638a949b",
+        "inventory_sha256": "ff3bede6b644456912ed94d0e9d33fe9c505f54d7a13fde8bb37e774cb3400ea",
         "profile": null,
         "version": 2
       },
@@ -7721,9 +7720,6 @@
         },
         {
           "hash_name": "6irqz4c18rsbwvn4ybpc62qxiny1jmwh-postgresql-with-pgvector-17"
-        },
-        {
-          "hash_name": "6mfh2sg2bqvb1c2z63iy21iclc4fhgn1-playwright-browsers-1.64.1"
         },
         {
           "hash_name": "6xqfv5lvb42x59imw1dwqy3wmwpws7hl-lief-1.0.0",
@@ -9725,6 +9721,9 @@
           ]
         },
         {
+          "hash_name": "zpp7i94s575k5pmfbmp8y16c29s3rd9n-playwright-browsers-1.64.1"
+        },
+        {
           "hash_name": "zrr9acf2m60fkzdhrk434wf69sfgavl6-util-linux-minimal-2.42.4-swap",
           "nar_hash": "sha256:0j4fblxjpzmkl0qiiggpadc1bi0ylv0mys2435sazbh0v194x85c",
           "nar_size": 164032,
@@ -10263,7 +10262,7 @@
               "constraint": {
                 "attr": "gcc-unwrapped",
                 "context": "profiles.dev",
-                "output": null,
+                "output": "lib",
                 "system": "x86_64-linux",
                 "version": null
               },
@@ -11197,7 +11196,7 @@
           }
         },
         "lockSourcePath": "enve.lock",
-        "projectSha256": "e9ba7c9b9a09cc760aec4ce11790523412565e3df607ee60e5841bea53c7e891"
+        "projectSha256": "ca40e3b3139c2630bdf6d3ce2ccb2a66fa805b3f134333cd6570d3517f406544"
       },
       "environment": {
         "CGO_ENABLED": "0",
@@ -11209,13 +11208,13 @@
         "ENVE_SERVICE_POSTGRES_HOST": "127.0.0.1",
         "ENVE_SERVICE_POSTGRES_PORT": "5442",
         "ENVE_SERVICE_POSTGRES_URL": "postgresql://postgres@127.0.0.1:5442/postgres",
-        "FONTCONFIG_FILE": "$ENVE_STORE_DIR/6mfh2sg2bqvb1c2z63iy21iclc4fhgn1-playwright-browsers-1.64.1/fonts.conf",
+        "FONTCONFIG_FILE": "$ENVE_STORE_DIR/zpp7i94s575k5pmfbmp8y16c29s3rd9n-playwright-browsers-1.64.1/fonts.conf",
         "GOTOOLCHAIN": "local",
         "MYSQL_HOST": "127.0.0.1",
         "MYSQL_PORT": "${ENVE_SERVICE_MYSQL_PORT}",
         "MYSQL_URL": "mysql://root@127.0.0.1:3316",
         "PGVECTOR_TEST_DB": "host=127.0.0.1 port=${ENVE_SERVICE_POSTGRES_PORT} dbname=grafana_vectors user=grafanatest password=grafanatest sslmode=disable",
-        "PLAYWRIGHT_BROWSERS_PATH": "$ENVE_STORE_DIR/6mfh2sg2bqvb1c2z63iy21iclc4fhgn1-playwright-browsers-1.64.1",
+        "PLAYWRIGHT_BROWSERS_PATH": "$ENVE_STORE_DIR/zpp7i94s575k5pmfbmp8y16c29s3rd9n-playwright-browsers-1.64.1",
         "PLAYWRIGHT_SKIP_VALIDATE_HOST_REQUIREMENTS": "1",
         "PNPM_MANAGE_PACKAGE_MANAGER_VERSIONS": "false",
         "POSTGRES_HOST": "127.0.0.1",
@@ -11531,10 +11530,9 @@
             "wbikdcgx3q49lbvlcgscg0bb8xdkaiz7-nspr-4.40",
             "x0mrv10p8wk6h8znq6fkn6rgkgdwbgr3-libxdamage-1.1.7",
             "xj28m1zm1qn3a0zjlvwcz0v4jlg0csi8-dbus-1.16.2-lib",
-            "xpaz3fi6ibqxb9sla4gjlp0c82v566y8-gcc-16.2.0",
             "zwyq3fbja6an15mcv9jvfz0fm8d7q64v-nspr-4.40-dev"
           ],
-          "closure": "6mfh2sg2bqvb1c2z63iy21iclc4fhgn1-playwright-browsers-1.64.1",
+          "closure": "zpp7i94s575k5pmfbmp8y16c29s3rd9n-playwright-browsers-1.64.1",
           "version": "1.64.1"
         },
         "pnpm": {
