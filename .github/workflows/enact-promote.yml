@@ -29,7 +29,7 @@ jobs:
     env:
       ENACT_BIN_TAG: v0.1.0-dev.75
       ENACT_BIN_SHA256: 456fa8c8d9e1f639fec8294dff410f46cc68c1be36f98e4c265c4bb9eace81c8
-      ENVE_BIN_SHA256: 914982c5aeaf561f9a7ef24f08b38b05a762b8c541c7744c7e4100b86708522a
+      ENVE_BIN_SHA256: 1d169f60262b41fd3340562f51cda41bb8a12d2f147389aa36c097f2beeeaed1
       ENACT_WORKFLOW_SHA256: sha256:f4b2b8c5f40b4dc6950793823a5178d10591e5221f66f2c97b6fe661a8ab51e7
       TARGET_SHA: ${{ inputs.merge_sha || github.sha }}
     steps:
