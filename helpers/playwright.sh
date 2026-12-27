@@ -368,7 +368,8 @@ run_owed_cover_recording() {
     local plan_cmd=(
         enact ci e2e-cover plan-owed
         --shard-specs-file "${shard_specs_file}"
-        --revision "${rev}"
+        --expected-coverpkg "${coverpkg}"
+        --expected-build-identity "${goos}-${goarch}-${go_ver}"
         --max-fraction "${ENACT_E2E_COVER_MAX_FRACTION:-0.10}"
         --max-per-shard "${ENACT_E2E_COVER_MAX_PER_SHARD:-2}"
         --owed-out "${owed_specs_file}"

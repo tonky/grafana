@@ -141,6 +141,10 @@ import "time"
 	restore_keys?: [...string]
 	// bump to drop every existing entry
 	version?: string
+	// Optional expected lowercase hex SHA-256 digests keyed by relative file path.
+	// Pinned caches include the pin digest in the key, use exact-key-only restore,
+	// verify digests before accepting restored/host copies, and restore in Detect.
+	pin_sha256?: [string]: string
 	// `task`: each CI task (matrix entry or stage) keeps its own entry.
 	scope:     *"shared" | "task"
 	tier:      *#CacheTier.Tiered | #CacheStorageTierMode
@@ -183,6 +187,9 @@ import "time"
 	services?: [...string & =~"^[A-Za-z0-9][A-Za-z0-9._-]*$"]
 	// Declared cache IDs to restore read-only before running `seed.command`
 	restore_caches?: [...string & =~"[^[:space:]]"]
+	// Published `#Job.outputs` (`component:job`) to restore before running `seed.command`; a
+	// missing or invalid one leaves the command to start without it
+	needs_outputs?: [...string & =~"^[^[:space:]:]+:[^[:space:]:]+$"]
 	// Optional enve.cue path for component-scoped dependency pull and seed execution
 	environment_file?: string & =~"[^[:space:]]"
 }
@@ -194,6 +201,8 @@ import "time"
 	workspace?: string
 	// CARGO_TARGET_DIR or `.cargo/config.toml`'s `build.target-dir`; default `<workspace>/target`.
 	target_dir?: string
+	// Optional declarative warm build command for `warm-indexed-rust` in this workspace.
+	warm_command?: string
 }
 
 // Browsers a component's tests drive. CI restores `path` from a cache keyed on

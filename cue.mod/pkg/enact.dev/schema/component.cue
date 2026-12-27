@@ -98,6 +98,7 @@ package schema
 	service_instances?: #ServiceInstanceMode
 	recorder?:         #Recorder
 	recorded_by?: [...string]
+	literal_skips_everywhere?: bool
 	record_resources?: #ResourceSpec
 	// Services the component's tasks need, keyed by name or listed with `name`.
 	services?: {[string]: #ServiceSpec} | [...#ServiceSpec & {name: string}]

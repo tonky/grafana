@@ -48,47 +48,73 @@ if (process.env.JEST_TARGETS_FILE) {
 }
 
 module.exports = async (paths) => {
+  const candidatePaths = paths.filter((p) => pattern.test(p));
+  if (!wantedFiles) {
+    return { filtered: candidatePaths.map((test) => ({ test })) };
+  }
+  const allLabels = new Set([...wantedFiles.values(), ...wantedDirs.map((d) => d.label)]);
   const matchedLabels = new Set();
-  const filtered = paths
-    .filter((p) => {
-      if (!pattern.test(p)) {
-        return false;
-      }
-      if (!wantedFiles) {
-        return true;
-      }
-      let isMatch = false;
+  const matchedPaths = new Set();
+
+  if (wantedDirs.length > 0) {
+    // When any directory is requested, canonicalize every candidate (including plain
+    // matches) so symlinked siblings inside the directory and mixed file+directory labels
+    // are all evaluated accurately.
+    for (const p of candidatePaths) {
       let real = p;
       try {
         real = fs.realpathSync(p);
       } catch {}
       if (wantedFiles.has(p)) {
         matchedLabels.add(wantedFiles.get(p));
-        isMatch = true;
+        matchedPaths.add(p);
       }
       if (wantedFiles.has(real)) {
         matchedLabels.add(wantedFiles.get(real));
-        isMatch = true;
+        matchedPaths.add(p);
       }
       for (const dir of wantedDirs) {
         if (dir.prefixes.some((d) => p.startsWith(d) || real.startsWith(d))) {
           matchedLabels.add(dir.label);
-          isMatch = true;
+          matchedPaths.add(p);
         }
       }
-      return isMatch;
-    })
-    .map((test) => ({ test }));
-  if (wantedFiles) {
-    const unmatched = [];
-    for (const label of new Set([...wantedFiles.values(), ...wantedDirs.map((d) => d.label)])) {
-      if (!matchedLabels.has(label)) {
-        unmatched.push(label);
+    }
+  } else {
+    // Pass 1 (file-only fast path): plain string matching without calling fs.realpathSync
+    // so recording a test does not open/stat every unrelated test path discovered by Jest.
+    for (const p of candidatePaths) {
+      if (wantedFiles.has(p)) {
+        matchedLabels.add(wantedFiles.get(p));
+        matchedPaths.add(p);
       }
     }
-    if (unmatched.length > 0) {
-      throw new Error(`JEST_TARGETS_FILE target(s) matched no Jest test suite: ${unmatched.join(', ')}`);
+
+    // Pass 2: fall back to fs.realpathSync only when a wanted file is still unmatched
+    // (e.g. symlinked checkout or target alias).
+    if (matchedLabels.size < allLabels.size) {
+      for (const p of candidatePaths) {
+        let real = p;
+        try {
+          real = fs.realpathSync(p);
+        } catch {}
+        if (wantedFiles.has(real)) {
+          matchedLabels.add(wantedFiles.get(real));
+          matchedPaths.add(p);
+        }
+      }
     }
   }
+
+  const unmatched = [];
+  for (const label of allLabels) {
+    if (!matchedLabels.has(label)) {
+      unmatched.push(label);
+    }
+  }
+  if (unmatched.length > 0) {
+    throw new Error(`JEST_TARGETS_FILE target(s) matched no Jest test suite: ${unmatched.join(', ')}`);
+  }
+  const filtered = candidatePaths.filter((p) => matchedPaths.has(p)).map((test) => ({ test }));
   return { filtered };
 };

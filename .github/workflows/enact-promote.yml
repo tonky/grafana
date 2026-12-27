@@ -27,10 +27,10 @@ jobs:
     runs-on: ubuntu-26.04
     timeout-minutes: 15
     env:
-      # Pinned to Gate 161 binary matching ci.yml/ci-matrix.yml (Gate 170 settlement continuity check)
-      ENACT_BIN_TAG: enact-bin-dc463c7885fc1337-cb-e21ae1a1dc65
-      ENACT_BIN_SHA256: b979f756ca0ccfddc7686ff90844d7fac1cea8e74d1b61b0347f7c77b56608c4
-      ENACT_WORKFLOW_SHA256: sha256:6576085fffefc4c38faf28a83f4c6c8565167789d3f5a22c78b5238b51641ca0
+      ENACT_BIN_TAG: v0.1.0-dev.75
+      ENACT_BIN_SHA256: 456fa8c8d9e1f639fec8294dff410f46cc68c1be36f98e4c265c4bb9eace81c8
+      ENVE_BIN_SHA256: 914982c5aeaf561f9a7ef24f08b38b05a762b8c541c7744c7e4100b86708522a
+      ENACT_WORKFLOW_SHA256: sha256:f4b2b8c5f40b4dc6950793823a5178d10591e5221f66f2c97b6fe661a8ab51e7
       TARGET_SHA: ${{ inputs.merge_sha || github.sha }}
     steps:
       - name: Fetch and verify enact binary
@@ -52,6 +52,32 @@ jobs:
           curl -fsSL --retry 4 --retry-all-errors --retry-delay 2 --connect-timeout 20 --max-time 120 "$base/enact-linux-x86_64" -o bin/linux-x86_64/enact
           printf '%s  bin/linux-x86_64/enact\n' "${ENACT_BIN_SHA256}" | sha256sum -c -
           chmod +x bin/linux-x86_64/enact
+
+      - name: Checkout audit config
+        id: audit_config
+        continue-on-error: true
+        timeout-minutes: 2
+        uses: actions/checkout@v7
+        with:
+          ref: ${{ env.TARGET_SHA }}
+          path: .audit-config
+          persist-credentials: false
+          sparse-checkout: |
+            .enact
+            cue.mod
+          sparse-checkout-cone-mode: false
+
+      - name: Fetch and verify enve binary
+        id: audit_enve
+        continue-on-error: true
+        timeout-minutes: 2
+        run: |
+          set -euo pipefail
+          mkdir -p bin/linux-x86_64
+          base="https://github.com/${GITHUB_REPOSITORY}/releases/download/${ENACT_BIN_TAG}"
+          curl -fsSL --retry 4 --retry-all-errors --retry-delay 2 --connect-timeout 20 --max-time 60 "$base/enve-linux-x86_64" -o bin/linux-x86_64/enve
+          printf '%s  bin/linux-x86_64/enve\n' "${ENVE_BIN_SHA256}" | sha256sum -c -
+          chmod +x bin/linux-x86_64/enve
 
       - name: Download pre-merge gate attestation
         env:
@@ -196,11 +222,16 @@ jobs:
           AWS_SECRET_ACCESS_KEY: ${{ secrets.R2_SECRET_ACCESS_KEY }}
           ENACT_R2_BUCKET: ${{ secrets.R2_BUCKET }}
           GH_TOKEN: ${{ github.token }}
+          AUDIT_CONFIG_OUTCOME: ${{ steps.audit_config.outcome }}
+          AUDIT_ENVE_OUTCOME: ${{ steps.audit_enve.outcome }}
         run: |
           set -euo pipefail
           extra_args=()
           if [ "${GITHUB_EVENT_NAME}" = "push" ]; then
             extra_args+=(--settle-bootstrap-no-pr)
+          fi
+          if [ "${AUDIT_CONFIG_OUTCOME:-}" = "success" ] && [ "${AUDIT_ENVE_OUTCOME:-}" = "success" ]; then
+            extra_args+=(--audit-config .audit-config)
           fi
           ./bin/linux-x86_64/enact reach store promote-pr \
             --merge-sha "${TARGET_SHA}" \

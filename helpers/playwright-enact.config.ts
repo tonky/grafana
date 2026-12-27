@@ -21,7 +21,7 @@ const blockGrafanaComArg = '--host-resolver-rules=MAP grafana.com ~NOTFOUND';
 const resolvedReporters = Array.isArray(baseDefaultConfig.reporter)
   ? baseDefaultConfig.reporter.map((entry) => {
       if (Array.isArray(entry) && typeof entry[0] === 'string' && entry[0].startsWith('.')) {
-        return [path.resolve(rootDir, entry[0]), ...entry.slice(1)] as typeof entry;
+        return [path.resolve(rootDir, entry[0]), ...entry.slice(1)];
       }
       return entry;
     })
@@ -42,9 +42,7 @@ const resolvedProjects = baseDefaultConfig.projects?.map((project) => {
   }
 
   const existingArgs = baseUse?.launchOptions?.args ?? baseDefaultConfig.use?.launchOptions?.args ?? [];
-  const launchArgs = existingArgs.includes(blockGrafanaComArg)
-    ? existingArgs
-    : [...existingArgs, blockGrafanaComArg];
+  const launchArgs = existingArgs.includes(blockGrafanaComArg) ? existingArgs : [...existingArgs, blockGrafanaComArg];
 
   return {
     ...project,
@@ -62,6 +60,10 @@ const resolvedProjects = baseDefaultConfig.projects?.map((project) => {
 
 export default {
   ...baseDefaultConfig,
+  // Upstream traces every test (`retain-on-failure`) and throws the traces of passing ones
+  // away. With two workers on four CPUs that pushes long tests past their 30 s limit, so
+  // only a retry is traced; a failure still keeps its screenshot and error context.
+  use: { ...baseDefaultConfig.use, trace: 'on-first-retry' as const },
   testDir: resolveFromRoot(baseDefaultConfig.testDir),
   reporter: resolvedReporters,
   projects: resolvedProjects,

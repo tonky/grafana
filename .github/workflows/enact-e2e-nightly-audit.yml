@@ -1,9 +1,6 @@
 name: enact-e2e-nightly-audit
 
 on:
-  schedule:
-    # Daily 04:00 UTC (staggered after 03:30 UTC enact-warm.yml).
-    - cron: '0 4 * * *'
   workflow_dispatch:
     inputs:
       lookback_hours:
@@ -31,8 +28,8 @@ jobs:
     runs-on: ubuntu-26.04
     timeout-minutes: 30
     env:
-      ENACT_BIN_TAG: enact-bin-8a4b97150b1b8702-cb-e21ae1a1dc65
-      ENACT_BIN_SHA256: c099f98790dac3ded3eb1683f28d97c0e58162c3ec15ec607f52a26877b5129b
+      ENACT_BIN_TAG: v0.1.0-dev.75
+      ENACT_BIN_SHA256: 456fa8c8d9e1f639fec8294dff410f46cc68c1be36f98e4c265c4bb9eace81c8
       ENACT_CACHE_PUBLIC_URL: https://grafana-cache.tonky.dev
       LOOKBACK_HOURS: ${{ inputs.lookback_hours || '24' }}
       DISPATCH_FULL_E2E: ${{ github.event_name == 'workflow_dispatch' && (inputs.dispatch_full_e2e && 'true' || 'false') || 'true' }}
