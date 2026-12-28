@@ -14,8 +14,9 @@ run_i18n=0
 run_madge=0
 eslint_files=()
 
-if [[ ${#changed[@]} -eq 0 ]]; then
-    # Whole-component invocation (no changed-file list): run all 3 checks.
+if [[ ${#changed[@]} -eq 0 || " ${changed[*]} " == *" . "* ]]; then
+    # No changed-file list: run all 3 checks on everything.
+    eslint_files=(.)
     run_eslint=1
     run_i18n=1
     run_madge=1

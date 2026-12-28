@@ -189,11 +189,13 @@ let frontendLint = {
 	_more:      *[] | [...{}]
 	_base_flag: *"" | string
 	_lock:      *"" | string
+	_direct:    *true | bool
+	_dotfiles:  *[] | [...string]
 	out: {
-		direct:        true
+		if _direct {direct: true}
 		pr_pass_reuse: true
 		resources:     {cpus: 2, memory_mb: _mem_mb}
-		tasks:         list.Concat([[{command: "\(_up)helpers/frontend-lint.sh \(_base_flag){relative_changed_files}", filter: {include: ["**/*.{ts,tsx,js,jsx,mjs,cjs,json,scss,md,mdx}"], on_empty: "skip"}, if _lock != "" {lock: _lock}}], _more])
+		tasks:         list.Concat([[{command: "\(_up)helpers/frontend-lint.sh \(_base_flag){relative_changed_files}", filter: {include: list.Concat([["**/*.{ts,tsx,js,jsx,mjs,cjs,json,scss,md,mdx}"], _dotfiles]), on_empty: "skip"}, if _lock != "" {lock: _lock}}], _more])
 	}
 }
 
@@ -501,14 +503,20 @@ pipeline: {
 				"eslint-suppressions.json", "eslint.config.js", ".prettierrc.js", ".prettierignore",
 				"stylelint.config.js", "knip.config.ts", ".madgerc", ".levignore.js",
 			]
-			depends_on: ["root", "js-root"]
-			// Include public + packages so files referenced by changed eslint-suppressions.json
-			// entries are present in the sparse cone for ESLint verification (060-opus, 061-codex).
-			workspace_scope: include: list.Concat([eslintLintIncludes, ["public", "packages"]])
+			// The lint tools' versions and the repository's ESLint plugins: a change of any of
+			// them lints the whole tree here, once, instead of in every component.
+			depends_on: ["root", "js-root", "@grafana/eslint-plugin", "@grafana/i18n"]
+			// Every directory with a file ESLint or Prettier checks.
+			workspace_scope: include: list.Concat([eslintLintIncludes, [
+				"public", "packages", "docs", "apps", "e2e-playwright", "devenv", "scripts", "contribute", "conf", "emails",
+				"helpers", "packaging", "grafana-mixin", "hack", ".changelog-archive", ".claude", ".citools",
+			]])
 			jobs: lint: (frontendLint & {
 				_up:        ""
-				_mem_mb:    2048
-				_base_flag: "--base={diff_base} "
+				_mem_mb:    4096
+				_direct:    false
+				_dotfiles: [".prettierignore"]
+				_base_flag: "--tree --base={diff_base} "
 				_lock:      "grafana-js-checkout"
 				_more: [
 					(circularDepsVerify & {_include: [".madgerc"], _max: 254, _lock: "grafana-js-checkout"}).out,

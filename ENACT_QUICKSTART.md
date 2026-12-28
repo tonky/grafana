@@ -12,7 +12,7 @@ Supported hosts: **macOS (Apple Silicon `arm64`)**, **Linux (`x86_64` and `aarch
 git clone --branch enact --depth=50 https://github.com/tonky/grafana.git && cd grafana
 ```
 
-*(If a published reach map is more than 50 commits behind `HEAD`, `enact setup` / `enact doctor` will print the conservative fallback and exact `git fetch --deepen=50` recovery command.)*
+_(If a published reach map is more than 50 commits behind `HEAD`, `enact setup` / `enact doctor` will print the conservative fallback and exact `git fetch --deepen=50` recovery command.)_
 
 ## 2. One-command local setup
 
@@ -21,12 +21,13 @@ git clone --branch enact --depth=50 https://github.com/tonky/grafana.git && cd g
 ```
 
 What this does:
+
 - Downloads and verifies `enact` and `enve` into `~/.local/bin` before replacing any existing binaries (and exports `PATH` so the chained `enact setup` uses the freshly installed binary even on a clean shell).
 - **Linux:** runs 100% rootless via bubblewrap user-namespace remap (no `sudo`).
 - **macOS:** if `/nix/store` is not yet configured, prints `enve setup --dry-run` and asks for interactive confirmation before delegating to the installed `enve setup` (never runs unattended `sudo` without a TTY unless `--fix --yes` is passed explicitly).
 - Pulls the locked `enve` toolchain & service closure (`Go 1.27`, `Node 26`, `pnpm`, `PostgreSQL 17 + pgvector`, `MySQL 8.4`) and the latest promoted reach map from public R2 **in parallel**.
 
-*(Optional: omit `--skip-prepare` if you want `pnpm install --frozen-lockfile` upfront; otherwise `enact run` prepares each ecosystem only when a change actually selects it.)*
+_(Optional: omit `--skip-prepare` if you want `pnpm install --frozen-lockfile` upfront; otherwise `enact run` prepares each ecosystem only when a change actually selects it.)_
 
 ## 3. Edit a couple of lines of source code
 
