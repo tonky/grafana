@@ -28,7 +28,7 @@ func TestLegacyCheck_AccessControlEvaluate(t *testing.T) {
 
 			var folders = []store.Folder{}
 			ac := acimpl.ProvideAccessControlTest()
-			service := rbac.NewTestService(
+			service, scopeResolverErr := rbac.NewTestService(
 				tc.user.GetIdentifier(),
 				permissions,
 				folders,
@@ -36,6 +36,8 @@ func TestLegacyCheck_AccessControlEvaluate(t *testing.T) {
 				acimpl.ProvideScopeResolverRegistry(ac),
 				types.OrgNamespaceFormatter,
 			)
+			require.NoError(t, scopeResolverErr)
+
 			if tc.scopeResolver != nil {
 				ac.RegisterScopeAttributeResolver(tc.resolverPrefix, tc.scopeResolver)
 			}
@@ -48,8 +50,9 @@ func TestLegacyCheck_AccessControlEvaluate(t *testing.T) {
 			response, err := service.LegacyCheck(
 				types.WithAuthInfo(t.Context(), caller),
 				&authzextv1.LegacyCheckRequest{
-					Namespace: namespace,
-					Subject:   tc.user.GetUID(),
+					Namespace:      namespace,
+					RequesterOrgId: new(tc.user.GetOrgID()),
+					Subject:        tc.user.GetUID(),
 					Expression: &authzextv1.LegacyExpression{
 						Node: &authzextv1.LegacyExpression_Permission{
 							Permission: &authzextv1.LegacyPermission{Action: tc.action, Scopes: []string{tc.scope}},

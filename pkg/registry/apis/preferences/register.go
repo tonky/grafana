@@ -11,6 +11,7 @@ import (
 	"k8s.io/kube-openapi/pkg/validation/spec"
 
 	authlib "github.com/grafana/authlib/types"
+
 	"github.com/grafana/grafana-app-sdk/resource"
 	prefsv1 "github.com/grafana/grafana/apps/preferences/pkg/apis/preferences/v1"
 	prefsv1alpha1 "github.com/grafana/grafana/apps/preferences/pkg/apis/preferences/v1alpha1"
@@ -55,11 +56,11 @@ func RegisterAPIService(
 		authorizer: &utils.AuthorizeFromName{
 			OKNames:      []string{"merged"},
 			AccessClient: accessClient, // can i edit a team
-			Resource: map[string][]utils.ResourceOwner{
+			Resource: map[string][]resource.Owner{
 				"preferences": {
-					utils.NamespaceResourceOwner,
-					utils.TeamResourceOwner,
-					utils.UserResourceOwner,
+					resource.NamespaceResourceOwner,
+					resource.TeamResourceOwner,
+					resource.UserResourceOwner,
 				},
 			},
 		},
@@ -95,9 +96,10 @@ func (b *APIBuilder) InstallSchema(scheme *runtime.Scheme) error {
 		&prefsv1.Preferences{},
 		&prefsv1.PreferencesList{},
 	)
+	// The embedded store and OpenAPI definitions use the v1 type for both versions.
 	scheme.AddKnownTypes(gvv1alpha1,
-		&prefsv1alpha1.Preferences{},
-		&prefsv1alpha1.PreferencesList{},
+		&prefsv1.Preferences{},
+		&prefsv1.PreferencesList{},
 	)
 
 	// Required for patch (hub version) -- avoids "no kind is registered for the type"
@@ -121,16 +123,9 @@ func (b *APIBuilder) storageForVersion(
 ) (*preferencesStorage, error) {
 	storage := map[string]rest.Storage{}
 
-	var store grafanarest.Storage
 	store, err := grafanaregistry.NewRegistryStore(opts.Scheme, prefs, opts.OptsGetter)
 	if err != nil {
 		return nil, err
-	}
-	if b.legacyPrefs != nil && opts.DualWriteBuilder != nil {
-		store, err = opts.DualWriteBuilder(prefs.GroupResource(), b.legacyPrefs, store)
-		if err != nil {
-			return nil, err
-		}
 	}
 	wrappedStorage := &preferencesStorage{
 		Storage:      store,

@@ -57,24 +57,40 @@ func (e *InvalidLocalFolderError) Status() metav1.Status {
 	}
 }
 
+// ResolvePath normalizes a configured local repository path: an absolute path is cleaned in
+// place, a relative one resolves against homePath. Whatever decides which local paths are
+// permitted must resolve through here too, or it matches a different string than this one.
+func ResolvePath(homePath, p string) string {
+	cleaned := safepath.Clean(p)
+	// Clean rewrites OS separators, which hides a Windows volume path from path.IsAbs.
+	if filepath.IsAbs(p) || safepath.IsAbs(cleaned) {
+		return cleaned
+	}
+
+	return safepath.Join(safepath.Clean(homePath), cleaned)
+}
+
 func (r *LocalFolderResolver) LocalPath(p string) (string, error) {
 	if len(r.PermittedPrefixes) == 0 {
 		return "", &InvalidLocalFolderError{p, "no permitted prefixes were configured"}
 	}
 
-	originalPath := p
-	if !path.IsAbs(p) {
-		p = safepath.Join(r.HomePath, p)
-	} else {
-		p = safepath.Clean(p)
-	}
-
+	resolved := ResolvePath(r.HomePath, p)
 	for _, permitted := range r.PermittedPrefixes {
-		if safepath.InDir(p, permitted) {
-			return p, nil
+		if permits(permitted, resolved) {
+			return resolved, nil
 		}
 	}
-	return "", &InvalidLocalFolderError{originalPath, "the path matches no permitted prefix"}
+	return "", &InvalidLocalFolderError{p, "the path matches no permitted prefix"}
+}
+
+// permits reports whether p is the permitted directory itself or something beneath it.
+// The prefix is cleaned on the way in because the documented config form carries a trailing
+// slash, and containment is anchored on a separator so a sibling cannot match on a shared
+// name prefix.
+func permits(permitted, p string) bool {
+	permitted = safepath.Clean(permitted)
+	return p == permitted || safepath.InDir(p, safepath.EnsureTrailingSlash(permitted))
 }
 
 var (
@@ -104,10 +120,6 @@ func NewRepository(config *provisioning.Repository, resolver *LocalFolderResolve
 		r.path, _ = resolver.LocalPath(config.Spec.Local.Path)
 		if r.path != "" && !safepath.IsDir(r.path) {
 			r.path += "/"
-		}
-
-		for i, permitted := range r.resolver.PermittedPrefixes {
-			r.resolver.PermittedPrefixes[i] = safepath.Clean(permitted)
 		}
 	}
 
@@ -148,6 +160,12 @@ func (r *localRepository) validateRequest(ref string) error {
 		return apierrors.NewBadRequest("local repository does not support ref")
 	}
 
+	// os.Stat("") reports not-exist, so an unresolved root would read as an empty tree and a
+	// full sync would delete every resource it manages.
+	if r.path == "" {
+		return apierrors.NewBadRequest("local repository path is empty or matches no permitted prefix")
+	}
+
 	return nil
 }
 
@@ -181,7 +199,10 @@ func (r *localRepository) Read(ctx context.Context, filePath string, ref string)
 		return nil, err
 	}
 
-	actualPath := safepath.Join(r.path, filePath)
+	actualPath, err := r.resolvePath(filePath)
+	if err != nil {
+		return nil, err
+	}
 	info, err := os.Stat(actualPath)
 	if errors.Is(err, os.ErrNotExist) {
 		return nil, repository.ErrFileNotFound
@@ -337,18 +358,18 @@ func (r *localRepository) Create(ctx context.Context, filepath string, ref strin
 			return apierrors.NewBadRequest("data cannot be provided for a directory")
 		}
 
-		if err := os.MkdirAll(fpath, 0700); err != nil {
+		if err := os.MkdirAll(fpath, 0o700); err != nil {
 			return apierrors.NewInternalError(fmt.Errorf("failed to create path: %w", err))
 		}
 
 		return nil
 	}
 
-	if err := os.MkdirAll(path.Dir(fpath), 0700); err != nil {
+	if err := os.MkdirAll(path.Dir(fpath), 0o700); err != nil {
 		return apierrors.NewInternalError(fmt.Errorf("failed to create path: %w", err))
 	}
 
-	return os.WriteFile(fpath, data, 0600)
+	return os.WriteFile(fpath, data, 0o600)
 }
 
 func (r *localRepository) Update(ctx context.Context, path string, ref string, data []byte, comment string) (err error) {
@@ -375,7 +396,7 @@ func (r *localRepository) Update(ctx context.Context, path string, ref string, d
 		return apierrors.NewBadRequest("path exists but it is a directory")
 	}
 
-	return os.WriteFile(path, data, 0600)
+	return os.WriteFile(path, data, 0o600)
 }
 
 func (r *localRepository) Write(ctx context.Context, fpath, ref string, data []byte, comment string) (err error) {
@@ -391,14 +412,14 @@ func (r *localRepository) Write(ctx context.Context, fpath, ref string, data []b
 		return err
 	}
 	if safepath.IsDir(fpath) {
-		return os.MkdirAll(fpath, 0700)
+		return os.MkdirAll(fpath, 0o700)
 	}
 
-	if err := os.MkdirAll(path.Dir(fpath), 0700); err != nil {
+	if err := os.MkdirAll(path.Dir(fpath), 0o700); err != nil {
 		return apierrors.NewInternalError(fmt.Errorf("failed to create path: %w", err))
 	}
 
-	return os.WriteFile(fpath, data, 0600)
+	return os.WriteFile(fpath, data, 0o600)
 }
 
 func (r *localRepository) Delete(ctx context.Context, path string, ref string, comment string) (err error) {
@@ -475,7 +496,7 @@ func (r *localRepository) Move(ctx context.Context, oldPath, newPath, ref, comme
 	if !sourceIsDir {
 		// For file moves, create the directory containing the file
 		destParent := path.Dir(newFullPath)
-		if err := os.MkdirAll(destParent, 0700); err != nil {
+		if err := os.MkdirAll(destParent, 0o700); err != nil {
 			return fmt.Errorf("create destination directory: %w", err)
 		}
 	} else {
@@ -485,7 +506,7 @@ func (r *localRepository) Move(ctx context.Context, oldPath, newPath, ref, comme
 		cleanNewPath := strings.TrimSuffix(newFullPath, "/")
 		destParent := path.Dir(cleanNewPath)
 		if destParent != "." && destParent != "/" && destParent != r.path {
-			if err := os.MkdirAll(destParent, 0700); err != nil {
+			if err := os.MkdirAll(destParent, 0o700); err != nil {
 				return fmt.Errorf("create destination parent directory: %w", err)
 			}
 		}

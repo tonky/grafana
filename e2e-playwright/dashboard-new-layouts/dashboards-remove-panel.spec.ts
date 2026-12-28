@@ -1,11 +1,4 @@
-import { test, expect } from './fixtures';
-
-test.use({
-  featureToggles: {
-    dashboardNewLayouts: true,
-    dashboardUndoRedo: true,
-  },
-});
+import { expect, test } from './fixtures';
 
 const PAGE_UNDER_TEST = 'edediimbjhdz4b/a-tall-dashboard';
 
@@ -24,7 +17,7 @@ test.describe(
       await controls.enterEditMode();
 
       const panelTitle = /^Panel #1$/;
-      await panels.selectByTitle(panelTitle);
+      await panels.editActions(panelTitle).openSettings();
 
       await sidebar.deleteSelection();
 
@@ -47,7 +40,7 @@ test.describe(
 
       const panelTitles = [/^Panel #1$/, /^Panel #2$/, /^Panel #3$/];
       await panels.selectByTitle(panelTitles);
-      await sidebar.deleteSelection();
+      await panels.editActions(panelTitles[2]).delete();
 
       await expect(page.getByRole('dialog', { name: 'Multiple panels' })).toBeVisible();
       await dashboardPage.getByGrafanaSelector(selectors.pages.ConfirmModal.delete).click();

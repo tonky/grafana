@@ -6,7 +6,6 @@ import (
 	"github.com/grafana/grafana-app-sdk/app"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
-	"k8s.io/utils/ptr"
 )
 
 func hybridConfigManifest(versions ...app.ManifestVersion) *app.ManifestData {
@@ -17,18 +16,18 @@ func hybridConfigVersion(name string, hybrid *bool) app.ManifestVersion {
 	return app.ManifestVersion{
 		Name: name, Served: true,
 		Kinds: []app.ManifestVersionKind{{
-			Kind: "Widget", Scope: "Namespaced",
+			Kind: "Widget", Plural: "Widgets", Resource: "widgets", Scope: "Namespaced",
 			Search: &app.ManifestVersionKindSearch{Hybrid: hybrid},
 		}},
 	}
 }
 
 func TestHybridSearchConfigRegistry_Versions(t *testing.T) {
-	enabled := hybridConfigVersion("v1", ptr.To(true))
-	disabled := hybridConfigVersion("v2", ptr.To(false))
-	unserved := hybridConfigVersion("v3", ptr.To(true))
+	enabled := hybridConfigVersion("v1", new(true))
+	disabled := hybridConfigVersion("v2", new(false))
+	unserved := hybridConfigVersion("v3", new(true))
 	unserved.Served = false
-	cluster := hybridConfigVersion("v4", ptr.To(true))
+	cluster := hybridConfigVersion("v4", new(true))
 	cluster.Kinds[0].Scope = "Cluster"
 	absent := hybridConfigVersion("v5", nil)
 	absent.Kinds[0].Search = nil
@@ -56,14 +55,15 @@ func TestHybridSearchConfigRegistry_Versions(t *testing.T) {
 }
 
 func TestHybridSearchConfigRegistry_Reload(t *testing.T) {
-	enabled := hybridConfigManifest(hybridConfigVersion("v1", ptr.To(true)))
-	disabled := hybridConfigManifest(hybridConfigVersion("v2", ptr.To(false)))
+	enabled := hybridConfigManifest(hybridConfigVersion("v1", new(true)))
+	disabled := hybridConfigManifest(hybridConfigVersion("v2", new(false)))
 	absent := hybridConfigManifest(hybridConfigVersion("v2", nil))
 	enabled.Versions[0].Kinds[0].Kind = "BuiltinWidget"
 	disabled.Versions[0].Kinds[0].Kind = "LiveWidget"
 	absent.Versions[0].Kinds[0].Kind = "NoSearchWidget"
 	for _, manifest := range []*app.ManifestData{enabled, disabled, absent} {
 		manifest.Versions[0].Kinds[0].Plural = "widgets"
+		manifest.Versions[0].Kinds[0].Resource = "widgets"
 	}
 	absent.Versions[0].Kinds[0].Search = nil
 	registry := NewHybridSearchConfigRegistry([]*app.ManifestData{enabled})
@@ -92,20 +92,22 @@ func TestHybridSearchConfigRegistry_Reload(t *testing.T) {
 }
 
 func TestHybridSearchConfigRegistry_CustomPluralUsesEligibleVersionKind(t *testing.T) {
-	old := hybridConfigVersion("v1", ptr.To(false))
+	old := hybridConfigVersion("v1", new(false))
 	old.Kinds[0].Kind = "OldWidget"
 	old.Kinds[0].Plural = "widgets"
-	newer := hybridConfigVersion("v2", ptr.To(true))
+	old.Kinds[0].Resource = "widgets"
+	newer := hybridConfigVersion("v2", new(true))
 	newer.Kinds[0].Kind = "NewWidget"
 	newer.Kinds[0].Plural = "widgets"
+	newer.Kinds[0].Resource = "widgets"
 	registry := NewHybridSearchConfigRegistry([]*app.ManifestData{hybridConfigManifest(old, newer)})
 
 	assert.Equal(t, hybridSearchConfig{enabled: true, kind: "NewWidget"}, registry.lookup("example.ext.grafana.app", "widgets"))
 }
 
 func TestReloadManifests_HybridOptOutSurvivesInvalidSearchFields(t *testing.T) {
-	enabled := hybridConfigManifest(hybridConfigVersion("v1", ptr.To(true)))
-	disabled := hybridConfigManifest(hybridConfigVersion("v1", ptr.To(false)))
+	enabled := hybridConfigManifest(hybridConfigVersion("v1", new(true)))
+	disabled := hybridConfigManifest(hybridConfigVersion("v1", new(false)))
 	disabled.Versions[0].Kinds[0].SearchFields = []app.ManifestVersionKindSearchField{{
 		Name: "value", Path: "spec.value", Type: "int64", Capabilities: []string{"text"},
 	}}

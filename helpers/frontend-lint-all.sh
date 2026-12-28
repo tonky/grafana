@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # Runs Grafana frontend's 3 independent lint checks in parallel with exact per-check
 # file filters (matching components.cue's previous sequential tasks):
-#   1. eslint / prettier / stylelint (helpers/frontend-lint.sh)
+#   1. eslint / oxfmt / stylelint (helpers/frontend-lint.sh)
 #   2. root i18n-verify (i18next-cli extract --sync-primary --ci --dry-run)
 #   3. circular-dependencies (madge --circular <= 254)
 set -euo pipefail
@@ -44,11 +44,11 @@ else
         esac
 
         # circular-dependencies: include public/app/**/*.{ts,tsx}
-        # exclude public/app/plugins/datasource/{azuremonitor,grafana-testdata-datasource,graphite}/**, **/*.{test,spec}.{ts,tsx}
+        # exclude public/app/plugins/datasource/{grafana-testdata-datasource,graphite}/**, **/*.{test,spec}.{ts,tsx}
         case "${f}" in
             public/app/*.ts|public/app/*.tsx)
                 case "${f}" in
-                    *.test.ts|*.test.tsx|*.spec.ts|*.spec.tsx|public/app/plugins/datasource/azuremonitor/*|public/app/plugins/datasource/grafana-testdata-datasource/*|public/app/plugins/datasource/graphite/*) ;;
+                    *.test.ts|*.test.tsx|*.spec.ts|*.spec.tsx|public/app/plugins/datasource/grafana-testdata-datasource/*|public/app/plugins/datasource/graphite/*) ;;
                     *) run_madge=1 ;;
                 esac
                 ;;

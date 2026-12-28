@@ -177,28 +177,27 @@ func NewStorageBackend(
 		for _, opt := range opts {
 			opt(&kvOpts)
 		}
-		blobURL, err := resolvedBlobURL(cfg.SectionWithEnvOverrides("grafana-apiserver").Key("blob_url").MustString(""), cfg.DataPath)
-		if err != nil {
+		if err := resource.ValidateBlobURL(cfg.SectionWithEnvOverrides("grafana-apiserver").Key("blob_url").MustString("")); err != nil {
 			return nil, err
 		}
 		return NewBackend(BackendOptions{
-			DBProvider:              eDB,
-			Reg:                     reg,
-			IsHA:                    isHA,
-			storageMetrics:          storageMetrics,
-			LastImportTimeMaxAge:    cfg.MaxFileIndexAge,
-			GCGate:                  gcGate,
-			GarbageCollection:       NewGarbageCollectionConfig(cfg),
-			BlobURL:                 blobURL,
-			SimulatedNetworkLatency: cfg.SimulatedNetworkLatency,
-			MigrationParquetBuffer:  cfg.MigrationParquetBuffer,
-			MigrationChunkedWrites:  cfg.MigrationChunkedWrites,
-			MigrationChunkMaxBytes:  cfg.MigrationChunkMaxBytes,
-			TmpDir:                  tmpDir(cfg.DataPath),
-			DisableStorageServices:  disableStorageServices,
-			DisablePruner:           cfg.DisablePruner,
-			DashboardVersionsToKeep: cfg.DashboardVersionsToKeep,
-			BatchTransactionTimeout: cfg.ResourceVersionBatchTransactionTimeout,
+			DBProvider:                eDB,
+			Reg:                       reg,
+			IsHA:                      isHA,
+			storageMetrics:            storageMetrics,
+			LastImportTimeMaxAge:      cfg.MaxFileIndexAge,
+			GCGate:                    gcGate,
+			GarbageCollection:         NewGarbageCollectionConfig(cfg),
+			SimulatedNetworkLatency:   cfg.SimulatedNetworkLatency,
+			MigrationParquetBuffer:    cfg.MigrationParquetBuffer,
+			MigrationChunkedWrites:    cfg.MigrationChunkedWrites,
+			MigrationChunkMaxBytes:    cfg.MigrationChunkMaxBytes,
+			MigrationStatementTimeout: cfg.MigrationStatementTimeout,
+			TmpDir:                    tmpDir(cfg.DataPath),
+			DisableStorageServices:    disableStorageServices,
+			DisablePruner:             cfg.DisablePruner,
+			DashboardVersionsToKeep:   cfg.DashboardVersionsToKeep,
+			BatchTransactionTimeout:   cfg.ResourceVersionBatchTransactionTimeout,
 
 			EventPublisher:            kvOpts.EventPublisher,
 			WatchNotificationMetadata: kvOpts.WatchNotificationMetadata,
@@ -278,7 +277,6 @@ func NewFileBackend(cfg *setting.Cfg, kvStore kv.KV) (resource.StorageBackend, e
 		Log:                     logging.DefaultLogger.With("logger", "storage-backend"),
 		DashboardVersionsToKeep: cfg.DashboardVersionsToKeep,
 		ResourceVersionMaxWait:  cfg.ResourceVersionMaxWait,
-		FastLatestKeyLookup:     cfg.FastLatestKeyLookupEnabled,
 	})
 }
 
@@ -310,6 +308,10 @@ type BackendOptions struct {
 	// when MigrationChunkedWrites is enabled.
 	MigrationChunkMaxBytes int64
 
+	// MigrationStatementTimeout overrides the Postgres statement_timeout for bulk migration
+	// transactions only. Zero keeps the database or role setting.
+	MigrationStatementTimeout time.Duration
+
 	// Directory for temporary Parquet files during bulk migration.
 	// Defaults to the OS temp dir when empty. Set to cfg.DataPath/tmp to
 	// support containers with readonlyRootFilesystem enabled.
@@ -324,9 +326,6 @@ type BackendOptions struct {
 	// BatchTransactionTimeout bounds one batched WithTx in the resource version
 	// manager. Zero selects the rvmanager default.
 	BatchTransactionTimeout time.Duration
-
-	// BlobURL selects the same external blob backend as the resource server.
-	BlobURL string
 
 	// EventPublisher announces committed writes on NATS.
 	EventPublisher resource.EventPublisher
@@ -357,31 +356,31 @@ func NewBackend(opts BackendOptions) (Backend, error) {
 		garbageCollection.BatchWait = defaultGarbageCollectionBatchWait
 	}
 	backend := &backend{
-		isHA:                    opts.IsHA,
-		disableStorageServices:  opts.DisableStorageServices,
-		disablePruner:           opts.DisablePruner,
-		dashboardVersionsToKeep: opts.DashboardVersionsToKeep,
-		done:                    ctx.Done(),
-		cancel:                  cancel,
-		log:                     logging.DefaultLogger.With("logger", "sql-resource-server"),
-		reg:                     opts.Reg,
-		dbProvider:              opts.DBProvider,
-		pollingInterval:         opts.PollingInterval,
-		watchBufferSize:         opts.WatchBufferSize,
-		storageMetrics:          opts.storageMetrics,
-		bulkLock:                &bulkLock{running: make(map[string]bool)},
-		analyzeBulkRowThreshold: analyzeResourceHistoryRowThreshold,
-		simulatedNetworkLatency: opts.SimulatedNetworkLatency,
-		migrationParquetBuffer:  opts.MigrationParquetBuffer,
-		migrationChunkedWrites:  opts.MigrationChunkedWrites,
-		migrationChunkMaxBytes:  opts.MigrationChunkMaxBytes,
-		tmpDir:                  opts.TmpDir,
-		lastImportTimeMaxAge:    opts.LastImportTimeMaxAge,
-		batchTxnTimeout:         opts.BatchTransactionTimeout,
-		garbageCollection:       garbageCollection,
-		blobGCMetrics:           resource.NewBlobGCMetricsIfEnabled(opts.Reg, "sql", garbageCollection.Enabled && garbageCollection.BlobEnabled),
-		blobURL:                 opts.BlobURL,
-		gcGate:                  opts.GCGate,
+		isHA:                      opts.IsHA,
+		disableStorageServices:    opts.DisableStorageServices,
+		disablePruner:             opts.DisablePruner,
+		dashboardVersionsToKeep:   opts.DashboardVersionsToKeep,
+		done:                      ctx.Done(),
+		cancel:                    cancel,
+		log:                       logging.DefaultLogger.With("logger", "sql-resource-server"),
+		reg:                       opts.Reg,
+		dbProvider:                opts.DBProvider,
+		pollingInterval:           opts.PollingInterval,
+		watchBufferSize:           opts.WatchBufferSize,
+		storageMetrics:            opts.storageMetrics,
+		bulkLock:                  &bulkLock{running: make(map[string]bool)},
+		analyzeBulkRowThreshold:   analyzeResourceHistoryRowThreshold,
+		simulatedNetworkLatency:   opts.SimulatedNetworkLatency,
+		migrationParquetBuffer:    opts.MigrationParquetBuffer,
+		migrationChunkedWrites:    opts.MigrationChunkedWrites,
+		migrationChunkMaxBytes:    opts.MigrationChunkMaxBytes,
+		migrationStatementTimeout: opts.MigrationStatementTimeout,
+		tmpDir:                    opts.TmpDir,
+		lastImportTimeMaxAge:      opts.LastImportTimeMaxAge,
+		batchTxnTimeout:           opts.BatchTransactionTimeout,
+		garbageCollection:         garbageCollection,
+		blobGCMetrics:             resource.NewBlobGCMetricsIfEnabled(opts.Reg, "sql", garbageCollection.Enabled && garbageCollection.BlobEnabled),
+		gcGate:                    opts.GCGate,
 
 		watchPublisher:            resource.NewWatchNotificationPublisher(opts.EventPublisher, opts.Reg, logging.DefaultLogger.With("logger", "sql-resource-server")),
 		watchNotificationMetadata: opts.WatchNotificationMetadata,
@@ -458,7 +457,6 @@ type backend struct {
 	gcGate            *resource.GCGate
 	blobGC            *resource.BlobGarbageCollector
 	blobGCMetrics     *resource.BlobGCMetrics
-	blobURL           string
 
 	// When true, bulk migrations buffer data through a temporary Parquet file
 	migrationParquetBuffer bool
@@ -467,6 +465,8 @@ type backend struct {
 	migrationChunkedWrites bool
 	// migrationChunkMaxBytes is the soft maximum byte budget per migration chunk.
 	migrationChunkMaxBytes int64
+	// migrationStatementTimeout overrides the Postgres statement_timeout in bulk migration transactions.
+	migrationStatementTimeout time.Duration
 
 	// tmpDir is the directory for temporary Parquet files; empty means OS default.
 	tmpDir string
@@ -814,6 +814,7 @@ func (b *backend) GetResourceStats(ctx context.Context, nsr resource.NamespacedR
 		if err != nil {
 			return err
 		}
+		defer func() { _ = rows.Close() }()
 		for rows.Next() {
 			row := resource.ResourceStats{}
 			err = rows.Scan(&row.Namespace, &row.Group, &row.Resource, &row.Count, &row.ResourceVersion)
@@ -826,7 +827,7 @@ func (b *backend) GetResourceStats(ctx context.Context, nsr resource.NamespacedR
 				b.log.Debug("skipping stats for resource with count less than min count", "namespace", row.Namespace, "group", row.Group, "resource", row.Resource, "count", row.Count, "minCount", minCount)
 			}
 		}
-		return err
+		return rows.Err()
 	})
 
 	return res, err
@@ -1240,6 +1241,11 @@ func (b *backend) listLatest(ctx context.Context, req *resourcepb.ListRequest, c
 		clusterWide: req.KeysOnly && req.Options.Key.Namespace == "",
 	}
 	err := b.db.WithTx(ctx, ReadCommittedRO, func(ctx context.Context, tx db.Tx) error {
+		if resource.MigrationReadFromContext(ctx) {
+			if err := b.setMigrationStatementTimeout(ctx, tx); err != nil {
+				return err
+			}
+		}
 		var err error
 		iter.listRV, err = b.fetchLatestRV(ctx, tx, b.dialect, req.Options.Key.Group, req.Options.Key.Resource)
 		if err != nil {
@@ -1344,6 +1350,9 @@ func (b *backend) ListModifiedSince(ctx context.Context, key resource.Namespaced
 				return
 			}
 		}
+		if err := rows.Err(); err != nil {
+			yield(nil, err)
+		}
 	}
 
 	return latestRv, seq
@@ -1378,7 +1387,7 @@ func (b *backend) listAtRevision(ctx context.Context, req *resourcepb.ListReques
 	if req.NextPageToken != "" {
 		continueToken, err := GetContinueToken(req.NextPageToken)
 		if err != nil {
-			return 0, fmt.Errorf("get continue token (%q): %w", req.NextPageToken, err)
+			return 0, apierrors.NewBadRequest(fmt.Sprintf("invalid continue token: %v", err))
 		}
 		if !continueTokenMatchesListRequest(continueToken, req) {
 			return 0, apierrors.NewBadRequest("continue token scope does not match request")
@@ -1551,7 +1560,7 @@ func (b *backend) getHistory(ctx context.Context, req *resourcepb.ListRequest, c
 	if req.NextPageToken != "" {
 		continueToken, err := GetContinueToken(req.NextPageToken)
 		if err != nil {
-			return 0, fmt.Errorf("get continue token (%q): %w", req.NextPageToken, err)
+			return 0, apierrors.NewBadRequest(fmt.Sprintf("invalid continue token: %v", err))
 		}
 		listReq.StartRV = continueToken.ResourceVersion
 		listReq.SortAscending = continueToken.SortAscending
@@ -1631,6 +1640,24 @@ func (b *backend) WatchWriteEvents(ctx context.Context) (<-chan *resource.Writte
 	return b.notifier.notify(ctx)
 }
 
+// WatchResumeFloorsEnabled: only the NATS stream starts at one known point.
+func (b *backend) WatchResumeFloorsEnabled() bool {
+	_, ok := b.notifier.(*natsNotifier)
+	return ok
+}
+
+func (b *backend) WatchWriteEventsWithResumeFloors(ctx context.Context, floors resource.ResumeFloors, captured func()) (map[resource.GroupResource]int64, <-chan *resource.WrittenEvent, error) {
+	n, ok := b.notifier.(*natsNotifier)
+	if !ok {
+		return nil, nil, errors.New("watch resume floors need the NATS notifier")
+	}
+	initial, events, err := n.watchWithFloors(ctx, floors, captured)
+	if err != nil {
+		return nil, nil, fmt.Errorf("start watch with resume floors: %w", err)
+	}
+	return initial, events, nil
+}
+
 // listLatestRVs returns the latest resource version for each (Group, Resource) pair.
 func (b *backend) listLatestRVs(ctx context.Context) (groupResourceRV, error) {
 	ctx, span := tracer.Start(ctx, "sql.backend.listLatestRVs")
@@ -1658,6 +1685,10 @@ func (b *backend) listLatestRVs(ctx context.Context) (groupResourceRV, error) {
 	}
 
 	return since, nil
+}
+
+func (b *backend) FetchLatestRV(ctx context.Context, group, resource string) (int64, error) {
+	return b.fetchLatestRV(ctx, b.db, b.dialect, group, resource)
 }
 
 // fetchLatestRV returns the current maximum RV in the resource table
@@ -1748,51 +1779,42 @@ func (b *backend) ListResourceLastImportTimes(ctx context.Context) (map[resource
 }
 
 func (b *backend) GetResourceLastImportTimes(ctx context.Context) iter.Seq2[resource.ResourceLastImportTime, error] {
-	ctx, span := tracer.Start(ctx, "sql.backend.GetResourceLastImportTimes")
-	defer span.End()
-
-	queryDB := b.lastImportTimeDB(ctx)
-
-	// Delete old entries, if configured, and if enough time has passed since last deletion.
-	last := b.lastImportTimeDeletionTime.Load()
-	if b.lastImportTimeMaxAge > 0 && (last == nil || time.Since(*last) > limitLastImportTimesDeletion) {
-		now := time.Now()
-
-		res, err := dbutil.Exec(ctx, queryDB, sqlResourceLastImportTimeDelete, &sqlResourceLastImportTimeDeleteRequest{
-			SQLTemplate: sqltemplate.New(b.dialect),
-			Threshold:   now.Add(-b.lastImportTimeMaxAge),
-		})
-
-		if err != nil {
-			return func(yield func(resource.ResourceLastImportTime, error) bool) {
-				yield(resource.ResourceLastImportTime{}, err)
-			}
-		}
-
-		aff, err := res.RowsAffected()
-		if err == nil && aff > 0 {
-			b.log.Info("Deleted old last import times", "rows", aff)
-		}
-
-		b.lastImportTimeDeletionTime.Store(&now)
-	}
-
-	rows, err := dbutil.QueryRows(ctx, queryDB, sqlResourceLastImportTimeQuery, &sqlResourceLastImportTimeQueryRequest{
-		SQLTemplate: sqltemplate.New(b.dialect),
-	})
-	if err != nil {
-		return func(yield func(resource.ResourceLastImportTime, error) bool) {
-			yield(resource.ResourceLastImportTime{}, err)
-		}
-	}
-
 	return func(yield func(resource.ResourceLastImportTime, error) bool) {
-		closeOnDefer := true
-		defer func() {
-			if closeOnDefer {
-				_ = rows.Close() // Close while ignoring errors.
+		ctx, span := tracer.Start(ctx, "sql.backend.GetResourceLastImportTimes")
+		defer span.End()
+
+		queryDB := b.lastImportTimeDB(ctx)
+
+		// Delete old entries, if configured, and if enough time has passed since last deletion.
+		last := b.lastImportTimeDeletionTime.Load()
+		if b.lastImportTimeMaxAge > 0 && (last == nil || time.Since(*last) > limitLastImportTimesDeletion) {
+			now := time.Now()
+
+			res, err := dbutil.Exec(ctx, queryDB, sqlResourceLastImportTimeDelete, &sqlResourceLastImportTimeDeleteRequest{
+				SQLTemplate: sqltemplate.New(b.dialect),
+				Threshold:   now.Add(-b.lastImportTimeMaxAge),
+			})
+			if err != nil {
+				yield(resource.ResourceLastImportTime{}, err)
+				return
 			}
-		}()
+
+			aff, err := res.RowsAffected()
+			if err == nil && aff > 0 {
+				b.log.Info("Deleted old last import times", "rows", aff)
+			}
+
+			b.lastImportTimeDeletionTime.Store(&now)
+		}
+
+		rows, err := dbutil.QueryRows(ctx, queryDB, sqlResourceLastImportTimeQuery, &sqlResourceLastImportTimeQueryRequest{
+			SQLTemplate: sqltemplate.New(b.dialect),
+		})
+		if err != nil {
+			yield(resource.ResourceLastImportTime{}, err)
+			return
+		}
+		defer func() { _ = rows.Close() }()
 
 		for rows.Next() {
 			// If context has finished, return early.
@@ -1802,8 +1824,7 @@ func (b *backend) GetResourceLastImportTimes(ctx context.Context) iter.Seq2[reso
 			}
 
 			row := resource.ResourceLastImportTime{}
-			err = rows.Scan(&row.Namespace, &row.Group, &row.Resource, &row.LastImportTime)
-			if err != nil {
+			if err := rows.Scan(&row.Namespace, &row.Group, &row.Resource, &row.LastImportTime); err != nil {
 				yield(resource.ResourceLastImportTime{}, err)
 				return
 			}
@@ -1813,11 +1834,7 @@ func (b *backend) GetResourceLastImportTimes(ctx context.Context) iter.Seq2[reso
 			}
 		}
 
-		closeOnDefer = false
-
-		// Close and report error, if any.
-		err := rows.Close()
-		if err != nil {
+		if err := rows.Err(); err != nil {
 			yield(resource.ResourceLastImportTime{}, err)
 		}
 	}

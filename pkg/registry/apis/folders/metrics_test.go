@@ -7,6 +7,7 @@ import (
 
 	"github.com/prometheus/client_golang/prometheus"
 	"github.com/prometheus/client_golang/prometheus/testutil"
+	dto "github.com/prometheus/client_model/go"
 	"github.com/stretchr/testify/require"
 	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
 	"k8s.io/apiserver/pkg/admission"
@@ -49,10 +50,10 @@ func TestValidateOnDeleteRecordsOutcome(t *testing.T) {
 			reg := prometheus.NewRegistry()
 			m := newDeleteCheckMetrics(reg, tt.legacyJoin)
 
-			_ = validateOnDelete(context.Background(), folder, tt.searcher, tt.options, tt.cascade, m)
+			_ = validateOnDelete(t.Context(), folder, tt.searcher, tt.options, tt.cascade, m)
 
 			require.Equal(t, 1.0, testutil.ToFloat64(m.checks.WithLabelValues(tt.wantOutcome, tt.wantJoin, tt.wantBlocking, "false")))
-			require.Equal(t, 1, testutil.CollectAndCount(m.checks), "only one series should have been recorded")
+			require.Equal(t, 1, recordedSeries(t, m.checks), "only one series should have been recorded")
 		})
 	}
 }
@@ -71,11 +72,11 @@ func TestValidateOnDeleteBlockingKindIgnoresStatsOrder(t *testing.T) {
 			m := newDeleteCheckMetrics(prometheus.NewRegistry(), true)
 			searcher := &mockSearchClient{stats: &resourcepb.ResourceStatsResponse{Stats: order}}
 
-			err := validateOnDelete(context.Background(), folder, searcher, nil, false, m)
+			err := validateOnDelete(t.Context(), folder, searcher, nil, false, m)
 
 			require.ErrorContains(t, err, "contains 3 alertrules")
 			require.Equal(t, 1.0, testutil.ToFloat64(m.checks.WithLabelValues("refused_not_empty", "enabled", "alertrules", "false")))
-			require.Equal(t, 1, testutil.CollectAndCount(m.checks))
+			require.Equal(t, 1, recordedSeries(t, m.checks))
 		})
 	}
 }
@@ -90,7 +91,7 @@ func TestValidateLabelsDryRunDeletes(t *testing.T) {
 	obj := &folders.Folder{ObjectMeta: metav1.ObjectMeta{Name: "nnn", Namespace: "default"}}
 	validate := func(dryRun bool) {
 		t.Helper()
-		err := b.Validate(context.Background(), admission.NewAttributesRecord(nil, obj,
+		err := b.Validate(t.Context(), admission.NewAttributesRecord(nil, obj,
 			folders.SchemeGroupVersion.WithKind("folder"), obj.Namespace, obj.Name,
 			folders.SchemeGroupVersion.WithResource("folders"), "", admission.Delete,
 			&metav1.DeleteOptions{}, dryRun, &user.SignedInUser{}), nil)
@@ -103,14 +104,14 @@ func TestValidateLabelsDryRunDeletes(t *testing.T) {
 
 	require.Equal(t, 1.0, testutil.ToFloat64(m.checks.WithLabelValues("allowed", "enabled", "none", "true")))
 	require.Equal(t, 2.0, testutil.ToFloat64(m.checks.WithLabelValues("allowed", "enabled", "none", "false")))
-	require.Equal(t, 2, testutil.CollectAndCount(m.checks), "dry runs and real deletes are separate series")
+	require.Equal(t, 2, recordedSeries(t, m.checks), "dry runs and real deletes are separate series")
 }
 
 func TestDryRunCountFailureIsStillRecorded(t *testing.T) {
 	m := newDeleteCheckMetrics(prometheus.NewRegistry(), true).withDryRun(true)
 	folder := &folders.Folder{ObjectMeta: metav1.ObjectMeta{Name: "nnn"}}
 
-	_ = validateOnDelete(context.Background(), folder, &mockSearchClient{statsErr: errors.New("boom")}, nil, false, m)
+	_ = validateOnDelete(t.Context(), folder, &mockSearchClient{statsErr: errors.New("boom")}, nil, false, m)
 
 	require.Equal(t, 1.0, testutil.ToFloat64(m.checks.WithLabelValues("refused_count_failed", "enabled", "none", "true")))
 }
@@ -130,5 +131,38 @@ func TestDeleteCheckMetricsRegistration(t *testing.T) {
 		reg := prometheus.NewRegistry()
 		require.NotNil(t, newDeleteCheckMetrics(reg, true))
 		require.Panics(t, func() { newDeleteCheckMetrics(reg, true) })
+	})
+}
+
+// recordedSeries counts the series that have observations. Series are created at zero up front.
+func recordedSeries(t *testing.T, c prometheus.Collector) int {
+	t.Helper()
+	ch := make(chan prometheus.Metric, 128)
+	go func() { c.Collect(ch); close(ch) }()
+	n := 0
+	for m := range ch {
+		var d dto.Metric
+		require.NoError(t, m.Write(&d))
+		if d.GetCounter().GetValue() > 0 {
+			n++
+		}
+	}
+	return n
+}
+
+func TestMetricsExistBeforeAnyObservation(t *testing.T) {
+	t.Run("delete checks", func(t *testing.T) {
+		reg := prometheus.NewRegistry()
+		newDeleteCheckMetrics(reg, true)
+		n, err := testutil.GatherAndCount(reg, "grafana_folder_delete_checks_total")
+		require.NoError(t, err)
+		require.Equal(t, 8, n, "4 outcomes x dry_run")
+	})
+	t.Run("count requests", func(t *testing.T) {
+		reg := prometheus.NewRegistry()
+		newCountMetrics(reg, true)
+		n, err := testutil.GatherAndCount(reg, "grafana_folder_counts_requests_total")
+		require.NoError(t, err)
+		require.Equal(t, 6, n, "2 callers x 3 outcomes")
 	})
 }

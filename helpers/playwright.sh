@@ -155,7 +155,7 @@ require_built() {
     # pnpm build also builds these standalone core plugins. Without their dist
     # metadata Grafana advertises a legacy core:plugin module the bundle lacks.
     local plugin artifact
-    for plugin in azuremonitor grafana-testdata-datasource graphite; do
+    for plugin in grafana-testdata-datasource graphite; do
         for artifact in plugin.json module.js; do
             path="public/app/plugins/datasource/${plugin}/dist/${artifact}"
             [[ -f "${path}" ]] || missing+=("${path}")

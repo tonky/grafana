@@ -2,6 +2,7 @@ package identity
 
 import (
 	"fmt"
+	"slices"
 	"strconv"
 
 	authnlib "github.com/grafana/authlib/authn"
@@ -20,7 +21,7 @@ type StaticRequester struct {
 	UserUID         string
 	OrgID           int64
 	OrgName         string
-	OrgRole         RoleType
+	OrgRole         claims.RoleType
 	Login           string
 	Name            string
 	Email           string
@@ -141,7 +142,7 @@ func (u *StaticRequester) GetName() string {
 	return u.Email
 }
 
-func (u *StaticRequester) HasRole(role RoleType) bool {
+func (u *StaticRequester) HasRole(role claims.RoleType) bool {
 	if u.IsGrafanaAdmin {
 		return true
 	}
@@ -206,7 +207,7 @@ func (u *StaticRequester) GetTeams() []int64 {
 }
 
 // GetOrgRole returns the role of the active entity in the active organization
-func (u *StaticRequester) GetOrgRole() RoleType {
+func (u *StaticRequester) GetOrgRole() claims.RoleType {
 	return u.OrgRole
 }
 
@@ -228,12 +229,7 @@ func (u *StaticRequester) GetAuthenticatedBy() string {
 }
 
 func (u *StaticRequester) IsAuthenticatedBy(providers ...string) bool {
-	for _, p := range providers {
-		if u.AuthenticatedBy == p {
-			return true
-		}
-	}
-	return false
+	return slices.Contains(providers, u.AuthenticatedBy)
 }
 
 // FIXME: remove this method once all services are using an interface

@@ -17,6 +17,8 @@ import { activateFullSceneTree } from '../utils/test-utils';
 
 import { GeneralSettingsEditView } from './GeneralSettingsEditView';
 
+jest.mock('../pages/utils', () => makeSpyable('../pages/utils'));
+
 jest.mock('app/features/dashboard/components/GenAI/LazyGenAIButtons', () => ({
   LazyGenAIDashTitleButton: () => null,
   LazyGenAIDashDescriptionButton: () => null,
@@ -35,6 +37,7 @@ describe('GeneralSettingsEditView', () => {
         $behaviors: [new behaviors.CursorSync({ sync: DashboardCursorSync.Off }), new behaviors.LiveNowTimer({})],
         controls: new DashboardControls({
           hideTimeControls: false,
+          hideControlsInKiosk: false,
           refreshPicker: new SceneRefreshPicker({ intervals: ['10s'] }),
         }),
         preferences: { defaultLayoutTemplate: DefaultGridLayoutManager.createEmpty() },
@@ -207,6 +210,13 @@ describe('GeneralSettingsEditView', () => {
         name: 'hide time picker',
         change: () => settings.onHideTimePickerChange(true),
         read: () => settings.getDashboardControls().state.hideTimeControls,
+        before: false,
+        after: true,
+      },
+      {
+        name: 'hide controls in kiosk',
+        change: () => settings.onHideControlsInKioskChange(true),
+        read: () => settings.getDashboardControls().state.hideControlsInKiosk,
         before: false,
         after: true,
       },
@@ -449,6 +459,23 @@ describe('GeneralSettingsEditView', () => {
       settings.onHideTimePickerChange(true);
 
       expect(settings.getDashboardControls()?.state.hideTimeControls).toBe(true);
+    });
+
+    it('A change to hide controls in kiosk updates the dashboard controls state', async () => {
+      const { user } = render(<settings.Component model={settings} />);
+      const toggle = await screen.findByRole('switch', { name: /Hide controls in kiosk mode/ });
+      const defaultGrid = await screen.findByText('Default grid');
+      const timeOptions = await screen.findByText('Time options');
+      const panelOptions = await screen.findByText('Panel options');
+
+      expect(defaultGrid.compareDocumentPosition(toggle) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+      expect(toggle.compareDocumentPosition(timeOptions) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+      expect(toggle.compareDocumentPosition(panelOptions) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+
+      expect(toggle).not.toBeChecked();
+      await user.click(toggle);
+      expect(settings.getDashboardControls().state.hideControlsInKiosk).toBe(true);
+      expect(toggle).toBeChecked();
     });
   });
 

@@ -3,7 +3,8 @@ import { isEqual } from 'lodash';
 
 import { CoreApp, type DataQueryRequest } from '@grafana/data';
 import { t } from '@grafana/i18n';
-import { config, locationService } from '@grafana/runtime';
+import { locationService } from '@grafana/runtime';
+import { FlagKeys, getFeatureFlagClient } from '@grafana/runtime/internal';
 import {
   behaviors,
   type CancelActivationHandler,
@@ -27,6 +28,7 @@ import { getClosestVizPanel } from 'app/features/dashboard-scene/utils/utils';
 import { getPanelIdForVizPanel } from 'app/features/dashboard-scene/utils/utils-panels';
 import { ShowConfirmModalEvent } from 'app/types/events';
 
+import { CommentsLayer } from '../../comments/CommentsExtension';
 import { NotebookEditSession } from '../analytics/editSession';
 import { NotebookAnalytics } from '../analytics/main';
 import {
@@ -521,7 +523,7 @@ export class NotebookScene extends SceneObjectBase<NotebookSceneState> implement
  * middleware on the /public-dashboards/:accessToken routes, which never render a notebook.
  */
 function buildNotebookVariables(): SceneVariableSet | undefined {
-  if (!config.featureToggles.scopeFilters) {
+  if (!getFeatureFlagClient().getBooleanValue(FlagKeys.ScopeFilters, false)) {
     return undefined;
   }
 
@@ -536,12 +538,17 @@ function NotebookSceneRenderer({ model }: SceneComponentProps<NotebookScene>) {
   const styles = useStyles2(getStyles);
   const { body, overlay } = model.useState();
 
+  // The boxes of the cells' comments (see NotebookCellComments) float after the document. The provider they
+  // belong to is the surface's (see NotebookCommentsProvider), so the sidebar can show the comments too.
   return (
-    <div className={styles.container}>
-      <NotebookHiddenVariables model={model} />
-      <body.Component model={body} />
-      {overlay && <overlay.Component model={overlay} />}
-    </div>
+    <>
+      <div className={styles.container}>
+        <NotebookHiddenVariables model={model} />
+        <body.Component model={body} />
+        {overlay && <overlay.Component model={overlay} />}
+      </div>
+      <CommentsLayer />
+    </>
   );
 }
 
@@ -575,6 +582,10 @@ const getStyles = () => ({
     display: 'flex',
     flexDirection: 'column',
     flexGrow: 1,
+    // Chrome puts the caret in the editor on the same row when a press lands on selectable blank space beside it,
+    // which focuses the cell. The space around the document is such space; everything inside it stays selectable.
+    userSelect: 'none',
+    '& > *': { userSelect: 'text' },
     // For Ctrl+P only: the PDF export never triggers print media and brings its own layout (see
     // NotebookPdfLayout). Shared width so the two agree on how wide a sheet is.
     '@media print': {

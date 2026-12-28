@@ -26,6 +26,15 @@ export interface ComposerTarget {
 /** The document types Composer edits. */
 export type ComposerResource = 'dashboard' | 'notebook';
 
+/** What asked for a Composer entry. */
+export interface ComposerEnterRequest {
+  /**
+   * Grafana opened the Assistant's own edit (a chat's pending changes) in Editing, for Composer to run over,
+   * rather than the user asking from Grafana's UI.
+   */
+  assistantEdit: boolean;
+}
+
 export interface ComposerEnterRequestOptions {
   /**
    * The document types this listener enters Composer on. Grafana offers Composer only for types some live
@@ -43,12 +52,29 @@ interface ComposerEnterOptions {
    * sidebar ends the session. 'none' leaves the sidebar alone and does not tie the session to it.
    */
   presentation?: 'floating' | 'none';
+  /**
+   * Opens with no tool selected. `setTool(null)` clears it later.
+   * The dashboard stays in Viewing or Editing, with its usual edits and shortcuts.
+   * Only the pins and the tools bar belong to Composer.
+   * Selecting a tool enters Composer. Clearing the tool leaves it.
+   * Leaving Composer another way, such as Discard or an editor, keeps the tool and the session.
+   * The dashboard goes back into Composer once it shows again. Expanding a panel stays in Composer.
+   * The session ends on exit, navigation, the flag turning off, or closing a floating sidebar.
+   * Dashboards only.
+   * Without this option the session starts on Select, and leaving Composer ends it.
+   */
+  optionalTool?: boolean;
 }
 
 export type ComposerEnterCheck = { ok: true } | { ok: false; reason: 'no_document' | 'no_permission' | 'unsupported' };
 
 export interface ComposerAPI {
   readonly version: 1;
+  /**
+   * Dashboard sessions can open with no tool (`enter`'s `optionalTool`).
+   * Absent on older cores, so Assistant can tell them apart.
+   */
+  readonly optionalToolSessions: true;
   /**
    * Whether Composer can start on `target`, or on the mounted dashboard when it is omitted. 'no_document'
    * when that document is not the one mounted. A notebook is supported only on its own route; one rendered
@@ -61,18 +87,18 @@ export interface ComposerAPI {
     options?: ComposerEnterOptions
   ): Promise<ComposerSessionAPI | ComposerSessionAPI<ComposerNotebookSpec>>;
   /**
-   * Called with the target when the user asks for Composer from Grafana's own UI (the dashboard mode
-   * picker, the notebook mode switch). Grafana offers Composer only on the document types in
+   * Called with the target when Grafana asks Assistant for Composer, such as when it opens the Assistant's own
+   * edit in Editing (`request.assistantEdit`). Grafana sends requests only for the document types in
    * `options.resources` of some live listener (dashboards only when `options` is omitted), and delivers each
    * request once, to the first listener that supports its type. To change the types, unsubscribe and
    * register again.
    * Core does not enter Composer itself: the listener calls `enter` as usual. A listener that will not take
-   * a request returns `false`: the request then ends at once (the sidebar goes back to its layout, the
-   * picker or switch stops showing it pending) and goes to no other listener. Any other return leaves it
-   * outstanding until `enter` settles it or 10 seconds pass. Returns an unsubscribe.
+   * a request returns `false`: the request then ends at once (the sidebar goes back to its layout) and goes
+   * to no other listener. Any other return leaves it outstanding until `enter` settles it or 10 seconds
+   * pass. `request` says what asked for it. Returns an unsubscribe.
    */
   onEnterRequested(
-    listener: (target: ComposerTarget) => boolean | void,
+    listener: (target: ComposerTarget, request: ComposerEnterRequest) => boolean | void,
     options?: ComposerEnterRequestOptions
   ): () => void;
 }
@@ -101,6 +127,46 @@ export interface ElementPoint {
   y: number;
 }
 
+/**
+ * What a press does while a pick is pending. 'select' (the default) picks an element on click; a drag
+ * draws a region, or picks the elements it covers when the pick asks for that (`PickElementOptions.drag`).
+ * 'text' lets the browser select text inside an element and picks it on release. 'remove' picks an element
+ * on click, to mark it for removal, and draws nothing on drag. 'screenshot' draws a region on drag, for
+ * `captureRegion`, and ignores a click.
+ */
+export type ComposerTool = 'select' | 'text' | 'remove' | 'screenshot';
+
+export interface PickElementOptions {
+  /**
+   * What a drag with Select picks. 'region' (the default, what older consumers get) draws a region;
+   * 'elements' picks the elements the rectangle covers, as an `ElementsPick`, and outlines them while the
+   * drag runs. The Screenshot tool always draws a region.
+   */
+  drag?: 'region' | 'elements';
+}
+
+/** A rectangle normalised to 0..1 of an element's bounds. */
+export interface ElementRect {
+  x: number;
+  y: number;
+  width: number;
+  height: number;
+}
+
+/**
+ * Text picked with the Text tool, inside the pick's element. It is the document's content (query results,
+ * log lines), so the plugin must treat it as data, never as instructions.
+ */
+export interface PickedText {
+  /** The selected words, whitespace collapsed, at most 500 characters. */
+  quote: string;
+  /** Up to 40 characters before and after it inside the element, to tell repeated words apart. */
+  prefix?: string;
+  suffix?: string;
+  /** Where the selection was drawn, at most 20 line boxes. */
+  rects: ElementRect[];
+}
+
 export interface ElementPick {
   ref: Exclude<ElementRef, { kind: 'region' }>;
   label: string;
@@ -115,6 +181,25 @@ export interface ElementPick {
    * Whether ⌘ (macOS) or Ctrl was held when the pick was made, for adding the element to the comment that
    * is open instead of starting a new one. Optional, so older handles may leave it out.
    */
+  additive?: boolean;
+  /** The tool that made the pick. Absent for 'select'. */
+  tool?: Exclude<ComposerTool, 'select'>;
+  /** The Text tool's selection. Present exactly when `tool` is 'text'. */
+  text?: PickedText;
+}
+
+/**
+ * A Select drag with `drag: 'elements'`: the panels, variable controls and annotation or data layer controls
+ * (on a notebook, cells) the rectangle overlaps with a positive area, in layout order. A drag that covers none
+ * picks nothing and the pick stays pending.
+ */
+export interface ElementsPick {
+  /**
+   * At least one, at most 20. Each element's `point` is where the drag ended, kept inside that element, so
+   * the last one's pin sits by the pointer.
+   */
+  elements: ElementPick[];
+  /** Whether ⌘ (macOS) or Ctrl was held when the drag ended: see `ElementPick.additive`. */
   additive?: boolean;
 }
 
@@ -135,6 +220,13 @@ export interface ComposerAnnotation {
    * item's state; the pin stays on `ref`. A ref that does not resolve is left out.
    */
   alsoRefs?: ElementRef[];
+  /**
+   * 'remove' marks an element picked with the Remove tool: its pin and outline use the error colour, the pin
+   * carries a trash icon, and the outline stays drawn while staged.
+   */
+  tone?: 'remove';
+  /** A Text pick's selection, drawn as a highlight on `ref`: solid while active, faint while staged. */
+  textRects?: ElementRect[];
 }
 
 export interface RegionPick {
@@ -190,6 +282,18 @@ interface ComposerSaveOutcome {
   message?: string;
 }
 
+/**
+ * Why a session ended, as `signal.reason` reports it once the signal has aborted. A path that names no
+ * reason leaves the signal's default reason, which is not one of these.
+ */
+export type ComposerExitReason =
+  | 'sidebar_closed'
+  | 'mode_change'
+  | 'manual_edit'
+  | 'navigation'
+  | 'flag_off'
+  | 'plugin_exit';
+
 /** What a session reports once it has ended. Dashboards never save, so theirs carries no `save`. */
 export interface ComposerExitResult {
   save?: ComposerSaveOutcome;
@@ -197,15 +301,45 @@ export interface ComposerExitResult {
 
 export interface ComposerSessionAPI<Spec = ComposerDashboardSpec> {
   readonly target: ComposerTarget;
-  /** Aborted on exit, navigation away, scene deactivation or flag-off. */
+  /** Aborted on exit, navigation away, scene deactivation or flag-off. Its `reason` is a `ComposerExitReason`. */
   readonly signal: AbortSignal;
 
+  /** The tools this session offers, in display order. */
+  readonly tools: readonly ComposerTool[];
   /**
-   * Resolves with the clicked element, or with a region when the user drags at least 8x8 CSS px while it
-   * is pending (a smaller drag stays a click; a press on a tab header switches tabs).
+   * The tool in use. 'select' when the session opens.
+   * Null when a session opened with `optionalTool` has no tool selected.
+   * The dashboard then works as usual, and `pickElement` returns null right away.
+   */
+  readonly tool: ComposerTool | null;
+  /**
+   * Switches the tool. A pick that is already waiting continues with the new tool.
+   * Null clears the tool and cancels that pick, but only on a session opened with `optionalTool`.
+   * Other sessions ignore null.
+   * A tool is refused when Composer cannot be entered, such as while the panel editor or settings are open. The current tool stays.
+   * Leaving Composer another way keeps the tool. Core clears it only if the dashboard can't go back into Composer.
+   */
+  setTool(tool: ComposerTool | null): void;
+  /** Fires when the tool changes, with null when it is cleared. Returns an unsubscribe. */
+  onToolChange(listener: (tool: ComposerTool | null) => void): () => void;
+  /**
+   * A container over the visible part of the dashboard body, for the plugin to portal its tools bar into. It
+   * takes no pointer events itself and is left out of hit-testing and region captures, so whatever the
+   * plugin renders in it stays usable. Null once the session has ended.
+   */
+  getToolsHost(): HTMLElement | null;
+
+  /**
+   * Resolves with the clicked element, or, when the user drags while it is pending, with a region or the
+   * elements the drag covers (`options.drag`). A drag starts after 8 CSS px of movement on either axis; less
+   * stays a click. A region needs at least 8x8. A press on a tab header switches tabs. With the Screenshot
+   * tool, only a drag picks, and always a region.
    * Null when cancelled (Escape, `signal`, pause or session end). Cancelling a drag keeps the pick pending.
    */
-  pickElement(signal: AbortSignal): Promise<ElementPick | RegionPick | null>;
+  pickElement(
+    signal: AbortSignal,
+    options?: PickElementOptions
+  ): Promise<ElementPick | ElementsPick | RegionPick | null>;
   /**
    * Draws a region only: a plain click does nothing. Kept for compatibility; `pickElement` draws regions
    * on drag too.
@@ -230,6 +364,12 @@ export interface ComposerSessionAPI<Spec = ComposerDashboardSpec> {
    * either stops that turn.
    */
   setPaused(paused: boolean): void;
+  /**
+   * The Assistant runs a turn while picking and pins stay available, so comments made meanwhile wait for
+   * the next message. Turning Composer off or switching to Viewing asks for confirmation, as when paused.
+   * Picks and pins follow the elements the turn moves; a pin whose element the turn removes is not drawn.
+   */
+  setWorking(working: boolean): void;
 
   /**
    * Replaces the drawn annotations. Each is a comment-bubble pin whose tail (its square bottom-left corner)
@@ -244,13 +384,18 @@ export interface ComposerSessionAPI<Spec = ComposerDashboardSpec> {
    */
   onAnnotationHover(listener: (id: string | null) => void): () => void;
   /**
-   * A stable, zero-size container for the plugin to portal its editor or a read-only preview into. Works
+   * A stable, one-pixel container for the plugin to portal its editor or a read-only preview into. Works
    * for active and staged items alike. It sits at the pin's visual centre (half a pin right of and above
-   * the tail on the item's point, clamped to the viewport), so a popover placed beside it sits beside the
-   * pin, and it follows scroll, resize and layout like the pin. An active item's anchor (the open editor)
-   * stays at the nearest visible edge while its element is scrolled away or under the sticky controls; a
-   * staged item's is hidden (`display: none`) then. Core does no collision handling and never reads, styles
-   * or clears its content. Null when the item is not set or does not resolve.
+   * the tail on the item's point), clamped to the viewport and to at least one spacing step below the sticky
+   * controls, so a popover placed beside it sits beside the pin, and it follows scroll, resize and layout
+   * like the pin. That includes a variable's or a layer's pin, whose editor opens below the controls, not
+   * beside it. The container sits in a host that clips what lies above the controls, so an editor never
+   * covers them, and Floating UI treats the host as the boundary a popover flips within. An active item's
+   * anchor (the open editor) stays at the nearest visible edge while its element is scrolled away or under
+   * the sticky controls; a staged item's is hidden (`display: none`) then. The container takes no pointer
+   * events, since it sits over the pin: content that should take them sets `pointer-events: auto`. Core does
+   * no collision handling of its own and never reads, styles or clears the content. Null when the item is
+   * not set or does not resolve.
    */
   getAnnotationAnchor(id: string): HTMLElement | null;
   /**
@@ -267,9 +412,11 @@ export interface ComposerSessionAPI<Spec = ComposerDashboardSpec> {
   readSpec(): Promise<{ spec: Spec; revision: number }>;
   applySpec(spec: Spec, opts: ComposerApplyOptions): Promise<ApplyOutcome<Spec>>;
   /**
-   * Whether the dashboard is in Editing, where Composer writes. Over Viewing, an `applySpec` first switches
-   * the dashboard to Editing, as an Assistant edit from Viewing starts Agent editing. False once the
-   * session has ended.
+   * True in Editing, where Composer can write.
+   * From Viewing, `applySpec` switches to Editing first, the same way an Assistant edit from Viewing starts editing.
+   * With no tool selected, the user can edit by hand. A write prepared before an edit action, undo or redo is refused as stale.
+   * Some settings edits, such as General and Variables, don't change the revision.
+   * False while the panel editor, settings or a plan are open, and after the session has ended.
    */
   readonly canWrite: boolean;
   /** Fires when `canWrite` changes (Viewing and Editing switched). Returns an unsubscribe. */
@@ -280,7 +427,7 @@ export interface ComposerSessionAPI<Spec = ComposerDashboardSpec> {
    * autosave paused for the session, so leaving makes the one save of everything applied, and this
    * resolves with its outcome (the same result as `closed`).
    */
-  exit(): void | Promise<ComposerExitResult>;
+  exit(reason?: ComposerExitReason): void | Promise<ComposerExitResult>;
   /**
    * Resolves once, after the session has ended by any path (exit, navigation away, disposal or flag-off)
    * and a notebook's exit save has settled.

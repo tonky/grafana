@@ -38,46 +38,4 @@ package preferences
 	navbar?: #NavbarPreference
 }
 
-preferencesV1alpha1: {
-	kind:       "Preferences"
-	pluralName: "Preferences"
-	scope:      "Namespaced"
-
-	// Generic read routes cannot apply the owner filtering used by normal list reads.
-	listKeys: false
-	search: {
-		endpoint: false
-	}
-
-	validation: {
-		operations: [
-			"CREATE",
-			"UPDATE",
-		]
-	}
-	schema: {
-		spec: #Spec
-	}
-}
-
-preferencesV1: {
-	kind:       "Preferences"
-	pluralName: "Preferences"
-	scope:      "Namespaced"
-
-	// Generic read routes cannot apply the owner filtering used by normal list reads.
-	listKeys: false
-	search: {
-		endpoint: false
-	}
-
-	validation: {
-		operations: [
-			"CREATE",
-			"UPDATE",
-		]
-	}
-	schema: {
-		spec: #Spec
-	}
-}
+preferences: schema: spec: #Spec
