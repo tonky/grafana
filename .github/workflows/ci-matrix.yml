@@ -963,19 +963,17 @@ jobs:
       if: ${{ always() }}
       continue-on-error: true
       run: |-
-        echo "b1-control kernel=$(uname -r) ns=$(readlink /proc/self/ns/mnt) runner=${RUNNER_ENVIRONMENT:-} no_isolate=${ENVE_NO_ISOLATE-unset}"
-        grep -v '^#' /etc/hosts | sed 's/^/b1-control hosts /' || true
-        f=$(git ls-files '*.md' | head -1)
-        echo "b1-control plain"
-        enact trace run -t b1::plain --reach-file "$RUNNER_TEMP/b1p.json" -- cat "$f" > /dev/null || echo "b1-control plain rc=$?"
-        echo "b1-control foreign"
-        s=""; [ "$(id -u)" = 0 ] || s=sudo
-        enact trace run -t b1::foreign --reach-file "$RUNNER_TEMP/b1f.json" -- $s unshare -m cat "$f" > /dev/null || echo "b1-control foreign rc=$?"
-        echo "b1-control foreign enforced"
-        ENACT_EBPF_MNTNS_CHECK=enforce enact trace run -t b1::enforced --reach-file "$RUNNER_TEMP/b1e.json" -- $s unshare -m cat "$f" > /dev/null || echo "b1-control enforced rc=$?"
-        grep -o 'ebpf_foreign_mount_ns' "$RUNNER_TEMP/b1e.json" | sort | uniq -c | sed 's/^/b1-control enforced reasons /' || true
-      env:
-        ENACT_EBPF_MNTNS_CHECK: count
+        s=""; [ "$(id -u)" = 0 ] || s="sudo -n -E env PATH=$PATH"
+        e=$(command -v enact)
+        f=$(find . -maxdepth 1 -type f -name '*.*' | head -1)
+        echo "b1-control kernel=$(uname -r) uid=$(id -u) file=$f"
+        $s cat "$f" > /dev/null; echo "b1-control file rc=$?"
+        for m in count enforce; do for k in plain foreign; do
+          u=""; [ $k = plain ] || u="unshare -m"
+          echo "b1-control $m $k"
+          rc=0; $s env ENACT_EBPF_MNTNS_CHECK=$m "$e" trace run -t b1::$m-$k --reach-file "$RUNNER_TEMP/b1-$m-$k.json" -- $u cat "$f" > /dev/null || rc=$?
+          echo "b1-control $m $k rc=$rc reasons=$(grep -oE 'ebpf_[a-z_]+' "$RUNNER_TEMP/b1-$m-$k.json" 2>/dev/null | sort -u | tr '\n' ',')"
+        done; done
     - name: Verify Recording Evidence
       if: ${{ success() && (github.event_name == 'push' && github.ref_name == 'enact' || github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository && github.head_ref != 'enact' || github.event_name == 'workflow_dispatch' && inputs.warm_reach == 'true' && inputs.control_pin_required != 'true' && github.ref_name == 'enact') && steps.plan.outputs.record_mode != 'off' }}
       run: |-
