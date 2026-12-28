@@ -1,0 +1,343 @@
+# Throwaway measurement; lives only on the branch measure/node-modules-pack, never merge it.
+# Question: does restoring a ready-made node_modules (pack v2, enact 855e4a744e) beat today's
+# `pnpm install` on GitHub-hosted runners?
+#
+# It uses no secrets and no environment, writes nothing to R2 and saves no Actions cache. The
+# pack travels as a workflow artifact, so the restore reads local files; the v2 jobs therefore
+# also time a read of the same number of bytes from the public cache (probe.mjs), and table.py
+# combines the two. Pushing to the branch starts the run.
+name: "measure: node_modules pack v2"
+on:
+  push:
+    branches:
+      - measure/node-modules-pack
+permissions:
+  contents: read
+concurrency:
+  group: measure-node-modules-pack
+  cancel-in-progress: false
+env:
+  COREPACK_ENABLE_DOWNLOAD_PROMPT: "0"
+  ENACT_CACHE_PUBLIC_URL: https://grafana-cache.tonky.dev
+  ENVE_CACHE_PUBLIC_KEY: enve-r2-1:ckHPTeWVef6mba+1AwWHjKYCsUWKPfP9IXPm5YXNoHg=
+  ENVE_SERVICE_GID: "1000"
+  ENVE_SERVICE_UID: "1000"
+  ENVE_SUBSTITUTERS: https://grafana-cache.tonky.dev,https://cache.nixos.org
+  ENVE_TRUSTED_PUBLIC_KEYS: enve-r2-1:ckHPTeWVef6mba+1AwWHjKYCsUWKPfP9IXPm5YXNoHg=
+  XDG_CACHE_HOME: /tmp/.cache
+  ENACT_ENVIRONMENT_FILE: .enact/env/js/enve.cue
+  # The enact under test: the gzip that commit added, and the sha256 of the binary inside.
+  PILOT_ENACT_COMMIT: 912073eeefb673bba6635a6820145ef9f4464e6a
+  PILOT_ENACT_SHA256: 4761feb01b9d1049fe3fb0b6c5a4b709841660e6ef55697f713a21383f148cb4
+  # Names nothing in production uses; here they only name files inside the artifact.
+  PILOT_SCOPE: pilot-node-modules-pack-855e4a744e-Linux-X64
+  PILOT_NAMESPACE: pr/pilot-node-modules-pack/v2
+  PILOT_TEST: public/app/core/utils/url.test.ts
+  # The frontend component's sparse cone, as `enact ci matrix` plans it at cc370de1d7, plus
+  # this measurement's own directory.
+  PILOT_CONE: |
+    .enact
+    .enact/env/js
+    apps/dashboard/pkg/migration/conversion/testdata/input
+    apps/shorturl/plugin/src
+    conf
+    cue.mod
+    docs/sources/visualizations/panels-visualizations/query-transform-data/transform-data/index.md
+    e2e-playwright/test-plugins
+    enve.cue
+    enve.lock
+    helpers
+    helpers/e2e-build-frontend.sh
+    helpers/frontend-lint-all.sh
+    helpers/frontend-typecheck.sh
+    packages
+    packages/grafana-alerting
+    packages/grafana-api-clients
+    packages/grafana-data
+    packages/grafana-e2e-selectors
+    packages/grafana-eslint-rules
+    packages/grafana-flamegraph
+    packages/grafana-i18n
+    packages/grafana-o11y-ds-frontend
+    packages/grafana-plugin-compat
+    packages/grafana-runtime
+    packages/grafana-schema
+    packages/grafana-sql
+    packages/grafana-test-utils
+    packages/grafana-ui
+    patches
+    pkg/tests/apis/openapi_snapshots
+    public
+    public/app
+    public/app/plugins/datasource
+    public/app/plugins/panel
+    public/test
+    scripts
+    scripts/tests
+    measure/node-modules-pack
+jobs:
+  publish:
+    name: publish the pack
+    runs-on: ubuntu-26.04
+    timeout-minutes: 20
+    steps:
+      - name: Fetch enact & enve
+        id: fetch_binaries
+        timeout-minutes: 5
+        run: |
+          set -euo pipefail
+          dest="$RUNNER_TEMP/enact-bin/linux-x86_64"
+          mkdir -p "$dest"
+          release=https://github.com/tonky/grafana/releases/download/v0.1.0-dev.79
+          pilot="https://raw.githubusercontent.com/tonky/grafana/$PILOT_ENACT_COMMIT/measure/node-modules-pack/enact-linux-x86_64.gz"
+          dl() { curl -fsSL --retry 6 --retry-all-errors --retry-max-time 90 --connect-timeout 20 --max-time 120 "$1" -o "$2"; }
+          dl "$pilot" "$dest/enact.gz"
+          gzip -d "$dest/enact.gz"
+          dl "$release/enve-linux-x86_64" "$dest/enve"
+          dl "$release/enact-ebpf-loader-linux-x86_64" "$dest/enact-ebpf-loader"
+          sha256sum -c --quiet - <<SUMS
+          $PILOT_ENACT_SHA256  $dest/enact
+          1d169f60262b41fd3340562f51cda41bb8a12d2f147389aa36c097f2beeeaed1  $dest/enve
+          9dc8942ad52a512fec24dd7c0556c1de207733b9cd03af7c74d0f299754934c4  $dest/enact-ebpf-loader
+          SUMS
+          chmod +x "$dest/enact" "$dest/enve" "$dest/enact-ebpf-loader"
+        background: true
+      # Stands in for production's task plan artifact: the cone and the environment's lock.
+      - name: Load the cone and the environment lock
+        run: |
+          set -euo pipefail
+          plan="$RUNNER_TEMP/enact-plan"
+          mkdir -p "$plan/enve-locks/.enact/env/js"
+          printf '%s' "$PILOT_CONE" > "$plan/sparse_cone.txt"
+          curl -fsSL --retry 6 --retry-all-errors --max-time 60 "https://raw.githubusercontent.com/$GITHUB_REPOSITORY/$GITHUB_SHA/.enact/env/js/enve.lock" -o "$plan/enve-locks/.enact/env/js/enve.lock"
+          echo "ENVE_STATE_DIR=$RUNNER_TEMP/enve-state" >> "$GITHUB_ENV"
+      - wait: fetch_binaries
+      - name: Install the fetched enact & enve builds
+        run: |
+          set -euo pipefail
+          "$ENACT_BINARIES_DIR/linux-x86_64/enact" --version
+          "$ENACT_BINARIES_DIR/linux-x86_64/enact" ci install-binaries --dir "$ENACT_BINARIES_DIR"
+        env:
+          ENACT_BINARIES_DIR: ${{ runner.temp }}/enact-bin
+      - name: Pre-pull Dependencies via enve
+        id: enve_prepull
+        continue-on-error: true
+        run: enact ci deps pull --component --remote signed --prepull-only --lock-root "$RUNNER_TEMP/enact-plan/enve-locks"
+        env:
+          ENACT_COMPONENT_DIR: .
+          ENVE_CACHE_CONCURRENCY: "16"
+        background: true
+      - name: Checkout Repository (sparse)
+        run: enact ci checkout --mode cold
+        env:
+          ENACT_FETCH_DEPTH: "1"
+          ENACT_GIT_TOKEN: ${{ github.token }}
+          ENACT_SPARSE_CONE_FILE: ${{ runner.temp }}/enact-plan/sparse_cone.txt
+      - name: Ensure enve & enact CLI on PATH
+        run: enact ci setup-runner
+      - wait: enve_prepull
+      - name: Verify Pre-pulled enve Dependencies
+        run: enact ci deps pull --component --remote signed
+        env:
+          ENACT_COMPONENT_DIR: .
+          ENVE_CACHE_CONCURRENCY: "16"
+      - name: Populate node_modules
+        run: |
+          enve run --locked -f "$ENACT_ENVIRONMENT_FILE" -- pnpm install --frozen-lockfile --store-dir .enact/state/pnpm-store --config.side-effects-cache=true --config.minimum-release-age=0
+      - name: Build the pack into a directory
+        run: |
+          set -euo pipefail
+          enact ci indexed-pack node-modules-warm --scope "$PILOT_SCOPE" --namespace "$PILOT_NAMESPACE" --checkout . --remote-dir "$RUNNER_TEMP/nm-pack" --json
+          du -sh "$RUNNER_TEMP/nm-pack"
+          find "$RUNNER_TEMP/nm-pack" -type f | wc -l
+      - name: Upload the pack
+        uses: actions/upload-artifact@v7
+        with:
+          name: measure-pack
+          path: ${{ runner.temp }}/nm-pack
+          if-no-files-found: error
+          compression-level: 0
+          retention-days: 1
+  measure:
+    name: ${{ matrix.arm }} ${{ matrix.round }}
+    needs: publish
+    runs-on: ubuntu-26.04
+    timeout-minutes: 15
+    strategy:
+      fail-fast: false
+      max-parallel: 1
+      matrix:
+        include:
+          - { arm: today, round: 1 }
+          - { arm: v2, round: 1 }
+          - { arm: today, round: 2 }
+          - { arm: v2, round: 2 }
+          - { arm: today, round: 3 }
+          - { arm: v2, round: 3 }
+    env:
+      ARM: ${{ matrix.arm }}
+      ROUND: ${{ matrix.round }}
+    steps:
+      - name: Mark the first step
+        run: |
+          set -euo pipefail
+          RECORD_DIR="$RUNNER_TEMP/measure"
+          mkdir -p "$RECORD_DIR"
+          echo "$(( ${EPOCHREALTIME/[.,]/} / 1000 ))" > "$RECORD_DIR/first_step_ms"
+          echo "RECORD_DIR=$RECORD_DIR" >> "$GITHUB_ENV"
+      # Only the v2 arm: production would read the pack from R2 inside the install step. The
+      # table subtracts these two steps (artifact_ms) from the job's time to first test.
+      - name: Download the pack
+        if: matrix.arm == 'v2'
+        uses: actions/download-artifact@v8
+        with:
+          name: measure-pack
+          path: ${{ runner.temp }}/nm-pack
+      - name: Settle the disk
+        if: matrix.arm == 'v2'
+        run: sync
+      - name: Mark the job's own start
+        run: |
+          echo "$(( ${EPOCHREALTIME/[.,]/} / 1000 ))" > "$RECORD_DIR/prepare_start_ms"
+      - name: Fetch enact & enve
+        id: fetch_binaries
+        timeout-minutes: 5
+        run: |
+          set -euo pipefail
+          dest="$RUNNER_TEMP/enact-bin/linux-x86_64"
+          mkdir -p "$dest"
+          release=https://github.com/tonky/grafana/releases/download/v0.1.0-dev.79
+          pilot="https://raw.githubusercontent.com/tonky/grafana/$PILOT_ENACT_COMMIT/measure/node-modules-pack/enact-linux-x86_64.gz"
+          dl() { curl -fsSL --retry 6 --retry-all-errors --retry-max-time 90 --connect-timeout 20 --max-time 120 "$1" -o "$2"; }
+          dl "$pilot" "$dest/enact.gz"
+          gzip -d "$dest/enact.gz"
+          dl "$release/enve-linux-x86_64" "$dest/enve"
+          dl "$release/enact-ebpf-loader-linux-x86_64" "$dest/enact-ebpf-loader"
+          sha256sum -c --quiet - <<SUMS
+          $PILOT_ENACT_SHA256  $dest/enact
+          1d169f60262b41fd3340562f51cda41bb8a12d2f147389aa36c097f2beeeaed1  $dest/enve
+          9dc8942ad52a512fec24dd7c0556c1de207733b9cd03af7c74d0f299754934c4  $dest/enact-ebpf-loader
+          SUMS
+          chmod +x "$dest/enact" "$dest/enve" "$dest/enact-ebpf-loader"
+        background: true
+      # Stands in for production's task plan artifact: the cone and the environment's lock.
+      - name: Load the cone and the environment lock
+        run: |
+          set -euo pipefail
+          plan="$RUNNER_TEMP/enact-plan"
+          mkdir -p "$plan/enve-locks/.enact/env/js"
+          printf '%s' "$PILOT_CONE" > "$plan/sparse_cone.txt"
+          curl -fsSL --retry 6 --retry-all-errors --max-time 60 "https://raw.githubusercontent.com/$GITHUB_REPOSITORY/$GITHUB_SHA/.enact/env/js/enve.lock" -o "$plan/enve-locks/.enact/env/js/enve.lock"
+          echo "ENVE_STATE_DIR=$RUNNER_TEMP/enve-state" >> "$GITHUB_ENV"
+      - wait: fetch_binaries
+      - name: Install the fetched enact & enve builds
+        run: |
+          set -euo pipefail
+          "$ENACT_BINARIES_DIR/linux-x86_64/enact" --version
+          "$ENACT_BINARIES_DIR/linux-x86_64/enact" ci install-binaries --dir "$ENACT_BINARIES_DIR"
+        env:
+          ENACT_BINARIES_DIR: ${{ runner.temp }}/enact-bin
+      - name: Pre-pull Dependencies via enve
+        id: enve_prepull
+        continue-on-error: true
+        run: enact ci deps pull --component --remote signed --prepull-only --lock-root "$RUNNER_TEMP/enact-plan/enve-locks"
+        env:
+          ENACT_COMPONENT_DIR: .
+          ENVE_CACHE_CONCURRENCY: "16"
+        background: true
+      - name: Checkout Repository (sparse)
+        run: enact ci checkout --mode cold
+        env:
+          ENACT_FETCH_DEPTH: "1"
+          ENACT_GIT_TOKEN: ${{ github.token }}
+          ENACT_SPARSE_CONE_FILE: ${{ runner.temp }}/enact-plan/sparse_cone.txt
+      - name: Ensure enve & enact CLI on PATH
+        run: enact ci setup-runner
+      - wait: enve_prepull
+      - name: Verify Pre-pulled enve Dependencies
+        run: enact ci deps pull --component --remote signed
+        env:
+          ENACT_COMPONENT_DIR: .
+          ENVE_CACHE_CONCURRENCY: "16"
+      - name: Install Project Dependencies
+        run: |
+          set -euo pipefail
+          received() { awk '{sub(/:/, " ")} NR > 2 && $1 != "lo" {s += $2} END {printf "%.0f\n", s}' /proc/net/dev; }
+          test ! -e node_modules
+          received > "$RECORD_DIR/net_before"
+          echo "$(( ${EPOCHREALTIME/[.,]/} / 1000 ))" > "$RECORD_DIR/install_start_ms"
+          enact ci deps install node --manager pnpm --filters
+          echo "$(( ${EPOCHREALTIME/[.,]/} / 1000 ))" > "$RECORD_DIR/install_end_ms"
+          received > "$RECORD_DIR/net_after"
+        env:
+          ENACT_NODE_MODULES_PACK_SCOPE: ${{ matrix.arm == 'v2' && env.PILOT_SCOPE || '' }}
+          ENACT_NODE_MODULES_PACK_NAMESPACE: ${{ env.PILOT_NAMESPACE }}
+          ENACT_NODE_MODULES_PACK_REMOTE_DIR: ${{ runner.temp }}/nm-pack
+          ENACT_NODE_MODULES_PACK_UNFILTERED_ONLY: "1"
+          ENACT_NODE_MODULES_RESTORE_TELEMETRY_OUT: ${{ runner.temp }}/measure/restore.json
+      # A restore that falls back runs `pnpm install` and exits 0, so its telemetry decides.
+      - name: Require the arm's own install path
+        run: |
+          set -euo pipefail
+          telemetry="$RECORD_DIR/restore.json"
+          if [ "$ARM" = today ]; then
+            [ ! -e "$telemetry" ] || { echo "::error::the today arm touched the pack"; exit 1; }
+            exit 0
+          fi
+          [ -s "$telemetry" ] || { echo "::error::v2 wrote no restore telemetry"; exit 1; }
+          cat "$telemetry"
+          jq -e '.outcome == "hit"' "$telemetry" > /dev/null || {
+            echo "::error::v2 did not restore the pack: $(jq -r '.fallback_reason // "unknown"' "$telemetry")"
+            exit 1
+          }
+      - name: Run one Jest file
+        run: |
+          set -euo pipefail
+          echo "$(( ${EPOCHREALTIME/[.,]/} / 1000 ))" > "$RECORD_DIR/jest_start_ms"
+          enve run --locked -f "$ENACT_ENVIRONMENT_FILE" -- node_modules/.bin/jest --ci --cacheDirectory=.enact/state/jest-cache --maxWorkers=50% --json --outputFile="$RECORD_DIR/jest.json" --reporters=default --reporters="$GITHUB_WORKSPACE/measure/node-modules-pack/first-test-reporter.cjs" --runTestsByPath "$PILOT_TEST"
+          echo "$(( ${EPOCHREALTIME/[.,]/} / 1000 ))" > "$RECORD_DIR/jest_end_ms"
+          test -s "$FIRST_TEST_OUT"
+        env:
+          FIRST_TEST_OUT: ${{ runner.temp }}/measure/first_test_ms
+      - name: Time a public-cache read of the pack's size
+        if: matrix.arm == 'v2'
+        run: |
+          set -euo pipefail
+          enve run --locked -f "$ENACT_ENVIRONMENT_FILE" -- node measure/node-modules-pack/probe.mjs "$(jq -r .bytes_received "$RECORD_DIR/restore.json")" "$RECORD_DIR/probe.json"
+      - name: Write the record
+        if: always()
+        run: |
+          set -euo pipefail
+          cd "$RECORD_DIR"
+          mark() { if [ -s "$1" ]; then cat "$1"; else echo null; fi; }
+          jq -n --arg arm "$ARM" --argjson round "$ROUND" --arg cpus "$(nproc)" \
+            --argjson first_step_ms "$(mark first_step_ms)" \
+            --argjson prepare_start_ms "$(mark prepare_start_ms)" \
+            --argjson install_start_ms "$(mark install_start_ms)" \
+            --argjson install_end_ms "$(mark install_end_ms)" \
+            --argjson jest_start_ms "$(mark jest_start_ms)" \
+            --argjson jest_end_ms "$(mark jest_end_ms)" \
+            --argjson first_test_ms "$(mark first_test_ms)" \
+            --argjson net_before "$(mark net_before)" \
+            --argjson net_after "$(mark net_after)" \
+            --slurpfile restore <(mark restore.json) \
+            --slurpfile probe <(mark probe.json) \
+            --slurpfile jest <(mark jest.json) \
+            '{arm: $arm, round: $round, cpus: ($cpus | tonumber),
+              first_step_ms: $first_step_ms, prepare_start_ms: $prepare_start_ms,
+              install_start_ms: $install_start_ms, install_end_ms: $install_end_ms,
+              jest_start_ms: $jest_start_ms, jest_end_ms: $jest_end_ms,
+              first_test_ms: $first_test_ms,
+              net_before: $net_before, net_after: $net_after,
+              restore: $restore[0], probe: $probe[0],
+              jest: ($jest[0] | if . == null then null else {success, numPassedTests,
+                file_start_ms: .testResults[0].startTime} end)}' \
+            | tee record.json
+      - name: Upload the record
+        if: always()
+        uses: actions/upload-artifact@v7
+        with:
+          name: measure-record-${{ matrix.arm }}-${{ matrix.round }}
+          path: ${{ runner.temp }}/measure/record.json
+          if-no-files-found: error
+          retention-days: 14
