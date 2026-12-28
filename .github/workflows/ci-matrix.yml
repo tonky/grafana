@@ -561,24 +561,6 @@ jobs:
           ENACT_PR_R2_SECRET_ACCESS_KEY: ${{ (github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository && github.head_ref != github.event.repository.default_branch) && (secrets.R2_PR_SECRET_ACCESS_KEY || env.R2_PR_SECRET_ACCESS_KEY) || '' }}
           ENACT_R2_BUCKET: ${{ secrets.R2_BUCKET || env.R2_BUCKET }}
           ENACT_R2_PUBLIC_URL: https://grafana-cache.tonky.dev
-      - name: Restore indexed pnpm store
-        id: restore-indexed-pnpm
-        if: steps.runner_caches.outputs.host == '' && (contains(steps.plan.outputs.technology, 'typescript') || contains(steps.plan.outputs.technology, 'javascript'))
-        run: |-
-          if ! enact ci indexed-pack pnpm-restore --scope "pnpm-enact-${{ runner.os }}-${{ runner.arch }}" --pnpm-lock pnpm-lock.yaml --install-filters ${{ runner.environment == 'github-hosted' && '--max-concurrency 16' || '' }} --target ".enact/state/pnpm-store" --telemetry-out ".enact/state/pnpm-restore.json"; then
-            echo "indexed-pack(pnpm): fallback(restore_error)"
-          fi
-        env:
-          AWS_ACCESS_KEY_ID: ${{ secrets.R2_READ_ACCESS_KEY_ID || env.R2_READ_ACCESS_KEY_ID }}
-          AWS_REGION: auto
-          AWS_SECRET_ACCESS_KEY: ${{ secrets.R2_READ_SECRET_ACCESS_KEY || env.R2_READ_SECRET_ACCESS_KEY }}
-          ENACT_CACHE_S3_ENDPOINT: ${{ secrets.R2_ENDPOINT || env.R2_ENDPOINT }}
-          ENACT_MATRIX_FILTER_ARGS_FILE: ${{ runner.temp }}/enact-plan/filter_args.txt
-          ENACT_PR_R2_ACCESS_KEY_ID: ${{ (github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository && github.head_ref != github.event.repository.default_branch) && (secrets.R2_PR_ACCESS_KEY_ID || env.R2_PR_ACCESS_KEY_ID) || '' }}
-          ENACT_PR_R2_BUCKET: ${{ (github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository && github.head_ref != github.event.repository.default_branch) && (secrets.R2_PR_BUCKET || env.R2_PR_BUCKET) || '' }}
-          ENACT_PR_R2_SECRET_ACCESS_KEY: ${{ (github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository && github.head_ref != github.event.repository.default_branch) && (secrets.R2_PR_SECRET_ACCESS_KEY || env.R2_PR_SECRET_ACCESS_KEY) || '' }}
-          ENACT_R2_BUCKET: ${{ secrets.R2_BUCKET || env.R2_BUCKET }}
-          ENACT_R2_PUBLIC_URL: https://grafana-cache.tonky.dev
       - name: Restore Cache [Bundled catalog plugins data]
         id: cache_catalog_plugins_data
         if: contains(format(',{0},', steps.plan.outputs.caches), ',catalog-plugins-data,')
@@ -1055,7 +1037,6 @@ jobs:
             .enact/state/telemetry.json
             .enact/state/recovered-failures.json
             .enact/state/runs/*/services/*.log
-            .enact/state/pnpm-restore.json
             .enact/state/diagnostics/grafana-e2e/*/results/**
             .enact/state/diagnostics/grafana-e2e/*/grafana-server.log
             .enact/state/diagnostics/grafana-e2e/cover-deltas/*.e2e-cover-delta.json
@@ -1116,7 +1097,6 @@ jobs:
           .enact/state/telemetry.json
           .enact/state/recovered-failures.json
           .enact/state/runs/*/services/*.log
-          .enact/state/pnpm-restore.json
           .enact/state/diagnostics/grafana-e2e/*/results/**
           .enact/state/diagnostics/grafana-e2e/*/grafana-server.log
           .enact/state/diagnostics/grafana-e2e/cover-deltas/*.e2e-cover-delta.json
