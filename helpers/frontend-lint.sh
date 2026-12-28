@@ -84,6 +84,10 @@ diff_suppression_files() {
 
 format=()
 eslint=()
+# Tracked files that .gitignore covers (public/vendor). oxfmt skips them when it searches by
+# itself, as upstream's format:check does, but checks them when they are named, as here.
+declare -A unformatted=()
+while IFS= read -r -d '' file; do unformatted["${file}"]=1; done < <(git ls-files -z -ci --exclude-standard)
 whole=0
 while IFS= read -r file; do
     case "${file}" in
@@ -96,9 +100,9 @@ while IFS= read -r file; do
     # A symbolic link is left out: the formatter checks its target under its own name.
     [[ -f "${file}" && ! -L "${file}" ]] || continue
     case "${file}" in
-        *.ts | *.tsx | *.js | *.cjs) format+=("${file}"); eslint+=("${file}") ;;
+        *.ts | *.tsx | *.js | *.cjs) [[ -n "${unformatted[${file}]:-}" ]] || format+=("${file}"); eslint+=("${file}") ;;
         *.mjs | *.jsx) eslint+=("${file}") ;;
-        *.scss | *.md | *.mdx | *.json) format+=("${file}") ;;
+        *.scss | *.md | *.mdx | *.json) [[ -n "${unformatted[${file}]:-}" ]] || format+=("${file}") ;;
     esac
     # When eslint-suppressions.json changes, lint every file whose suppression entry changed
     # between base and head so lowering/removing a suppression fails if violations remain (060-opus, 063-codex).
@@ -127,7 +131,7 @@ if [[ "${whole}" -eq 1 ]]; then
     trap 'rm -f "${list}"' EXIT
     git ls-files -z -- '*.ts' '*.tsx' '*.js' '*.cjs' '*.scss' '*.md' '*.mdx' '*.json' |
         while IFS= read -r -d '' file; do
-            if [[ -f "${file}" && ! -L "${file}" ]]; then printf '%s\0' "${file}"; fi
+            if [[ -f "${file}" && ! -L "${file}" && -z "${unformatted[${file}]:-}" ]]; then printf '%s\0' "${file}"; fi
         done >"${list}"
     count="$(tr -cd '\0' <"${list}" | wc -c | tr -d ' ')"
     if [[ "${count}" -eq 0 ]]; then
