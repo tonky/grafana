@@ -1,0 +1,28 @@
+name: go-download-concurrency
+on:
+  push:
+    branches: [measure/go-conc]
+permissions:
+  contents: read
+jobs:
+  restore:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    strategy:
+      fail-fast: false
+      matrix:
+        first: [0, 2]
+    steps:
+      - uses: actions/checkout@v6
+      - name: Fetch the released enact binary
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release download v0.1.0-dev.83 -R "$GITHUB_REPOSITORY" -p enact-linux-x86_64 -D "$RUNNER_TEMP"
+          echo "c308f0d2b216cfb289c8a3939e629cead72ed975d1725eec2914d17a95d9a871  $RUNNER_TEMP/enact-linux-x86_64" | sha256sum -c
+          chmod +x "$RUNNER_TEMP/enact-linux-x86_64"
+          nproc; free -m; df -h "$RUNNER_TEMP"; uname -r
+      - name: Time the restores
+        run: |
+          mkdir "$RUNNER_TEMP/out"
+          python3 -I restore.py "$RUNNER_TEMP/enact-linux-x86_64" "$RUNNER_TEMP/out" ${{ matrix.first }} 4
