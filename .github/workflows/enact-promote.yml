@@ -27,10 +27,10 @@ jobs:
     runs-on: ubuntu-26.04
     timeout-minutes: 15
     env:
-      ENACT_BIN_TAG: v0.1.0-dev.77
-      ENACT_BIN_SHA256: 9947589962ecfb32261c5aa95150810329d42426369911ad36c72b973163b271
+      ENACT_BIN_TAG: v0.1.0-dev.78
+      ENACT_BIN_SHA256: d44f66da721746bf3485b1bab1ddae32010e58c47aece51028fae655b1393177
       ENVE_BIN_SHA256: 1d169f60262b41fd3340562f51cda41bb8a12d2f147389aa36c097f2beeeaed1
-      ENACT_WORKFLOW_SHA256: sha256:394fb560a4f219036e420e3d6558521855740b93ac823da2a38aa76abd8723d9
+      ENACT_WORKFLOW_SHA256: sha256:732c75d2decc8a414625298ff300b911d80a412d0d43e6c2132201ab0f3ae3c3
       TARGET_SHA: ${{ inputs.merge_sha || github.sha }}
     steps:
       - name: Fetch and verify enact binary
@@ -65,6 +65,7 @@ jobs:
           sparse-checkout: |
             .enact
             cue.mod
+            /enve.cue
           sparse-checkout-cone-mode: false
 
       - name: Fetch and verify enve binary
