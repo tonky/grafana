@@ -141,4 +141,28 @@ _playwrightBuilds: {
 		}
 	}
 	// END playwright 1.64.1
+	// BEGIN playwright 1.65.2
+	"1.65.2": {
+		"chromium-headless-shell": {
+			dir: "chromium_headless_shell-1255"
+			linuxNeeds: ["ld-linux-aarch64.so.1", "ld-linux-x86-64.so.2", "libX11.so.6", "libXcomposite.so.1", "libXdamage.so.1", "libXext.so.6", "libXfixes.so.3", "libXrandr.so.2", "libasound.so.2", "libatk-1.0.so.0", "libatk-bridge-2.0.so.0", "libatspi.so.0", "libc.so.6", "libdbus-1.so.3", "libdl.so.2", "libexpat.so.1", "libgbm.so.1", "libgcc_s.so.1", "libgio-2.0.so.0", "libglib-2.0.so.0", "libgobject-2.0.so.0", "libm.so.6", "libnspr4.so", "libnss3.so", "libnssutil3.so", "libpthread.so.0", "libudev.so.1", "libxcb.so.1", "libxkbcommon.so.0"]
+			archives: {
+				"aarch64-darwin": {url: "https://storage.googleapis.com/chrome-for-testing-public/159.0.8154.6/mac-arm64/chrome-headless-shell-mac-arm64.zip", sha256: "b08e7beaf02a19e2ee5ed6955f9c3853ab9176cd5bb57ba87afbb82e9f81cc29"}
+				"aarch64-linux": {url: "https://storage.googleapis.com/chrome-for-testing-public/159.0.8154.6/linux-arm64/chrome-headless-shell-linux-arm64.zip", sha256: "e1262e9f4f244c441dcb54aa0e9abe4cf7b266ab02dc666fd975bd55aba9b3dc"}
+				"x86_64-darwin": {url: "https://storage.googleapis.com/chrome-for-testing-public/159.0.8154.6/mac-x64/chrome-headless-shell-mac-x64.zip", sha256: "89c56fb080ab4e9ba76656d5669af2b2dfc313c11434871e8f4e351c08a5ffca"}
+				"x86_64-linux": {url: "https://storage.googleapis.com/chrome-for-testing-public/159.0.8154.6/linux64/chrome-headless-shell-linux64.zip", sha256: "77a6442fd3c8acd3bef9e1067fc26f5ef464277d22f0e8cb58dc3e4077a3e458"}
+			}
+		}
+		"ffmpeg": {
+			dir: "ffmpeg-1013"
+			linuxNeeds: []
+			archives: {
+				"aarch64-darwin": {url: "https://playwright.download.prss.microsoft.com/dbazure/download/playwright/builds/ffmpeg/1013/ffmpeg-mac-arm64.zip", sha256: "63e48ce8d4a6d9d496383e5ac557b26466e719fa29126bbbd5f5f7016ac9229c"}
+				"aarch64-linux": {url: "https://playwright.download.prss.microsoft.com/dbazure/download/playwright/builds/ffmpeg/1013/ffmpeg-linux-arm64.zip", sha256: "457360e803a7d8d5f8f7f5ecf562b2d338f6b4f7f86339d0c31938a451e8878b"}
+				"x86_64-darwin": {url: "https://playwright.download.prss.microsoft.com/dbazure/download/playwright/builds/ffmpeg/1013/ffmpeg-mac.zip", sha256: "ffdf08ab13def2b63e81ed9782e39debc5bd498220e8e134f9a36e984db6d9db"}
+				"x86_64-linux": {url: "https://playwright.download.prss.microsoft.com/dbazure/download/playwright/builds/ffmpeg/1013/ffmpeg-linux.zip", sha256: "ee986434d158f74fb5d9c5ff1092026ceedb63f324fe90b5be89460926b7b679"}
+			}
+		}
+	}
+	// END playwright 1.65.2
 }

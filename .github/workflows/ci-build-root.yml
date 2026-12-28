@@ -63,11 +63,11 @@ jobs:
       run: |
         set -euo pipefail
         case "$(uname -m)" in
-          aarch64|arm64) P=linux-aarch64; S_enact="3f81b427afe2e5f7d9532174f84afe38866b6795f8803e2f3a9f8b18d93a70a4"; S_enve="6cc0c6cca8e4404c35476921079b537ffbeb77ec91c63f0b000e5b9af20fc978"; S_loader="14bacc6309fda0e5945953f3120536fd0b3ba7aa75ae02fb47206424f38d6c8c" ;;
-          *) P=linux-x86_64; S_enact="2e6e7eff3fd1b11e8871c3e26f70128d33c82a41cf20be9b925289e8008e7b56"; S_enve="1d169f60262b41fd3340562f51cda41bb8a12d2f147389aa36c097f2beeeaed1"; S_loader="9dc8942ad52a512fec24dd7c0556c1de207733b9cd03af7c74d0f299754934c4" ;;
+          aarch64|arm64) P=linux-aarch64; S_enact="e587d6ec194b0b68e0f711450c41cc9b480a386095b5d8d3e82deb40a643cecd"; S_enve="3b3f4428fc782ebabad8bfd5b3ff4c60de5b4ed910406aeacb9ceb8037179d2f"; S_loader="0831da36e76b6f98a11650b76150ba393749cba61635835be8a9ea7a8510f07b" ;;
+          *) P=linux-x86_64; S_enact="c308f0d2b216cfb289c8a3939e629cead72ed975d1725eec2914d17a95d9a871"; S_enve="f991cfb06d5e9d4e534fa037c0aff50192d2f534c7207692b223fcfe17a7c20d"; S_loader="4b3943f5935b2b7924255143a6dbf9f505af8a2dc2c5ee401b908d578c3ea693" ;;
         esac
-        C_enact="50578bcc231e"
-        tag="v0.1.0-dev.82"
+        C_enact="b5d657c4805d"
+        tag="v0.1.0-dev.83"
         base="https://github.com/tonky/grafana/releases/download/$tag"
         dest="${ENACT_BINARIES_DIR:?}/$P"
         mkdir -p "$dest"
@@ -511,7 +511,7 @@ jobs:
         ENACT_CACHE_S3_ENDPOINT: ${{ secrets.R2_ENDPOINT || env.R2_ENDPOINT }}
         ENACT_ENVIRONMENT_FILE: ${{ steps.plan.outputs.environment_file || '.enact/env/js/enve.cue' }}
         ENACT_MATRIX_FILTER_ARGS_FILE: ${{ runner.temp }}/enact-plan/filter_args.txt
-        ENACT_NODE_MODULES_PACK_SCOPE: node-modules-enact-${{ runner.os }}-${{ runner.arch }}
+        ENACT_NODE_MODULES_PACK_SCOPE: ${{ runner.environment == 'github-hosted' && format('node-modules-enact-{0}-{1}', runner.os, runner.arch) || '' }}
         ENACT_NODE_MODULES_RESTORE_TELEMETRY_OUT: .enact/state/node-modules-restore.json
         ENACT_PR_R2_ACCESS_KEY_ID: ${{ (github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository && github.head_ref != github.event.repository.default_branch) && (secrets.R2_PR_ACCESS_KEY_ID || env.R2_PR_ACCESS_KEY_ID) || '' }}
         ENACT_PR_R2_BUCKET: ${{ (github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository && github.head_ref != github.event.repository.default_branch) && (secrets.R2_PR_BUCKET || env.R2_PR_BUCKET) || '' }}
