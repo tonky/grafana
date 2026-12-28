@@ -3,15 +3,25 @@
 # (`npm run prettier:check`'s extensions) and eslint (`npm run lint`), with the
 # repository's configs, from the repository root.
 #
-#   helpers/frontend-lint.sh [--base <rev>] <changed file>...
+#   helpers/frontend-lint.sh [--tree] [--base <rev>] <changed file or directory>...
+#
+# enact passes a component's directory for "the whole component": a full run, or a change of
+# something every component depends on. js-lint-config:lint runs in each of these cases and,
+# with --tree, checks every tracked file once; the other components leave it to that job.
+# A change of the lint configuration itself means the whole tree too.
 set -euo pipefail
 source "$(dirname "${BASH_SOURCE[0]}")/lib.sh"
 export pnpm_config_verify_deps_before_run=false
 [[ -n "${ENACT_PNPM_STORE:-}" ]] && export pnpm_config_store_dir="${ENACT_PNPM_STORE}"
 
 base_rev="${ENACT_BASE_REV:-}"
+tree=0
 while [[ $# -gt 0 ]]; do
     case "$1" in
+        --tree)
+            tree=1
+            shift
+            ;;
         --base)
             [[ $# -ge 2 ]] || { echo "::error::frontend-lint.sh: --base requires an argument" >&2; exit 1; }
             base_rev="$2"
@@ -74,8 +84,17 @@ diff_suppression_files() {
 
 prettier=()
 eslint=()
+whole=0
 while IFS= read -r file; do
-    [[ -f "${file}" ]] || continue
+    case "${file}" in
+        eslint.config.js | .prettierrc.js | .prettierignore) whole=1 ;;
+    esac
+    if [[ -d "${file}" ]]; then
+        whole=1
+        continue
+    fi
+    # Prettier refuses a symbolic link named outright; its own globs skip them.
+    [[ -f "${file}" && ! -L "${file}" ]] || continue
     case "${file}" in
         *.ts | *.tsx | *.js | *.cjs) prettier+=("${file}"); eslint+=("${file}") ;;
         *.mjs | *.jsx) eslint+=("${file}") ;;
@@ -96,6 +115,31 @@ while IFS= read -r file; do
         fi
     fi
 done < <(repo_paths "$@")
+
+if [[ "${whole}" -eq 1 && "${tree}" -eq 0 ]]; then
+    echo "whole component: js-lint-config:lint checks the whole tree; nothing linted here"
+    exit 0
+fi
+if [[ "${whole}" -eq 1 ]]; then
+    # Tracked files only, so nothing a job or enact itself wrote is judged; a sparse
+    # checkout's absent files are left out.
+    list="$(mktemp)"
+    trap 'rm -f "${list}"' EXIT
+    git ls-files -z -- '*.ts' '*.tsx' '*.js' '*.cjs' '*.scss' '*.md' '*.mdx' '*.json' |
+        while IFS= read -r -d '' file; do
+            if [[ -f "${file}" && ! -L "${file}" ]]; then printf '%s\0' "${file}"; fi
+        done >"${list}"
+    count="$(tr -cd '\0' <"${list}" | wc -c | tr -d ' ')"
+    if [[ "${count}" -eq 0 ]]; then
+        echo "::error::frontend-lint.sh: the whole tree has no file to check" >&2
+        exit 1
+    fi
+    rc=0
+    xargs -0 pnpm exec prettier --check --log-level=warn --ignore-unknown <"${list}" || rc=1
+    pnpm exec eslint . || rc=1
+    [[ "${rc}" -eq 0 ]] && echo "✅ whole tree: ${count} tracked file(s) formatted, everything linted"
+    exit "${rc}"
+fi
 [[ ${#prettier[@]} -gt 0 ]] && pnpm exec prettier --check --log-level=warn --ignore-unknown "${prettier[@]}"
 [[ ${#eslint[@]} -gt 0 ]] && pnpm exec eslint --no-error-on-unmatched-pattern "${eslint[@]}"
 echo "✅ ${#prettier[@]} file(s) formatted, ${#eslint[@]} linted"

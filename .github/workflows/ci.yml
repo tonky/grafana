@@ -1486,14 +1486,10 @@ jobs:
         .gitignore
         .golangci.yml
         .ignore
-        .levignore.js
-        .madgerc
         .nvmrc
         .nxignore
         .policy.yml
         .policy.yml.tmpl
-        .prettierignore
-        .prettierrc.js
         .vale.ini
         .vim
         .vscode
@@ -1516,8 +1512,6 @@ jobs:
         docs
         docs/sources/visualizations/panels-visualizations/query-transform-data/transform-data/index.md
         e2e-playwright/test-plugins
-        eslint-suppressions.json
-        eslint.config.js
         grafana-mixin
         helpers/e2e-build-cover.sh
         helpers/e2e-build-frontend.sh
@@ -1543,7 +1537,6 @@ jobs:
         i18next.config.ts
         jest.config.codeowner.js
         jest.config.js
-        knip.config.ts
         latest.json
         lefthook.rc
         lefthook.yml
@@ -1648,7 +1641,6 @@ jobs:
         scripts/validate-npm-packages.sh
         scripts/verify-repo-update
         scripts/webpack
-        stylelint.config.js
         tools
         tsconfig.json
         tsconfig.smoke.json
@@ -2853,18 +2845,28 @@ jobs:
           docs/sources/visualizations/panels-visualizations/query-transform-data/transform-data/index.md
           public
           packages
-          conf
-          patches
+          docs
+          apps
+          e2e-playwright
+          devenv
           scripts
+          contribute
+          conf
+          emails
+          packaging
+          grafana-mixin
+          hack
+          .changelog-archive
+          .claude
+          .citools
+          patches
           apps/shorturl/plugin/src
           apps/dashboard/pkg/migration/conversion/testdata/input
           pkg/tests/apis/openapi_snapshots
           e2e-playwright/test-plugins
           .enact/env/go
           pkg
-          apps
           kinds
-          emails
           public/emails
           public/views
           public/dashboards
@@ -2877,8 +2879,6 @@ jobs:
           packages/grafana-data/src/types/featureToggles.gen.ts
           packages/grafana-runtime/src/internal/openFeature
           docs/sources/setup-grafana/configure-grafana/feature-toggles/index.md
-          devenv
-          hack
           embed.go
           devenv/dev-dashboards
           devenv/dev-dashboards-without-uid
@@ -2886,7 +2886,6 @@ jobs:
           devenv/jsonnet
           devenv/scopes
           devenv/secrets
-          .citools
           conf/defaults.ini
           public/dashboards/default.json
           tools
