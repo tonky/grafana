@@ -115,7 +115,7 @@ pipeline: schema.#Pipeline & {
 			// Hosted jobs installed from the registry in 11-13 s; restoring the pack took 15 s (one run).
 			indexed_pnpm: false
 			// Restores one shared packed node_modules tree; on for the measurement, kept only if a full run saves enough.
-			indexed_node_modules: true
+			indexed_node_modules: false
 			pr: {
 				secrets: {
 					bucket:            "R2_PR_BUCKET"

@@ -510,115 +510,6 @@ jobs:
         AWS_SECRET_ACCESS_KEY: ${{ secrets.R2_SECRET_ACCESS_KEY || env.R2_SECRET_ACCESS_KEY }}
         ENACT_CACHE_S3_ENDPOINT: ${{ secrets.R2_ENDPOINT || env.R2_ENDPOINT }}
         ENACT_R2_BUCKET: ${{ secrets.R2_BUCKET || env.R2_BUCKET }}
-  warm-indexed-node:
-    name: Warm indexed node_modules pack
-    if: ${{ (github.event_name != 'workflow_dispatch' || inputs.target == '' || contains(format(',{0},', inputs.target), ',warm-indexed-node,')) && (github.event_name != 'workflow_dispatch' || inputs.producers == '') }}
-    environment: enact-publisher
-    runs-on: ubuntu-26.04
-    steps:
-    - name: Checkout repository
-      uses: actions/checkout@v7
-      with:
-        filter: blob:none
-        sparse-checkout: |-
-          .enact
-          bin
-          .enact/env/js/enve.lock
-          package.json
-          pnpm-lock.yaml
-          pnpm-workspace.yaml
-        sparse-checkout-cone-mode: "false"
-    - name: Fetch enact & enve
-      timeout-minutes: 5
-      run: |
-        set -euo pipefail
-        case "$(uname -m)" in
-          aarch64|arm64) P=linux-aarch64; S_enact="3f81b427afe2e5f7d9532174f84afe38866b6795f8803e2f3a9f8b18d93a70a4"; S_enve="6cc0c6cca8e4404c35476921079b537ffbeb77ec91c63f0b000e5b9af20fc978"; S_loader="14bacc6309fda0e5945953f3120536fd0b3ba7aa75ae02fb47206424f38d6c8c" ;;
-          *) P=linux-x86_64; S_enact="2e6e7eff3fd1b11e8871c3e26f70128d33c82a41cf20be9b925289e8008e7b56"; S_enve="1d169f60262b41fd3340562f51cda41bb8a12d2f147389aa36c097f2beeeaed1"; S_loader="9dc8942ad52a512fec24dd7c0556c1de207733b9cd03af7c74d0f299754934c4" ;;
-        esac
-        C_enact="50578bcc231e"
-        tag="v0.1.0-dev.82"
-        base="https://github.com/tonky/grafana/releases/download/$tag"
-        dest="${ENACT_BINARIES_DIR:?}/$P"
-        mkdir -p "$dest"
-        bins=(enact enve enact-ebpf-loader)
-        verify_bins() { local s="${2:-}"; printf '%s  %s\n%s  %s\n%s  %s\n' "$S_enact" "$1/enact$s" "$S_enve" "$1/enve$s" "$S_loader" "$1/enact-ebpf-loader$s" | sha256sum -c --quiet -; }
-        dl() { for b in "${bins[@]}"; do curl -fsSL --retry 6 --retry-all-errors --retry-max-time 90 --connect-timeout 20 --max-time 120 "$base/$b-$P" -o "$1/$b$2" || return 1; done; }
-        if [ -n "${ENACT_HOST_CACHE:-}" ] && [ -d "$ENACT_HOST_CACHE" ]; then
-          cdir="$ENACT_HOST_CACHE/shared/enact-bin/$tag/$P"
-          mkdir -p "$cdir"
-          ( flock -x 9
-            trap 'rm -f "$cdir"/*.tmp.$$' EXIT
-            if [ ! -f "$cdir/.complete" ] || ! verify_bins "$cdir"; then
-              rm -f "$cdir/.complete"
-              dl "$cdir" ".tmp.$$"
-              verify_bins "$cdir" ".tmp.$$"
-              for b in "${bins[@]}"; do chmod +x "$cdir/$b.tmp.$$" && mv -f "$cdir/$b.tmp.$$" "$cdir/$b"; done
-              touch "$cdir/.complete"
-            fi
-            cp -p "$cdir/enact" "$cdir/enve" "$cdir/enact-ebpf-loader" "$dest/"
-          ) 9>"$cdir/.lock"
-        else
-          dl "$dest" "" && chmod +x "$dest/enact" "$dest/enve" "$dest/enact-ebpf-loader"
-        fi
-        verify_bins "$dest"
-      env:
-        ENACT_BINARIES_DIR: ${{ runner.temp }}/enact-bin
-    - name: Install committed enact & enve builds
-      run: |
-        P="$(uname -s | tr '[:upper:]' '[:lower:]' | sed 's/^darwin$/macos/')-$(uname -m | sed 's/^arm64$/aarch64/')"
-        if [ -n "${ENACT_BINARIES_DIR:-}" ]; then
-        E="$ENACT_BINARIES_DIR/$P/enact"
-        [ -f "$E" ] || E="$ENACT_BINARIES_DIR/enact"
-        [ -f "$E" ] || { echo "::error title=No fetched enact for $P::expected enact in $ENACT_BINARIES_DIR/$P/enact or $ENACT_BINARIES_DIR/enact"; exit 1; }
-        chmod +x "$E" 2>/dev/null || true
-        "$E" --version >/dev/null 2>&1 || { echo "::error title=No fetched enact for $P::$E does not run on this $P runner"; exit 1; }
-        "$E" ci install-binaries --dir "$ENACT_BINARIES_DIR"
-        else
-        E="${GITHUB_WORKSPACE:-$PWD}/bin/$P/enact"
-        [ -f "$E" ] || E="${GITHUB_WORKSPACE:-$PWD}/bin/enact"
-        [ -f "$E" ] || E="$(command -v enact || echo "$HOME/.cargo/bin/enact")"
-        chmod +x "$E" 2>/dev/null || true
-        "$E" --version >/dev/null 2>&1 || { echo "::error title=No enact for $P::$E does not run on this $P runner; commit its build as bin/$P/enact"; exit 1; }
-        "$E" ci install-binaries
-        fi
-      env:
-        ENACT_BINARIES_DIR: ${{ runner.temp }}/enact-bin
-    - name: Expand repository checkout
-      id: expand-checkout
-      run: git sparse-checkout set --no-cone '/*' '!/*/' '/.enact/**' '/bin/**' '/cue.mod/**' '/enve/**' '/patches/**' '**/package.json' '/.changelog-archive/**' '/.citools/**' '/.claude/**' '/.enact/env/js/**' '/apps/**' '/apps/dashboard/pkg/migration/conversion/testdata/input/**' '/apps/shorturl/plugin/src/**' '/conf/**' '/contribute/**' '/devenv/**' '/docs/**' '/docs/sources/visualizations/panels-visualizations/query-transform-data/transform-data/index.md/**' '/e2e-playwright/**' '/e2e-playwright/test-plugins/**' '/emails/**' '/grafana-mixin/**' '/hack/**' '/helpers/**' '/packages/**' '/packages/grafana-alerting/**' '/packages/grafana-api-clients/**' '/packages/grafana-data/**' '/packages/grafana-e2e-selectors/**' '/packages/grafana-eslint-rules/**' '/packages/grafana-flamegraph/**' '/packages/grafana-i18n/**' '/packages/grafana-o11y-ds-frontend/**' '/packages/grafana-openapi/**' '/packages/grafana-plugin-compat/**' '/packages/grafana-plugin-configs/**' '/packages/grafana-runtime/**' '/packages/grafana-schema/**' '/packages/grafana-sql/**' '/packages/grafana-test-utils/**' '/packages/grafana-ui/**' '/packaging/**' '/pkg/tests/apis/openapi_snapshots/**' '/public/**' '/public/app/plugins/datasource/azuremonitor/**' '/public/app/plugins/datasource/grafana-testdata-datasource/**' '/public/app/plugins/datasource/graphite/**' '/scripts/**'
-    - name: Ensure enve & enact CLI on PATH
-      id: setup-runner
-      run: enact ci setup-runner
-    - name: Check indexed node_modules freshness
-      id: check-fresh
-      run: enact ci indexed-pack node-modules-check-fresh --scope "node-modules-enact-${{ runner.os }}-${{ runner.arch }}" --checkout "." --github-output
-      env:
-        AWS_ACCESS_KEY_ID: ${{ secrets.R2_ACCESS_KEY_ID || env.R2_ACCESS_KEY_ID }}
-        AWS_REGION: auto
-        AWS_SECRET_ACCESS_KEY: ${{ secrets.R2_SECRET_ACCESS_KEY || env.R2_SECRET_ACCESS_KEY }}
-        ENACT_CACHE_S3_ENDPOINT: ${{ secrets.R2_ENDPOINT || env.R2_ENDPOINT }}
-        ENACT_ENVIRONMENT_FILE: .enact/env/js/enve.cue
-        ENACT_FORCE_WARM: ${{ inputs.force }}
-        ENACT_R2_BUCKET: ${{ secrets.R2_BUCKET || env.R2_BUCKET }}
-    - name: Populate node_modules
-      id: populate-indexed-node-modules
-      if: steps.check-fresh.outputs.fresh != 'true'
-      run: enve run --locked -f "$GITHUB_WORKSPACE/.enact/env/js/enve.cue" -- pnpm install --frozen-lockfile --store-dir .enact/state/pnpm-store --config.side-effects-cache=true --config.minimum-release-age=0
-      env:
-        ENACT_ENVIRONMENT_FILE: .enact/env/js/enve.cue
-    - name: Warm indexed node_modules pack
-      id: warm-indexed-node-modules
-      if: steps.check-fresh.outputs.fresh != 'true'
-      run: enact ci indexed-pack node-modules-warm --scope "node-modules-enact-${{ runner.os }}-${{ runner.arch }}" --checkout "."
-      env:
-        AWS_ACCESS_KEY_ID: ${{ secrets.R2_ACCESS_KEY_ID || env.R2_ACCESS_KEY_ID }}
-        AWS_REGION: auto
-        AWS_SECRET_ACCESS_KEY: ${{ secrets.R2_SECRET_ACCESS_KEY || env.R2_SECRET_ACCESS_KEY }}
-        ENACT_CACHE_S3_ENDPOINT: ${{ secrets.R2_ENDPOINT || env.R2_ENDPOINT }}
-        ENACT_ENVIRONMENT_FILE: .enact/env/js/enve.cue
-        ENACT_FORCE_WARM: ${{ inputs.force }}
-        ENACT_R2_BUCKET: ${{ secrets.R2_BUCKET || env.R2_BUCKET }}
   warm-missing-outputs:
     name: Build & Publish Missing Outputs (${{ matrix.scope }})
     env:
@@ -813,19 +704,7 @@ jobs:
       if: ${{ (matrix.slug == 'e2e--build-catalog-plugins' || matrix.slug == 'frontend--build') && hashFiles('package.json') != '' }}
       run: enact ci deps install node --manager pnpm
       env:
-        AWS_ACCESS_KEY_ID: ${{ secrets.R2_READ_ACCESS_KEY_ID || env.R2_READ_ACCESS_KEY_ID }}
-        AWS_REGION: auto
-        AWS_SECRET_ACCESS_KEY: ${{ secrets.R2_READ_SECRET_ACCESS_KEY || env.R2_READ_SECRET_ACCESS_KEY }}
-        ENACT_CACHE_S3_ENDPOINT: ${{ secrets.R2_ENDPOINT || env.R2_ENDPOINT }}
         ENACT_ENVIRONMENT_FILE: ${{ matrix.environment_file || '.enact/env/js/enve.cue' }}
-        ENACT_NODE_MODULES_PACK_SCOPE: node-modules-enact-${{ runner.os }}-${{ runner.arch }}
-        ENACT_NODE_MODULES_RESTORE_TELEMETRY_OUT: .enact/state/node-modules-restore.json
-        ENACT_PR_NUMBER: ${{ github.event.pull_request.number || '' }}
-        ENACT_PR_R2_ACCESS_KEY_ID: ${{ (github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository && github.head_ref != github.event.repository.default_branch) && (secrets.R2_PR_ACCESS_KEY_ID || env.R2_PR_ACCESS_KEY_ID) || '' }}
-        ENACT_PR_R2_BUCKET: ${{ (github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository && github.head_ref != github.event.repository.default_branch) && (secrets.R2_PR_BUCKET || env.R2_PR_BUCKET) || '' }}
-        ENACT_PR_R2_SECRET_ACCESS_KEY: ${{ (github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository && github.head_ref != github.event.repository.default_branch) && (secrets.R2_PR_SECRET_ACCESS_KEY || env.R2_PR_SECRET_ACCESS_KEY) || '' }}
-        ENACT_R2_BUCKET: ${{ secrets.R2_BUCKET || env.R2_BUCKET }}
-        ENACT_R2_PUBLIC_URL: https://grafana-cache.tonky.dev
     - name: Build Missing Output Producer
       run: enact run --pipeline .enact --all --no-cache -c "$ENACT_OUTPUT_TARGET_SCOPE"
       env:

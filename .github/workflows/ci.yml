@@ -1893,20 +1893,8 @@ jobs:
       if: ${{ (hashFiles('package.json') != '' && steps.stage_plan.outputs.stage_needs_node == 'true') && steps.stage_plan.outputs.stage_has_work == 'true' }}
       run: enact ci deps install node --manager pnpm --filters
       env:
-        AWS_ACCESS_KEY_ID: ${{ secrets.R2_READ_ACCESS_KEY_ID || env.R2_READ_ACCESS_KEY_ID }}
-        AWS_REGION: auto
-        AWS_SECRET_ACCESS_KEY: ${{ secrets.R2_READ_SECRET_ACCESS_KEY || env.R2_READ_SECRET_ACCESS_KEY }}
-        ENACT_CACHE_S3_ENDPOINT: ${{ secrets.R2_ENDPOINT || env.R2_ENDPOINT }}
         ENACT_ENVIRONMENT_FILE: .enact/env/js/enve.cue
         ENACT_MATRIX_FILTER_ARGS: ${{ steps.stage_plan.outputs.stage_filter_args }}
-        ENACT_NODE_MODULES_PACK_SCOPE: node-modules-enact-${{ runner.os }}-${{ runner.arch }}
-        ENACT_NODE_MODULES_RESTORE_TELEMETRY_OUT: .enact/state/node-modules-restore.json
-        ENACT_PR_NUMBER: ${{ github.event.pull_request.number || '' }}
-        ENACT_PR_R2_ACCESS_KEY_ID: ${{ (github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository && github.head_ref != github.event.repository.default_branch) && (secrets.R2_PR_ACCESS_KEY_ID || env.R2_PR_ACCESS_KEY_ID) || '' }}
-        ENACT_PR_R2_BUCKET: ${{ (github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository && github.head_ref != github.event.repository.default_branch) && (secrets.R2_PR_BUCKET || env.R2_PR_BUCKET) || '' }}
-        ENACT_PR_R2_SECRET_ACCESS_KEY: ${{ (github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository && github.head_ref != github.event.repository.default_branch) && (secrets.R2_PR_SECRET_ACCESS_KEY || env.R2_PR_SECRET_ACCESS_KEY) || '' }}
-        ENACT_R2_BUCKET: ${{ secrets.R2_BUCKET || env.R2_BUCKET }}
-        ENACT_R2_PUBLIC_URL: https://grafana-cache.tonky.dev
     - name: Execute Stage [Preflight]
       if: ${{ steps.stage_plan.outputs.stage_has_work == 'true' }}
       run: |-
@@ -2004,7 +1992,6 @@ jobs:
             .enact/state/telemetry.json
             .enact/state/recovered-failures.json
             .enact/state/runs/*/services/*.log
-            .enact/state/node-modules-restore.json
             .enact/state/diagnostics/grafana-e2e/*/results/**
             .enact/state/diagnostics/grafana-e2e/*/grafana-server.log
             .enact/state/diagnostics/grafana-e2e/cover-deltas/*.e2e-cover-delta.json
@@ -2043,7 +2030,6 @@ jobs:
           .enact/state/telemetry.json
           .enact/state/recovered-failures.json
           .enact/state/runs/*/services/*.log
-          .enact/state/node-modules-restore.json
           .enact/state/diagnostics/grafana-e2e/*/results/**
           .enact/state/diagnostics/grafana-e2e/*/grafana-server.log
           .enact/state/diagnostics/grafana-e2e/cover-deltas/*.e2e-cover-delta.json
@@ -3094,19 +3080,7 @@ jobs:
       if: ${{ steps.node_l1_cache_lookup.outputs.cache-hit != 'true' }}
       run: enact ci deps install node --manager pnpm
       env:
-        AWS_ACCESS_KEY_ID: ${{ secrets.R2_READ_ACCESS_KEY_ID || env.R2_READ_ACCESS_KEY_ID }}
-        AWS_REGION: auto
-        AWS_SECRET_ACCESS_KEY: ${{ secrets.R2_READ_SECRET_ACCESS_KEY || env.R2_READ_SECRET_ACCESS_KEY }}
-        ENACT_CACHE_S3_ENDPOINT: ${{ secrets.R2_ENDPOINT || env.R2_ENDPOINT }}
         ENACT_ENVIRONMENT_FILE: .enact/env/js/enve.cue
-        ENACT_NODE_MODULES_PACK_SCOPE: node-modules-enact-${{ runner.os }}-${{ runner.arch }}
-        ENACT_NODE_MODULES_RESTORE_TELEMETRY_OUT: .enact/state/node-modules-restore.json
-        ENACT_PR_NUMBER: ${{ github.event.pull_request.number || '' }}
-        ENACT_PR_R2_ACCESS_KEY_ID: ${{ (github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository && github.head_ref != github.event.repository.default_branch) && (secrets.R2_PR_ACCESS_KEY_ID || env.R2_PR_ACCESS_KEY_ID) || '' }}
-        ENACT_PR_R2_BUCKET: ${{ (github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository && github.head_ref != github.event.repository.default_branch) && (secrets.R2_PR_BUCKET || env.R2_PR_BUCKET) || '' }}
-        ENACT_PR_R2_SECRET_ACCESS_KEY: ${{ (github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository && github.head_ref != github.event.repository.default_branch) && (secrets.R2_PR_SECRET_ACCESS_KEY || env.R2_PR_SECRET_ACCESS_KEY) || '' }}
-        ENACT_R2_BUCKET: ${{ secrets.R2_BUCKET || env.R2_BUCKET }}
-        ENACT_R2_PUBLIC_URL: https://grafana-cache.tonky.dev
     - name: Warm Go Module Cache
       id: go_mod_l1_seed
       if: ${{ steps.go_mod_l1_cache_lookup.outputs.cache-hit != 'true' && hashFiles('**/go.mod', '**/go.sum') != '' }}
