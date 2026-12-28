@@ -19,7 +19,7 @@ import (
 	"k8s.io/apiserver/pkg/util/dryrun"
 
 	"github.com/grafana/grafana-app-sdk/logging"
-	common "github.com/grafana/grafana/pkg/apimachinery/apis/common/v0alpha1"
+	"github.com/grafana/grafana-app-sdk/resource"
 	"github.com/grafana/grafana/pkg/apimachinery/utils"
 	grafanarest "github.com/grafana/grafana/pkg/apiserver/rest"
 )
@@ -261,6 +261,10 @@ func (d *dualWriter) Create(ctx context.Context, in runtime.Object, createValida
 		log.With("objectInfo", objectInfo(in)).Error("failed to CREATE object in legacy storage", "err", err)
 		return nil, err
 	}
+
+	// Checks in unified storage can tell this copy from a client's create: legacy, the source of
+	// truth here, already accepted it.
+	ctx = grafanarest.WithMirroredCreate(ctx)
 
 	createdCopy := createdFromLegacy.DeepCopyObject()
 	accCreated, err := utils.MetaAccessor(createdCopy)
@@ -557,7 +561,7 @@ type wrappedUpdateInfo struct {
 	objInfo             rest.UpdatedObjectInfo
 	legacyLabels        map[string]string
 	legacyAnnotations   map[string]string
-	updatedSecureValues common.InlineSecureValues
+	updatedSecureValues resource.InlineSecureValues
 }
 
 // Preconditions implements rest.UpdatedObjectInfo.

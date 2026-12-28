@@ -4,6 +4,7 @@ import (
 	"context"
 	"encoding/json"
 	"fmt"
+	"maps"
 	"net/http/httptest"
 	"testing"
 
@@ -19,7 +20,7 @@ import (
 	"github.com/grafana/grafana/pkg/registry/apps/alerting/rules/recordingrule"
 	"github.com/grafana/grafana/pkg/services/accesscontrol"
 	ngmodels "github.com/grafana/grafana/pkg/services/ngalert/models"
-	"github.com/grafana/grafana/pkg/services/ngalert/provisioning"
+	"github.com/grafana/grafana/pkg/services/ngalert/rules/legacy"
 	"github.com/grafana/grafana/pkg/services/ngalert/tests/fakes"
 	"github.com/grafana/grafana/pkg/storage/unified/resourcepb"
 	"github.com/grafana/grafana/pkg/storage/unified/search/builders"
@@ -73,9 +74,7 @@ func TestPerKindSearch_totalsProjection(t *testing.T) {
 			out := decodeResults(t, rec)
 			require.Len(t, out.Items, 1)
 			want := map[string]any{fieldTitle: rule.Title}
-			for key, value := range tc.want {
-				want[key] = value
-			}
+			maps.Copy(want, tc.want)
 			wantJSON, err := json.Marshal(want)
 			require.NoError(t, err)
 			gotJSON, err := json.Marshal(out.Items[0].Fields.Object)
@@ -97,7 +96,6 @@ func TestPerKindSearch_totalsProjection(t *testing.T) {
 			q := &Query{Namespace: "default", Resource: alertrule.ResourceInfo.GroupResource(), Fields: fields, Limit: 10}
 			response, err := index.Search(ctx, nil, buildUnifiedRequest(q), nil, nil)
 			require.NoError(t, err)
-			require.Nil(t, response.Error)
 			result, err := NewUnifiedClient(&fakeIndex{resp: response}).Search(ctx, q)
 			require.NoError(t, err)
 			require.Len(t, result.Hits, 1)
@@ -150,9 +148,7 @@ func TestLegacyStatusValues_totalsPreserveInt64PrecisionAndPresence(t *testing.T
 			values := map[string]any{fieldTitle: rule.Title}
 			(&legacyClient{logger: logger}).addStatusValues(rule, values)
 			want := map[string]any{fieldTitle: rule.Title}
-			for key, value := range tc.want {
-				want[key] = value
-			}
+			maps.Copy(want, tc.want)
 			assert.Equal(t, want, values)
 			if tc.warn {
 				assert.Equal(t, 1, logger.WarnLogs.Calls)
@@ -177,11 +173,11 @@ func TestLegacyStatusValues_recordingRuleIgnoresTotals(t *testing.T) {
 }
 
 type statusSearchAccessControl struct {
-	provisioning.RuleAccessControlService
+	legacy.RuleAccessControlService
 }
 
 type statusSearchStore struct {
-	provisioning.RuleStore
+	legacy.RuleStore
 	rule *ngmodels.AlertRule
 }
 
@@ -198,11 +194,11 @@ func legacyStatusHandler(t *testing.T, rule *ngmodels.AlertRule) (*Handler, *log
 	rule.OrgID = 1
 	store := statusSearchStore{rule: rule}
 	logger := &logtest.Fake{}
-	service := provisioning.NewAlertRuleService(store, fakes.NewFakeProvisioningStore(), nil, nil, nil,
-		60, 10, 0, logger, nil, statusSearchAccessControl{}, nil)
-	client := NewLegacyClient(*service)
+	service := legacy.New(store, fakes.NewFakeProvisioningStore(), nil, nil, nil,
+		60, logger, nil, statusSearchAccessControl{}, nil, nil)
+	client := NewLegacyClient(service.Searcher())
 	client.logger = logger
-	ctx := identity.WithRequester(context.Background(), &identity.StaticRequester{OrgID: 1, UserID: 1})
+	ctx := identity.WithRequester(t.Context(), &identity.StaticRequester{OrgID: 1, UserID: 1})
 	return NewHandler(selectorForBackend(alertrule.ResourceInfo.GroupResource(), client), selectorForBackend(recordingrule.ResourceInfo.GroupResource(), client)), logger, ctx
 }
 
@@ -259,9 +255,7 @@ func TestPerKindSearch_legacyStatusProjection(t *testing.T) {
 					require.Len(t, out.Items, 1)
 					require.NotNil(t, out.Items[0].Fields)
 					want := map[string]any{"title": rule.Title}
-					for key, value := range tc.want {
-						want[key] = value
-					}
+					maps.Copy(want, tc.want)
 					if !recording && tc.name == "complete with unknown and controller fields" {
 						want["state"], want["stateReason"] = "Firing", "Evaluated"
 					}

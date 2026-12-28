@@ -19,7 +19,6 @@ _backendExclude: [
 	"pkg/storage/unified/migrations/table_locker_test.go",
 	"pkg/tests/api/alerting/api_remote_alertmanager_test.go",
 	"pkg/tests/api/alerting/high_availability_test.go",
-	"pkg/tests/api/azuremonitor/azuremonitor_test.go",
 	"pkg/tests/apis/dashboard/snapshot_test.go",
 	"pkg/tests/apis/folder/folder_tree_test.go",
 	"pkg/tests/apis/folder/parity_test.go",
@@ -35,9 +34,9 @@ _backendExclude: [
 // or short-mode-skipped suites not in `_integrationTests`, and helper-only files.
 _backendNotRun: [
 	{
-		reason: "needs Docker testcontainers (Gitea git server or Alertmanager/Prometheus)"
+		reason: "needs Docker testcontainers (Gitea git server)"
 		tests: [
-			"pkg/tests/apis/provisioning/{foldermetadata,git,quota/foldermetadata}/**/*_test.go", "pkg/tests/alertmanager/alertmanager_test.go",
+			"pkg/tests/apis/provisioning/{foldermetadata,git,quota/foldermetadata}/**/*_test.go",
 		]
 	},
 	{

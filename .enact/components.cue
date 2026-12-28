@@ -141,7 +141,7 @@ let jestScope = {
 			jestHarness,
 			jestLockfile,
 			{match: ["\(_root)/{package.json,tsconfig*.json}"], action: "full_component"},
-			{match: ["**/{project.json,rollup.config.ts,webpack.config.ts,i18next.config.ts}"], action: "ignore"},
+			{match: ["**/{project.json,rolldown.config.ts,webpack.config.ts,i18next.config.ts}"], action: "ignore"},
 			{match: ["{packages,public}/**/*.{ts,tsx,js,jsx,mjs,cjs,json}"], engine: "reach"},
 			jestIgnore,
 		]
@@ -172,7 +172,6 @@ let e2eAreas = [
 	{match: ["packages/grafana-flamegraph/**"], _suites: ["notebooks-suite", "panels-suite"]},
 	{match: ["packages/grafana-sql/**"], _suites: ["notebooks-suite", "various-suite"]},
 	{match: ["public/app/features/plugins/admin/**", "pkg/services/pluginsintegration/**", "packages/grafana-runtime/src/services/pluginMeta/**"], _suites: ["plugin-catalog-suite"]},
-	{match: ["pkg/tsdb/azuremonitor/**", "public/app/plugins/datasource/azuremonitor/**"], _suites: ["plugin-e2e/azuremonitor"]},
 	{match: ["pkg/tsdb/graphite/**", "public/app/plugins/datasource/graphite/**"], _suites: ["plugin-e2e/graphite"]},
 	{
 		match: ["e2e-playwright/test-plugins/**", "packages/grafana-runtime/src/services/pluginExtensions/**", "public/app/features/plugins/extensions/**", "packages/grafana-e2e-selectors/**"]
@@ -192,7 +191,7 @@ let jestIgnore = {
 	match: [
 		"**/*.{md,mdx,scss,css,svg,png,jpg,gif}", "public/app/**/*.{html,txt}",
 		"public/{boot,fonts,img,maps,sass}/**", "public/robots.txt",
-		"{eslint.config.js,eslint-suppressions.json,.prettierrc.js,.prettierignore,stylelint.config.js,knip.config.ts,.madgerc,.levignore.js}",
+		"{eslint.config.js,eslint-suppressions.json,.oxfmtrc.json,stylelint.config.js,knip.config.ts,.madgerc,.levignore.js}",
 	]
 	action: "ignore"
 }
@@ -260,8 +259,8 @@ let packedPackageVerify = {
 	_lock: *"" | string
 	out: {
 		name:    "packed-\(_dir)"
-		command: "bash -c 'export GRAFANA_COMMIT=\"$(git rev-parse HEAD)\"; tmp=$(mktemp -d \"${RUNNER_TEMP:-/tmp}/enact-pack.XXXXXX\"); trap \"rm -rf \\\"$tmp\\\"\" EXIT; \(npmPackTar) | tar -xf - -C \"$tmp\"; cd \"$tmp/packages/\(_dir)\" && pnpm run build && pnpm pack --out package.tgz && NODE_OPTIONS=\"-C @grafana-app/source\" pnpm exec attw package.tgz --ignore-rules \"false-cjs\" --profile \"node16\" && pnpm exec publint package.tgz'"
-		filter:  {include: ["packages/\(_dir)/package.json", "packages/\(_dir)/tsconfig*.json", "packages/\(_dir)/rollup.config.ts", "packages/\(_dir)/src/index.ts"], on_empty: "skip"}
+		command: "bash -c 'export GRAFANA_COMMIT=\"$(git rev-parse HEAD)\"; tmp=$(mktemp -d \"${RUNNER_TEMP:-/tmp}/enact-pack.XXXXXX\"); trap \"rm -rf \\\"$tmp\\\"\" EXIT; \(npmPackTar) | tar -xf - -C \"$tmp\"; cd \"$tmp/packages/\(_dir)\" && pnpm run build && pnpm_config_pnpmfile=\"$tmp/scripts/pnpm-pack-hooks.cjs\" pnpm pack --out package.tgz && NODE_OPTIONS=\"-C @grafana-app/source\" pnpm exec attw package.tgz --ignore-rules \"false-cjs\" --profile \"node16\" && pnpm exec publint package.tgz'"
+		filter:  {include: ["packages/\(_dir)/package.json", "packages/\(_dir)/tsconfig*.json", "packages/\(_dir)/rolldown.config.ts", "packages/\(_dir)/src/index.ts"], on_empty: "skip"}
 		if _lock != "" {lock: _lock}
 		timeout: "10m"
 	}
@@ -327,21 +326,14 @@ let packages = {
 
 let plugins = {
 	[string]: {dir: string, deps: [...string], shards: *1 | int, resources: *smallJestResources | {cpus: number, memory_mb: int}, lint_more: *[] | [...{}]}
-	"@grafana-plugins/grafana-azure-monitor-datasource": {
-		dir: "azuremonitor", shards: 2
-		resources: {cpus: 4, memory_mb: 4096}
-		deps:      ["@grafana/data", "@grafana/e2e-selectors", "@grafana/i18n", "@grafana/plugin-configs", "@grafana/runtime", "@grafana/schema", "@grafana/test-utils", "@grafana/ui"]
-		lint_more: [(workspaceI18nVerify & {_root: "public/app/plugins/datasource/azuremonitor", _catalog: "locales/en-US/grafana-azure-monitor-datasource.json"}).out]
-	}
 	"@grafana-plugins/grafana-testdata-datasource": {dir: "grafana-testdata-datasource", deps: ["@grafana/data", "@grafana/e2e-selectors", "@grafana/plugin-configs", "@grafana/runtime", "@grafana/schema", "@grafana/ui"]}
 	"@grafana-plugins/graphite":                    {dir: "graphite", deps: ["@grafana/data", "@grafana/plugin-configs", "@grafana/runtime", "@grafana/schema", "@grafana/ui"]}
 }
 
 pipeline: {
-	// Measured on linux2 (ts-jest with isolatedModules): a warm jest transform cache records
-	// the same footprints as a cold one, so enact-node/2 jest footprints stay current
-	// (FINDINGS#F-js-jest-transform-cache-keeps-reads).
-	analysis: jest_cache_keeps_reads: true
+	// Off until measured with @swc/jest: the warm-equals-cold result was taken with ts-jest and
+	// isolatedModules, which upstream no longer uses (FINDINGS#F-js-jest-transform-cache-keeps-reads).
+	analysis: jest_cache_keeps_reads: false
 	// Static prepare-time audit (048-agy): integration-{sqlite,mysql,postgres} never materialize
 	// public/build via checkout cone, actions/cache, enve prepare/fixture, or helpers/go-*.sh.
 	analysis: producer_absence_narrowing: ["public/build"]
@@ -438,7 +430,7 @@ pipeline: {
 			]
 			depends_on:      ["root"]
 			workspace_scope: include: [
-				"pkg", "apps", "kinds", "conf/defaults.ini", "devenv", "public/app/plugins",
+				"pkg", "apps", "kinds", "conf/defaults.ini", "devenv", "public/app/plugins", "public/views",
 				"public/dashboards/default.json", "public/img/logo_transparent_400x.png",
 				"packages/grafana-data/src/types/featureToggles.gen.ts",
 				"packages/grafana-runtime/src/internal/openFeature",
@@ -463,7 +455,7 @@ pipeline: {
 			environment_file: ".enact/env/go/enve.cue"
 			watch_paths:      [".golangci.yml", "pkg/ruleguard.rules.go", "scripts/modowners/**"]
 			depends_on:       ["root", "go-root"]
-			workspace_scope: include: [".citools", "scripts/modowners", "pkg", ".golangci.yml", "go.mod", "go.sum", "go.work", "go.work.sum"]
+			workspace_scope: include: [".citools", "scripts/modowners", "pkg", "public/views", ".golangci.yml", "go.mod", "go.sum", "go.work", "go.work.sum"]
 			jobs: lint: (goLint & {
 				_lock: "grafana-go-checkout"
 				_more: [
@@ -484,8 +476,8 @@ pipeline: {
 				"i18next.config.ts", ".nxignore",
 				"scripts/tsconfig.base.json", "scripts/webpack/**", "scripts/rspack/**", "scripts/release/**",
 				"scripts/cli/**", "scripts/codemods/**", "scripts/codeowners-manifest/**",
-				"scripts/*.js", "scripts/*.mjs", "scripts/*.ts", "scripts/validate-npm-packages.sh", "scripts/docs/**",
-				"packages/README.md", "packages/rollup.config.parts.ts",
+				"scripts/*.js", "scripts/*.cjs", "scripts/*.mjs", "scripts/*.ts", "scripts/validate-npm-packages.sh", "scripts/docs/**",
+				"packages/README.md", "packages/rolldown.config.parts.ts",
 				"packages/get-document/**", "packages/mapbox-jsonlint-lines-primitives/**",
 				"public/test/**",
 				"helpers/jest.sh", "helpers/jest-related.sh", "helpers/jest-filter.cjs",
@@ -513,20 +505,20 @@ pipeline: {
 			}
 		}
 
-		// Lint-only config files (ESLint, Prettier, Stylelint, Knip, Madge, suppressions) that
+		// Lint-only config files (ESLint, oxfmt, Stylelint, Knip, Madge, suppressions) that
 		// do not affect JS builds, typechecks, or Jest suites — isolated from `js-root` so
 		// lint/formatting config edits do not fan out across all 25 JS components.
 		"js-lint-config": {
 			title: "Frontend lint and formatting config", technology: "typescript", root: "."
 			environment_file: ".enact/env/js/enve.cue"
 			watch_paths: [
-				"eslint-suppressions.json", "eslint.config.js", ".prettierrc.js", ".prettierignore",
+				"eslint-suppressions.json", "eslint.config.js", ".oxfmtrc.json",
 				"stylelint.config.js", "knip.config.ts", ".madgerc", ".levignore.js",
 			]
 			// The lint tools' versions and the repository's ESLint plugins: a change of any of
 			// them lints the whole tree here, once, instead of in every component.
 			depends_on: ["root", "js-root", "@grafana/eslint-plugin", "@grafana/i18n"]
-			// Every directory with a file ESLint or Prettier checks.
+			// Every directory with a file ESLint or oxfmt checks.
 			workspace_scope: include: list.Concat([eslintLintIncludes, [
 				"public", "packages", "docs", "apps", "e2e-playwright", "devenv", "scripts", "contribute", "conf", "emails",
 				"helpers", "packaging", "grafana-mixin", "hack", ".changelog-archive", ".claude", ".citools",
@@ -535,12 +527,11 @@ pipeline: {
 				_up:        ""
 				_mem_mb:    4096
 				_direct:    false
-				_dotfiles: [".prettierignore"]
+				_dotfiles: [".oxfmtrc.json"]
 				_base_flag: "--tree --base={diff_base} "
 				_lock:      "grafana-js-checkout"
 				_more: [
 					(circularDepsVerify & {_include: [".madgerc"], _max: 254, _lock: "grafana-js-checkout"}).out,
-					{name: "prettier-config", command: "pnpm exec prettier --check .prettierrc.js", filter: {include: [".prettierrc.js", ".prettierignore"], on_empty: "skip"}, timeout: "2m"},
 					{name: "stylelint-config", command: "node -e 'require(\"./stylelint.config.js\")'", filter: {include: ["stylelint.config.js"], on_empty: "skip"}, timeout: "1m"},
 					{name: "knip-config", command: "pnpm exec knip --config knip.config.ts --no-exit-code --workspace packages/grafana-i18n", filter: {include: ["knip.config.ts"], on_empty: "skip"}, timeout: "3m"},
 					{name: "levignore-config", command: "node -e 'require(\"./.levignore.js\")'", filter: {include: [".levignore.js"], on_empty: "skip"}, timeout: "1m"},
@@ -923,7 +914,7 @@ pipeline: {
 			title: "End-to-end tests (Playwright)", kind: "verification", domain: "verification", root: "e2e-playwright"
 			environment_file: ".enact/env/e2e/enve.cue"
 			watch_paths: [".enact/env/e2e/**", "e2e-playwright/**", "playwright.config.ts", "playwright.storybook.config.ts", "helpers/playwright.sh", "helpers/playwright-enact.config.ts", "helpers/e2e-build.sh", "helpers/e2e-build-cover.sh", "helpers/e2e-build-plugins.sh", "helpers/e2e-cover-shadow.sh", "helpers/e2e-cover-shadow.py", "helpers/e2e-cover-select.sh"]
-			depends_on:  ["backend", "frontend", "@grafana-plugins/grafana-azure-monitor-datasource", "@grafana-plugins/grafana-testdata-datasource", "@grafana-plugins/graphite"]
+			depends_on:  ["backend", "frontend", "@grafana-plugins/grafana-testdata-datasource", "@grafana-plugins/graphite"]
 			resources:   {cpus: 4, memory_mb: 4608}
 			shards:      20
 			// Floor dynamic subcritical collapse at 14 shards (~16-17 specs = 2 batches of 8, <= 420s)
@@ -957,15 +948,18 @@ pipeline: {
 				fallback: "all", tests: ["e2e-playwright/**/*.spec.ts"]
 				not_run: [{
 					tests:  [
-						"e2e-playwright/cloud-plugins-suite/azure-monitor.spec.ts",
 						"e2e-playwright/dashboards-search-suite/dashboards-search.spec.ts",
+						"e2e-playwright/storybook/code-editor.spec.ts",
 						"e2e-playwright/storybook/combobox.spec.ts",
+						"e2e-playwright/storybook/panel-chrome.spec.ts",
 						"e2e-playwright/storybook/table-cell-preview.spec.ts",
 						"e2e-playwright/storybook/table-scrollbar.spec.ts",
+						"e2e-playwright/storybook/tag.spec.ts",
 						"e2e-playwright/storybook/time-range-input.spec.ts",
+						"e2e-playwright/storybook/time-range-picker.spec.ts",
 						"e2e-playwright/storybook/verify.spec.ts",
 					]
-					reason: "Specs outside playwright.config.ts or skipped by --grep-invert @cloud-plugins (cloud-plugins-suite is @cloud-plugins; storybook/*.spec.ts run under playwright.storybook.config.ts; dashboards-search-suite has no project in playwright.config.ts)"
+					reason: "Specs outside playwright.config.ts or not run by it (storybook/*.spec.ts run under playwright.storybook.config.ts; dashboards-search-suite has no project in playwright.config.ts)"
 				}, {
 					tests:  ["e2e-playwright/dashboard-cujs/global-setup.spec.ts", "e2e-playwright/dashboard-cujs/global-teardown.spec.ts"]
 					reason: "Project lifecycle setup/teardown specs for dashboard-cujs: global-setup.spec.ts runs automatically via Playwright dependencies: ['dashboard-cujs-setup'] whenever any dashboard-cujs spec runs, while scheduling global-teardown.spec.ts as a standalone target triggers dependencies: ['dashboard-cujs'] and re-runs all 34 dashboard-cujs tests (4.1m duplicate work) inside its shard; each shard tears down its own ephemeral grafana-server"
@@ -1065,10 +1059,10 @@ pipeline: {
 			title: "Workspace NPM package build/pack/attw/publint verification", technology: "typescript", root: "."
 			environment_file: ".enact/env/js/enve.cue"
 			watch_paths: list.Concat([
-				["packages/rollup.config.parts.ts", "scripts/prepare-npm-package.js", "scripts/pack-npm-packages.mjs", "scripts/validate-npm-packages.sh"],
+				["packages/rolldown.config.parts.ts", "scripts/pnpm-pack-hooks.cjs", "scripts/pack-npm-packages.mjs", "scripts/validate-npm-packages.sh"],
 				[for _, p in packages if p.packed {"packages/\(p.dir)/package.json"}],
 				[for _, p in packages if p.packed {"packages/\(p.dir)/tsconfig*.json"}],
-				[for _, p in packages if p.packed {"packages/\(p.dir)/rollup.config.ts"}],
+				[for _, p in packages if p.packed {"packages/\(p.dir)/rolldown.config.ts"}],
 				[for _, p in packages if p.packed {"packages/\(p.dir)/src/index.ts"}],
 			])
 			depends_on: list.Concat([["js-root"], [for name, p in packages if p.packed {name}]])
@@ -1078,7 +1072,7 @@ pipeline: {
 					[{
 						name:    "packed-packages-root"
 						command: "bash -c 'export GRAFANA_COMMIT=\"$(git rev-parse HEAD)\"; tmp=$(mktemp -d \"${RUNNER_TEMP:-/tmp}/enact-pack-root.XXXXXX\"); trap \"rm -rf \\\"$tmp\\\"\" EXIT; \(npmPackTar) | tar -xf - -C \"$tmp\"; cd \"$tmp\" && pnpm run packages:build && pnpm run packages:pack && for f in ./npm-artifacts/*.tgz; do NODE_OPTIONS=\"-C @grafana-app/source\" pnpm exec attw \"$f\" --ignore-rules \"false-cjs\" --profile \"node16\" && pnpm exec publint \"$f\" || exit 1; done'"
-						filter:  {include: ["packages/rollup.config.parts.ts", "scripts/prepare-npm-package.js", "scripts/pack-npm-packages.mjs", "scripts/validate-npm-packages.sh"], on_empty: "skip"}
+						filter:  {include: ["packages/rolldown.config.parts.ts", "scripts/pnpm-pack-hooks.cjs", "scripts/pack-npm-packages.mjs", "scripts/validate-npm-packages.sh"], on_empty: "skip"}
 						lock:    "grafana-js-checkout"
 						timeout: "15m"
 					}],

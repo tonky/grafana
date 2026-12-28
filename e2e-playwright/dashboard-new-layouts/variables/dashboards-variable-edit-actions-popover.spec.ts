@@ -5,10 +5,6 @@ import { expectVariableOptionsToBe } from './helpers/assertions';
 import { importVariableTestDashboard, saveAndGotoDashboardUrl } from './helpers/flows';
 
 test.use({
-  featureToggles: {
-    dashboardNewLayouts: true,
-    'grafana.queryVarEditorRedesign': true,
-  },
   viewport: { width: 1920, height: 1080 },
 });
 
@@ -78,6 +74,8 @@ test.describe('Dashboard edit - variable edit actions popover', { tag: ['@dashbo
       await expect(variableOptions.getNameInput()).toHaveValue('custom_copy3');
       await expect(variableOptions.getLabelInput()).toHaveValue('Renamed custom');
       await expect(variableOptions.getDescriptionInput()).toHaveValue(description);
+      // The copy's pane autofocuses its name input after a delay: wait for it, or the label typed below lands there
+      await expect(variableOptions.getNameInput()).toBeFocused();
       await variableOptions.setLabel('Custom copy');
 
       await controls.variables.clickEditAction('Custom copy', 'Edit values');

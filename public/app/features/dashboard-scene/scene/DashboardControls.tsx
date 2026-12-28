@@ -4,8 +4,12 @@ import Skeleton from 'react-loading-skeleton';
 import { type GrafanaTheme2, VariableHide } from '@grafana/data';
 import { selectors } from '@grafana/e2e-selectors';
 import { Trans, t } from '@grafana/i18n';
-import { config, locationService } from '@grafana/runtime';
-import { useFlagGrafanaScopesDashboardsMegaMenu } from '@grafana/runtime/internal';
+import { locationService } from '@grafana/runtime';
+import {
+  useFlagGrafanaScopesDashboardsMegaMenu,
+  useFlagScopeFilters,
+  useFlagGrafanaResponsiveTimePickerTabs,
+} from '@grafana/runtime/internal';
 import {
   type SceneObjectState,
   SceneObjectBase,
@@ -23,6 +27,7 @@ import {
   SceneVariableSet,
 } from '@grafana/scenes';
 import { Box, Button, ButtonGroup, useStyles2 } from '@grafana/ui';
+import { TimeRangePickerContext } from '@grafana/ui/internal';
 import { useGrafana } from 'app/core/context/GrafanaContext';
 import { contextSrv } from 'app/core/services/context_srv';
 import { isDashboardNewLayoutsEnabled } from 'app/features/dashboard/api/utils';
@@ -39,6 +44,7 @@ import { getDashboardSceneFor, isLibraryPanel } from '../utils/utils';
 import { filterSectionRepeatLocalVariables } from '../variables/utils';
 
 import { AddControlsButton } from './ControlsAddButton';
+import { DashboardControlsExtensionPoint } from './DashboardControlsExtensionPoint';
 import { DashboardDataLayerControls } from './DashboardDataLayerControls';
 import { DashboardDataLayerSet } from './DashboardDataLayerSet';
 import { DashboardLinksControls } from './DashboardLinksControls';
@@ -49,6 +55,7 @@ import { DashboardControlsButton } from './dashboard-controls-menu/DashboardCont
 import { hasDashboardControls, useHasDashboardControls } from './dashboard-controls-menu/utils';
 import { DashboardFiltersOverviewPaneToggle } from './dashboard-filters-overview/DashboardFiltersOverviewPaneToggle';
 import { dashboardModesEnabled, getPickerMode } from './dashboardModes';
+import { DashboardEditHistoryControls } from './new-toolbar/actions/DashboardEditHistoryControls';
 import { EditDashboardSwitch } from './new-toolbar/actions/EditDashboardSwitch';
 import { MakeDashboardEditableButton } from './new-toolbar/actions/MakeDashboardEditableButton';
 import { SaveDashboard } from './new-toolbar/actions/SaveDashboard';
@@ -125,6 +132,7 @@ export interface DashboardControlsState extends SceneObjectState {
   // Hides the dashboard-controls dropdown menu
   hideDashboardControls?: boolean;
   hidePlaylistNav?: boolean;
+  hideControlsInKiosk?: boolean;
 }
 
 export class DashboardControls extends SceneObjectBase<DashboardControlsState> {
@@ -188,14 +196,24 @@ export class DashboardControls extends SceneObjectBase<DashboardControlsState> {
     this.addActivationHandler(() => {
       let refreshPickerDeactivation: CancelActivationHandler | undefined;
 
-      if (this.state.hideTimeControls) {
-        refreshPickerDeactivation = this.state.refreshPicker.activate();
-      }
+      // The refresh picker only auto-refreshes while activated. Its component is not rendered when the time
+      // controls are hidden, or when kiosk mode hides all controls, so the model keeps it activated instead.
+      const syncRefreshPicker = () => {
+        const keepActive = Boolean(this.state.hideTimeControls || this.state.hideControlsInKiosk);
+        if (keepActive && !refreshPickerDeactivation) {
+          refreshPickerDeactivation = this.state.refreshPicker.activate();
+        } else if (!keepActive && refreshPickerDeactivation) {
+          refreshPickerDeactivation();
+          refreshPickerDeactivation = undefined;
+        }
+      };
+
+      syncRefreshPicker();
+      const stateSub = this.subscribeToState(syncRefreshPicker);
 
       return () => {
-        if (refreshPickerDeactivation) {
-          refreshPickerDeactivation();
-        }
+        stateSub.unsubscribe();
+        refreshPickerDeactivation?.();
       };
     });
   }
@@ -231,6 +249,7 @@ export class DashboardControls extends SceneObjectBase<DashboardControlsState> {
 }
 
 function DashboardControlsRenderer({ model }: SceneComponentProps<DashboardControls>) {
+  const scopeFiltersEnabled = useFlagScopeFilters();
   const {
     refreshPicker,
     timePicker,
@@ -239,7 +258,10 @@ function DashboardControlsRenderer({ model }: SceneComponentProps<DashboardContr
     hideLinksControls,
     hideDashboardControls,
     hidePlaylistNav,
+    hideControlsInKiosk,
   } = model.useState();
+
+  const tabsEnabled = useFlagGrafanaResponsiveTimePickerTabs();
 
   const dashboard = getDashboardSceneFor(model);
   const { links, editPanel } = dashboard.useState();
@@ -252,6 +274,15 @@ function DashboardControlsRenderer({ model }: SceneComponentProps<DashboardContr
   const { chrome } = useGrafana();
   const { kioskMode } = chrome.useState();
   const dashboardNewLayoutsEnabled = isDashboardNewLayoutsEnabled();
+  const kioskHidesControls = hideControlsInKiosk === true && kioskMode === KioskMode.Full && !editPanel;
+
+  if (kioskHidesControls) {
+    return (
+      <Box padding={1}>
+        <RenderHiddenVariables dashboard={dashboard} />
+      </Box>
+    );
+  }
 
   if (!model.hasControls()) {
     // The controls row hosts the dashboard action buttons (with new layouts) and the panel edit
@@ -262,6 +293,7 @@ function DashboardControlsRenderer({ model }: SceneComponentProps<DashboardContr
         <>
           <div data-testid={selectors.pages.Dashboard.Controls} className={styles.controls}>
             {!hideVariableControls && <VariableControls dashboard={dashboard} />}
+            <DashboardControlsExtensionPoint dashboard={dashboard} />
             {!hideVariableControls && dashboardNewLayoutsEnabled && <AddControlsButton dashboard={dashboard} />}
             <div className={cx(styles.rightControls, editPanel && styles.rightControlsWrap)} data-dashboard-actions>
               <div className={styles.fixedControls}>
@@ -291,7 +323,9 @@ function DashboardControlsRenderer({ model }: SceneComponentProps<DashboardContr
       <div className={cx(styles.rightControls, editPanel && styles.rightControlsWrap)} data-dashboard-actions>
         {!hideTimeControls && (
           <div className={styles.fixedControls}>
-            <timePicker.Component model={timePicker} />
+            <TimeRangePickerContext.Provider value={tabsEnabled ? 'tabs' : 'legacy'}>
+              <timePicker.Component model={timePicker} />
+            </TimeRangePickerContext.Provider>
             <refreshPicker.Component model={refreshPicker} />
           </div>
         )}
@@ -306,7 +340,7 @@ function DashboardControlsRenderer({ model }: SceneComponentProps<DashboardContr
           </div>
         )}
       </div>
-      {config.featureToggles.scopeFilters && !editPanel && !scopesMegaMenuEnabled && (
+      {scopeFiltersEnabled && !editPanel && !scopesMegaMenuEnabled && (
         <ContextualNavigationPaneToggle className={styles.contextualNavToggle} hideWhenOpen={true} />
       )}
       {!hideVariableControls && (
@@ -316,6 +350,7 @@ function DashboardControlsRenderer({ model }: SceneComponentProps<DashboardContr
         </>
       )}
       {!hideLinksControls && !editPanel && <DashboardLinksControls links={links} dashboard={dashboard} />}
+      <DashboardControlsExtensionPoint dashboard={dashboard} />
       {!hideDashboardControls && hasDashboardControls && <DashboardControlsButton dashboard={dashboard} />}
       {!hideVariableControls && dashboardNewLayoutsEnabled && <AddControlsButton dashboard={dashboard} />}
       <DefaultControlsLoadingSkeleton
@@ -373,6 +408,7 @@ function DashboardControlActions({
   return (
     <>
       {showShareButton && <ShareDashboardButton dashboard={dashboard} />}
+      <DashboardEditHistoryControls dashboard={dashboard} />
       {showSaveButton && <SaveDashboard dashboard={dashboard} />}
       {!modesEnabled && showEditButton && <EditDashboardSwitch dashboard={dashboard} />}
       {showMakeEditableButton && <MakeDashboardEditableButton dashboard={dashboard} />}

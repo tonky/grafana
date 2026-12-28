@@ -71,6 +71,7 @@ import { getPanelIdForVizPanel } from '../utils/utils-panels';
 import { type DSReferencesMapping } from './DashboardSceneSerializer';
 import { transformV1ToV2AnnotationQuery } from './annotations';
 import { normalizeDataSourceRef } from './normalizeDataSourceRef';
+import { serializeQuestions } from './questionsSerializer';
 import { sceneVariablesSetToSchemaV2Variables } from './sceneVariablesSetToSchemaV2Variables';
 import { buildTimeSettingsSpec } from './shared/timeSettings';
 import { colorIdEnumToColorIdV2, transformCursorSynctoEnum } from './transformToV2TypesUtils';
@@ -112,6 +113,8 @@ export function transformSceneToSaveModelSchemaV2(scene: DashboardScene, isSnaps
     cursorSync: getCursorSync(sceneDash),
     liveNow: getLiveNow(sceneDash),
     preload: sceneDash.preload ?? defaultDashboardV2Spec().preload,
+    ...(controlsState?.hideControlsInKiosk === true ? { hideControlsInKiosk: true } : {}),
+    prompts: serializeQuestions(scene, sceneDash.questions),
     editable: sceneDash.editable ?? defaultDashboardV2Spec().editable,
     links: (sceneDash.links || [])
       // Links with a `origin` property didn't come from the persisted JSON schema, so we also skip them
@@ -915,6 +918,13 @@ export function validateDashboardSchemaV2(dash: unknown): dash is DashboardV2Spe
   }
   if ('preload' in dash && dash.preload !== undefined && typeof dash.preload !== 'boolean') {
     throw new Error('Preload is not a boolean');
+  }
+  if (
+    'hideControlsInKiosk' in dash &&
+    dash.hideControlsInKiosk !== undefined &&
+    typeof dash.hideControlsInKiosk !== 'boolean'
+  ) {
+    throw new Error('HideControlsInKiosk is not a boolean');
   }
   if ('editable' in dash && dash.editable !== undefined && typeof dash.editable !== 'boolean') {
     throw new Error('Editable is not a boolean');

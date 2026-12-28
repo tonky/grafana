@@ -154,13 +154,31 @@ describe('NotebookAnalytics.cellAddedFromAddToNotebook', () => {
 
   afterEach(() => unsubscribe());
 
+  it('identifies the app for content added to an existing notebook', () => {
+    NotebookAnalytics.cellAddedFromAddToNotebook('nb-1', 'plugin', 2, undefined, false, false, 'grafana-assistant-app');
+    expect(events).toEqual([
+      {
+        notebookUid: 'nb-1',
+        source: 'plugin',
+        position: 2,
+        target: 'existing',
+        cellType: 'markdown',
+        lockTimeRange: false,
+        hasText: false,
+        originPluginId: 'grafana-assistant-app',
+        schema_version: 1,
+      },
+    ]);
+  });
+
   it('sends the shape of the added panel next to the notebook and the position', () => {
     NotebookAnalytics.cellAddedFromAddToNotebook(
       'nb-1',
       'explore',
       2,
       { panel: defaultVisualizationPanelKind(), isLibraryPanel: false },
-      true
+      true,
+      false
     );
 
     expect(events).toEqual([
@@ -171,6 +189,7 @@ describe('NotebookAnalytics.cellAddedFromAddToNotebook', () => {
         cellType: 'panel',
         target: 'existing',
         lockTimeRange: true,
+        hasText: false,
         schema_version: 1,
         panelType: 'timeseries',
         datasourceTypes: [],
@@ -190,6 +209,7 @@ describe('NotebookAnalytics.cellAddedFromAddToNotebook', () => {
       'dashboard_panel',
       0,
       { panel: defaultVisualizationPanelKind(), isLibraryPanel: true },
+      false,
       false
     );
 
@@ -201,7 +221,7 @@ describe('NotebookAnalytics.cellAddedFromAddToNotebook', () => {
   // A chat answer brings text next to its panels. There is no panel to describe, so those properties
   // are left off rather than sent empty.
   it('reports a markdown cell with no panel properties', () => {
-    NotebookAnalytics.cellAddedFromAddToNotebook('nb-1', 'plugin', 3, undefined, false);
+    NotebookAnalytics.cellAddedFromAddToNotebook('nb-1', 'plugin', 3, undefined, false, false);
 
     expect(events).toEqual([
       {
@@ -211,9 +231,24 @@ describe('NotebookAnalytics.cellAddedFromAddToNotebook', () => {
         cellType: 'markdown',
         target: 'existing',
         lockTimeRange: false,
+        hasText: false,
         schema_version: 1,
       },
     ]);
+  });
+
+  // The text typed in the modal is not a cell event of its own, so this is how its use is counted.
+  it('reports that the person typed text with the panel it came with', () => {
+    NotebookAnalytics.cellAddedFromAddToNotebook(
+      'nb-1',
+      'dashboard_panel',
+      1,
+      { panel: defaultVisualizationPanelKind(), isLibraryPanel: false },
+      false,
+      true
+    );
+
+    expect(events).toEqual([expect.objectContaining({ hasText: true, cellType: 'panel', position: 1 })]);
   });
 });
 
@@ -233,13 +268,30 @@ describe('NotebookAnalytics.created', () => {
 
   afterEach(() => unsubscribe());
 
+  it('identifies the app without changing the existing plugin source', () => {
+    NotebookAnalytics.created('nb-1', 'plugin', 1, undefined, false, false, 'grafana-lokiexplore-app');
+    expect(events).toEqual([
+      {
+        notebookUid: 'nb-1',
+        source: 'plugin',
+        cellCount: 1,
+        target: 'new',
+        lockTimeRange: false,
+        hasText: false,
+        originPluginId: 'grafana-lokiexplore-app',
+        schema_version: 1,
+      },
+    ]);
+  });
+
   it('describes the panel the notebook was created around', () => {
     NotebookAnalytics.created(
       'nb-1',
       'dashboard_panel',
       1,
       { panel: defaultVisualizationPanelKind(), isLibraryPanel: true },
-      true
+      true,
+      false
     );
 
     expect(events).toEqual([
@@ -249,6 +301,7 @@ describe('NotebookAnalytics.created', () => {
         cellCount: 1,
         target: 'new',
         lockTimeRange: true,
+        hasText: false,
         schema_version: 1,
         panelType: 'timeseries',
         datasourceTypes: [],
@@ -256,6 +309,19 @@ describe('NotebookAnalytics.created', () => {
         isLibraryPanel: true,
       },
     ]);
+  });
+
+  it('reports that the person typed text with the panel', () => {
+    NotebookAnalytics.created(
+      'nb-1',
+      'dashboard_panel',
+      2,
+      { panel: defaultVisualizationPanelKind(), isLibraryPanel: false },
+      false,
+      true
+    );
+
+    expect(events).toEqual([expect.objectContaining({ hasText: true, cellCount: 2 })]);
   });
 
   // The blank notebook route creates from whatever cells exist by the first save. There is no one
@@ -323,5 +389,171 @@ describe('NotebookAnalytics prompts, retries, blocks and incidents', () => {
     NotebookAnalytics.incidentActionCompleted('nb-1', 'attach');
 
     expect(captured.incident_action_completed).toEqual([{ notebookUid: 'nb-1', action: 'attach', schema_version: 1 }]);
+  });
+});
+
+describe('plugin add failure attribution', () => {
+  it('reports the originating app when the write fails', () => {
+    setEchoSrv(new Echo());
+    const events: Array<Record<string, unknown>> = [];
+    const unsubscribe = onInteraction('grafana_notebook_add_to_notebook_failed', (properties) =>
+      events.push(properties)
+    );
+    try {
+      NotebookAnalytics.addToNotebookFailed(
+        'nb-1',
+        'plugin',
+        'existing',
+        'write_failed',
+        false,
+        false,
+        'grafana-assistant-app'
+      );
+      expect(events).toEqual([
+        {
+          notebookUid: 'nb-1',
+          source: 'plugin',
+          target: 'existing',
+          reason: 'write_failed',
+          lockTimeRange: false,
+          hasText: false,
+          originPluginId: 'grafana-assistant-app',
+          schema_version: 1,
+        },
+      ]);
+    } finally {
+      unsubscribe();
+    }
+  });
+});
+
+describe('NotebookAnalytics comment events', () => {
+  function capture(eventName: string) {
+    setEchoSrv(new Echo());
+    const received: unknown[] = [];
+    const unsubscribe = onInteraction(eventName, (properties) => received.push(properties));
+    return { received, unsubscribe };
+  }
+
+  it('reports each comment event under its name with the properties it was given and the schema version', () => {
+    const cases: Array<[string, () => void, Record<string, unknown>]> = [
+      [
+        'grafana_notebook_comments_loaded',
+        () => NotebookAnalytics.commentsLoaded('nb-1', 2, 1, 5, true),
+        { openThreadCount: 2, resolvedThreadCount: 1, commentCount: 5, canWrite: true },
+      ],
+      ['grafana_notebook_comment_new_thread_started', () => NotebookAnalytics.commentNewThreadStarted('nb-1'), {}],
+      [
+        'grafana_notebook_comment_thread_created',
+        () => NotebookAnalytics.commentThreadCreated('nb-1', 12),
+        { length: 12 },
+      ],
+      [
+        'grafana_notebook_comment_reply_posted',
+        () => NotebookAnalytics.commentReplyPosted('nb-1', 'panel', 4),
+        { surface: 'panel', length: 4 },
+      ],
+      [
+        'grafana_notebook_comment_edited',
+        () => NotebookAnalytics.commentEdited('nb-1', 'box', true, 9),
+        { surface: 'box', isRoot: true, length: 9 },
+      ],
+      [
+        'grafana_notebook_comment_deleted',
+        () => NotebookAnalytics.commentDeleted('nb-1', 'box', true, 3),
+        { surface: 'box', isRoot: true, replyCount: 3 },
+      ],
+      [
+        'grafana_notebook_comment_thread_resolution_changed',
+        () => NotebookAnalytics.commentThreadResolutionChanged('nb-1', 'panel', true, 1, 60),
+        { surface: 'panel', resolved: true, replyCount: 1, ageSeconds: 60 },
+      ],
+      [
+        'grafana_notebook_comment_panel_opened',
+        () => NotebookAnalytics.commentPanelOpened('nb-1', 2, 1),
+        { openThreadCount: 2, resolvedThreadCount: 1 },
+      ],
+      [
+        'grafana_notebook_comment_thread_selected',
+        () => NotebookAnalytics.commentThreadSelected('nb-1', false, true),
+        { isResolved: false, blockDeleted: true },
+      ],
+      [
+        'grafana_notebook_comment_link_copied',
+        () => NotebookAnalytics.commentLinkCopied('nb-1', 'box'),
+        { surface: 'box' },
+      ],
+      [
+        'grafana_notebook_comment_link_opened',
+        () => NotebookAnalytics.commentLinkOpened('nb-1', 'not_found'),
+        { outcome: 'not_found' },
+      ],
+    ];
+
+    for (const [eventName, fire, expected] of cases) {
+      const { received, unsubscribe } = capture(eventName);
+      fire();
+      unsubscribe();
+      expect(received).toEqual([{ notebookUid: 'nb-1', ...expected, schema_version: 1 }]);
+    }
+  });
+
+  it('sends the detail of a panel filter only for the control that changed', () => {
+    const { received, unsubscribe } = capture('grafana_notebook_comment_panel_filtered');
+    NotebookAnalytics.commentPanelFiltered('nb-1', 'search', 3, { queryLength: 5 });
+    NotebookAnalytics.commentPanelFiltered('nb-1', 'sort', 3, { value: 'oldest' });
+    unsubscribe();
+
+    expect(received).toEqual([
+      { notebookUid: 'nb-1', filter: 'search', resultCount: 3, queryLength: 5, schema_version: 1 },
+      { notebookUid: 'nb-1', filter: 'sort', resultCount: 3, value: 'oldest', schema_version: 1 },
+    ]);
+  });
+
+  it('leaves the status out of a failure that had none', () => {
+    const { received, unsubscribe } = capture('grafana_notebook_comment_action_failed');
+    NotebookAnalytics.commentActionFailed('nb-1', 'reply', 'panel');
+    NotebookAnalytics.commentActionFailed('nb-1', 'resolve', 'box', 403);
+    unsubscribe();
+
+    expect(received).toEqual([
+      { notebookUid: 'nb-1', action: 'reply', surface: 'panel', schema_version: 1 },
+      { notebookUid: 'nb-1', action: 'resolve', surface: 'box', httpStatus: 403, schema_version: 1 },
+    ]);
+  });
+});
+
+describe('NotebookAnalytics.exported', () => {
+  let reported: Array<Record<string, unknown>>;
+  let unsubscribe: () => void;
+
+  beforeEach(() => {
+    setEchoSrv(new Echo());
+    reported = [];
+    unsubscribe = onInteraction('grafana_notebook_exported', (properties) => reported.push(properties));
+  });
+
+  afterEach(() => {
+    unsubscribe();
+  });
+
+  it('reports the page kind for a page export', () => {
+    NotebookAnalytics.exported('nb-1', 'page', 'notebook_toolbar', 'exec_summary');
+
+    expect(reported).toEqual([
+      expect.objectContaining({
+        notebookUid: 'nb-1',
+        destination: 'page',
+        source: 'notebook_toolbar',
+        pageKind: 'exec_summary',
+      }),
+    ]);
+  });
+
+  it('leaves the page kind out when the export is not a page', () => {
+    NotebookAnalytics.exported('nb-1', 'clipboard', 'notebook_list');
+
+    expect(reported).toHaveLength(1);
+    expect(reported[0]).not.toHaveProperty('pageKind');
   });
 });

@@ -10,9 +10,13 @@ import (
 	"uuid"
 
 	authlib "github.com/grafana/authlib/types"
+	"go.opentelemetry.io/otel/attribute"
+	"go.opentelemetry.io/otel/codes"
+	"go.opentelemetry.io/otel/trace"
 	apiequality "k8s.io/apimachinery/pkg/api/equality"
 	apierrors "k8s.io/apimachinery/pkg/api/errors"
 	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
+	"k8s.io/apimachinery/pkg/apis/meta/v1/unstructured"
 	"k8s.io/apimachinery/pkg/runtime"
 	"k8s.io/apimachinery/pkg/runtime/schema"
 	"k8s.io/apimachinery/pkg/selection"
@@ -25,10 +29,20 @@ import (
 	common "github.com/grafana/grafana/pkg/apimachinery/apis/common/v0alpha1"
 	"github.com/grafana/grafana/pkg/apimachinery/identity"
 	"github.com/grafana/grafana/pkg/apimachinery/utils"
+	grafanarest "github.com/grafana/grafana/pkg/apiserver/rest"
 	secrets "github.com/grafana/grafana/pkg/storage/unified/apistore/securevalue"
 	"github.com/grafana/grafana/pkg/storage/unified/resourceclient/resourceutil"
 	"github.com/grafana/grafana/pkg/storage/unified/resourcepb"
 )
+
+// app-sdk generates date-time fields as time.Time, which Semantic cannot compare:
+// it panics on time.Time's unexported fields. Registered on Semantic itself
+// because the Kubernetes field manager compares whole objects with a copy of it.
+func init() {
+	if err := apiequality.Semantic.AddFunc(func(a, b time.Time) bool { return a.Equal(b) }); err != nil {
+		panic(err)
+	}
+}
 
 type objectForStorage struct {
 	// The value to save in unistore
@@ -143,7 +157,7 @@ func (s *Storage) prepareObjectForStorage(ctx context.Context, newObject runtime
 	v := objectForStorage{}
 	info, ok := authlib.AuthInfoFrom(ctx)
 	if !ok {
-		return v, errors.New("missing auth info")
+		return v, apierrors.NewUnauthorized("prepare missing auth info")
 	}
 	s.checkGVK(newObject)
 
@@ -171,10 +185,17 @@ func (s *Storage) prepareObjectForStorage(ctx context.Context, newObject runtime
 	if v.grantPermissions != "" {
 		obj.SetAnnotation(utils.AnnoKeyGrantPermissions, "") // remove the annotation
 	}
-	if err := checkManagerPropertiesOnCreate(info, obj); err != nil {
+	if err := identity.CheckManagerOnCreate(info, obj); err != nil {
+		// That error sends a repo-managed create to the repository, which would commit the file before a
+		// write into a folder being deleted is refused, so the tree is checked first.
+		if errors.Is(err, errResourceIsManagedInRepository) {
+			if treeErr := s.checkRoutedCreateNotTerminating(ctx, obj); treeErr != nil {
+				return v, treeErr
+			}
+		}
 		return v, err
 	}
-	if err := s.ensureRepoManagedByParentFolder(ctx, obj); err != nil {
+	if err := s.ensureParentFolderWritable(ctx, obj, nil); err != nil {
 		return v, err
 	}
 
@@ -288,7 +309,7 @@ func (s *Storage) prepareObjectForUpdate(ctx context.Context, updateObject runti
 		return v, err
 	}
 	if obj.GetName() == "" {
-		return v, fmt.Errorf("updated object must have a name")
+		return v, apierrors.NewBadRequest("updated object must have a name")
 	}
 
 	previous, err := utils.MetaAccessor(previousObject)
@@ -296,19 +317,8 @@ func (s *Storage) prepareObjectForUpdate(ctx context.Context, updateObject runti
 		return v, err
 	}
 
-	if previous.GetUID() == "" {
-		logging.FromContext(ctx).Error("object is missing UID", "gvk", obj.GetGroupVersionKind().String(), "name", obj.GetName())
-	} else if obj.GetUID() != previous.GetUID() {
-		// Eventually this should be a real error or logged
-		// However the dashboard dual write behavior hits this every time, so we will ignore it
-		// if obj.GetUID() != "" {
-		// 	logging.FromContext(ctx).Error("object UID mismatch", "gvk", obj.GetGroupVersionKind().String(), "was", previous.GetUID(), "now", obj.GetUID())
-		// }
-		obj.SetUID(previous.GetUID())
-	}
-
-	if obj.GetName() != previous.GetName() {
-		return v, fmt.Errorf("name mismatch between existing and updated object")
+	if err := reconcileUpdateIdentity(ctx, obj, previous); err != nil {
+		return v, err
 	}
 
 	obj.SetCreatedBy(previous.GetCreatedBy())
@@ -329,7 +339,7 @@ func (s *Storage) prepareObjectForUpdate(ctx context.Context, updateObject runti
 		if err = s.verifyFolder(obj); err != nil {
 			return v, err
 		}
-		if err := s.ensureRepoManagedByParentFolder(ctx, obj); err != nil {
+		if err := s.ensureParentFolderWritable(ctx, obj, previous); err != nil {
 			return v, err
 		}
 		v.hasChanged = true
@@ -345,21 +355,8 @@ func (s *Storage) prepareObjectForUpdate(ctx context.Context, updateObject runti
 		}
 	}
 
-	if err := checkManagerPropertiesOnUpdateSpec(info, obj, previous); err != nil {
+	if err := s.checkManagerOnUpdate(ctx, info, obj, previous, updateObject, previousObject); err != nil {
 		return v, err
-	}
-
-	// If staying in the same folder but manager properties changed, re-validate
-	// consistency with the parent folder. Without this, removing or changing
-	// manager annotations would leave unmanaged resources in a repo-managed folder.
-	if obj.GetFolder() != "" && obj.GetFolder() == previous.GetFolder() {
-		newMgr, newOk := obj.GetManagerProperties()
-		oldMgr, oldOk := previous.GetManagerProperties()
-		if newOk != oldOk || newMgr != oldMgr {
-			if err := s.ensureRepoManagedByParentFolder(ctx, obj); err != nil {
-				return v, err
-			}
-		}
 	}
 
 	if !v.hasChanged && s.opts.EnableInlineBlobs {
@@ -392,6 +389,220 @@ func (s *Storage) prepareObjectForUpdate(ctx context.Context, updateObject runti
 	return v, err
 }
 
+// reconcileUpdateIdentity carries the immutable identity of previous (UID, namespace) onto obj
+// and rejects updates that try to change the name or namespace.
+func reconcileUpdateIdentity(ctx context.Context, obj, previous utils.GrafanaMetaAccessor) error {
+	if previous.GetUID() == "" {
+		logging.FromContext(ctx).Error("object is missing UID", "gvk", obj.GetGroupVersionKind().String(), "name", obj.GetName())
+	} else if obj.GetUID() != previous.GetUID() {
+		// Eventually this should be a real error or logged
+		// However the dashboard dual write behavior hits this every time, so we will ignore it
+		// if obj.GetUID() != "" {
+		// 	logging.FromContext(ctx).Error("object UID mismatch", "gvk", obj.GetGroupVersionKind().String(), "was", previous.GetUID(), "now", obj.GetUID())
+		// }
+		obj.SetUID(previous.GetUID())
+	}
+
+	if obj.GetName() != previous.GetName() {
+		return apierrors.NewBadRequest("name mismatch between existing and updated object")
+	}
+	obj.SetNamespace(previous.GetNamespace())
+	return nil
+}
+
+// revalidateFolderOnManagerChange re-checks consistency with the parent folder when the object
+// stays in the same folder but its manager properties changed.
+func (s *Storage) revalidateFolderOnManagerChange(ctx context.Context, obj, previous utils.GrafanaMetaAccessor) error {
+	if obj.GetFolder() == "" || obj.GetFolder() != previous.GetFolder() {
+		return nil
+	}
+	newMgr, newOk := obj.GetManagerProperties()
+	oldMgr, oldOk := previous.GetManagerProperties()
+	if newOk == oldOk && newMgr == oldMgr {
+		return nil
+	}
+	return s.ensureRepoManagedByParentFolder(ctx, obj)
+}
+
+func (s *Storage) checkManagerOnUpdate(ctx context.Context, info authlib.AuthInfo, obj, previous utils.GrafanaMetaAccessor, updateObject, previousObject runtime.Object) error {
+	if err := identity.CheckManagerOnUpdate(info, obj, previous); err != nil {
+		if !s.allowOrphanedUpdateBypass(ctx, obj, previous) {
+			return err
+		}
+		// A manager release may change blobs. A write that only starts the delete may not.
+		if !isManagerRelease(obj, previous) {
+			changed, blobsErr := s.blobsChanged(ctx, updateObject, previousObject)
+			if blobsErr != nil {
+				return blobsErr
+			}
+			if changed {
+				return err
+			}
+		}
+	}
+
+	// If staying in the same folder but manager properties changed, re-validate
+	// consistency with the parent folder. Without this, removing or changing
+	// manager annotations would leave unmanaged resources in a repo-managed folder.
+	return s.revalidateFolderOnManagerChange(ctx, obj, previous)
+}
+
+// ensureParentFolderWritable checks, on create (previous is nil) and on a move, that obj may be written
+// into its folder: the folder's repository manager must match obj's, and neither the tree obj goes into
+// nor the one it leaves may have a folder being deleted; a folder being deleted cannot move at all. The
+// folder obj goes into is read as the caller.
+func (s *Storage) ensureParentFolderWritable(ctx context.Context, obj, previous utils.GrafanaMetaAccessor) error {
+	if !s.opts.EnableFolderSupport {
+		return nil
+	}
+	var parent utils.GrafanaMetaAccessor
+	if !isRootFolderUID(obj.GetFolder()) {
+		var err error
+		if parent, err = s.getParentFolder(ctx, obj); err != nil {
+			return err
+		}
+		if err := utils.CheckSameRepoManager(parent, obj); err != nil {
+			return err
+		}
+	}
+	return s.checkFolderTreesNotTerminating(ctx, obj, parent, previous)
+}
+
+// checkRoutedCreateNotTerminating checks the tree of a repo-managed create before it is sent to the
+// repository. The folder is read as the service identity, as the repository write does not depend on
+// the caller reading it, and a folder that does not exist yet is fine: the repository creates it. A
+// dual-write copy is exempt before the read, as checkFolderTreesNotTerminating would exempt it anyway
+// and a failed read must not reject a write legacy storage already accepted.
+func (s *Storage) checkRoutedCreateNotTerminating(ctx context.Context, obj utils.GrafanaMetaAccessor) error {
+	if !s.opts.EnableFolderSupport || isRootFolderUID(obj.GetFolder()) || isMirroredWrite(ctx) {
+		return nil
+	}
+	parent, err := s.readFolderAsService(ctx, obj.GetNamespace(), obj.GetFolder())
+	switch {
+	case err == nil:
+		return s.checkFolderTreesNotTerminating(ctx, obj, parent, nil)
+	case apierrors.IsNotFound(err):
+		return nil
+	case ctx.Err() != nil:
+		return ctx.Err()
+	default:
+		return folders.ClassifyTerminatingWalkError(err)
+	}
+}
+
+// checkFolderTreesNotTerminating rejects writing obj into parent's folder tree, or moving it out of
+// previous's, while a folder in that tree is being cascade-deleted: the cascade may already have listed
+// obj for deletion, or would miss what lands there. A folder being deleted cannot move either.
+//
+// Folders other than parent are read as the service identity, so folders the caller cannot see still
+// count. Once the request's own cancellation is ruled out, folders.ClassifyTerminatingWalkError decides
+// how a walk that stops early ends. A dual-write copy of a create or update legacy storage already
+// accepted is not checked: legacy is the source of truth then, and rejecting the copy would leave the
+// two stores apart.
+//
+// The check is not atomic with the write: one that passes just before a delete starts still lands, and
+// is left behind if it lands after the cascade last lists that folder. The sync walk lists each folder
+// once; the async cascade lists from the search index until a pass finds nothing.
+func (s *Storage) checkFolderTreesNotTerminating(ctx context.Context, obj, parent, previous utils.GrafanaMetaAccessor) error {
+	if isMirroredWrite(ctx) {
+		return nil
+	}
+	moving := previous != nil
+	leavesFolder := moving && !isRootFolderUID(previous.GetFolder())
+	movesTerminatingFolder := moving && s.gr == folders.FolderResourceInfo.GroupResource() && folders.IsTerminating(previous)
+	if parent == nil && !leavesFolder && !movesTerminatingFolder {
+		return nil
+	}
+
+	operation := "create"
+	if moving {
+		operation = "move"
+	}
+	ctx, span := tracer.Start(ctx, "apistore.checkFolderTreesNotTerminating", trace.WithAttributes(
+		attribute.String("resource", s.gr.String()),
+		attribute.String("operation", operation),
+	))
+	defer span.End()
+
+	// Both walks of a move share their reads, as the two trees usually meet below the root.
+	reads := 0
+	known := map[string]utils.GrafanaMetaAccessor{}
+	if parent != nil {
+		known[parent.GetName()] = parent
+	}
+	read := func(ctx context.Context, name string) (utils.GrafanaMetaAccessor, error) {
+		if f, ok := known[name]; ok {
+			return f, nil
+		}
+		reads++
+		f, err := s.readFolderAsService(ctx, obj.GetNamespace(), name)
+		if err == nil {
+			known[name] = f
+		}
+		return f, err
+	}
+	reject := func(folder, terminating string) error {
+		span.SetAttributes(attribute.Int("folder_reads", reads), attribute.String("outcome", "rejected"),
+			attribute.String("terminating_folder", terminating))
+		return folders.NewTerminatingError(s.gr, obj.GetName(), folder, folder != terminating)
+	}
+
+	if movesTerminatingFolder {
+		return reject(previous.GetName(), previous.GetName())
+	}
+	// Each side's walk error is judged on its own: a folder missing on one side must not hide a
+	// backend failure on the other.
+	var walkErrs []error
+	if parent != nil {
+		terminating, err := folders.FindTerminating(ctx, parent, read)
+		if terminating != "" {
+			return reject(parent.GetName(), terminating)
+		}
+		walkErrs = append(walkErrs, err)
+	}
+	if leavesFolder {
+		terminating, err := folders.FindTerminatingFrom(ctx, previous.GetFolder(), read)
+		if terminating != "" {
+			return reject(previous.GetFolder(), terminating)
+		}
+		walkErrs = append(walkErrs, err)
+	}
+
+	span.SetAttributes(attribute.Int("folder_reads", reads))
+	logger := logging.FromContext(ctx).With("resource", s.gr.String(), "name", obj.GetName(), "folder", obj.GetFolder())
+	for _, walkErr := range walkErrs {
+		if walkErr == nil {
+			continue
+		}
+		if ctx.Err() != nil {
+			// The request ended, not the storage, whatever status the read turned that into: no warning
+			// for every disconnecting client.
+			span.SetAttributes(attribute.String("outcome", "canceled"))
+			logger.Debug("Folder tree check ended with the request", "error", walkErr)
+			return ctx.Err()
+		}
+		err := folders.ClassifyTerminatingWalkError(walkErr)
+		if err == nil {
+			// A folder that is gone is expected, for example when moving out of a deleted folder.
+			logger.Debug("Stopped checking the folder tree early", "error", walkErr)
+			continue
+		}
+		span.SetStatus(codes.Error, "could not check the folder tree")
+		span.RecordError(walkErr)
+		if apierrors.IsUnauthorized(walkErr) || apierrors.IsForbidden(walkErr) {
+			// A misconfigured service identity would fail every such write.
+			span.SetAttributes(attribute.String("outcome", "denied"))
+			logger.Warn("Could not read a folder as the service identity to check the folder tree", "error", walkErr)
+		} else {
+			span.SetAttributes(attribute.String("outcome", "unavailable"))
+			logger.Warn("Could not check whether the folder tree is being deleted", "error", walkErr)
+		}
+		return err
+	}
+	span.SetAttributes(attribute.String("outcome", "allowed"))
+	return nil
+}
+
 func (s *Storage) ensureRepoManagedByParentFolder(ctx context.Context, obj utils.GrafanaMetaAccessor) error {
 	if !s.opts.EnableFolderSupport || isRootFolderUID(obj.GetFolder()) {
 		return nil
@@ -400,33 +611,56 @@ func (s *Storage) ensureRepoManagedByParentFolder(ctx context.Context, obj utils
 	if err != nil {
 		return err
 	}
-	if folder == nil {
-		return nil
-	}
-	return ensureSameRepoManager(folder, obj)
+	return utils.CheckSameRepoManager(folder, obj)
 }
 
-// getParentFolder fetches the folder that contains obj. Returns (nil, nil)
-// when the dynamic client is not available, signalling the caller to skip
-// the consistency check.
+// getParentFolder reads the folder that contains obj from storage as the caller, so the
+// consistency check fails when the caller cannot read that folder.
 func (s *Storage) getParentFolder(ctx context.Context, obj utils.GrafanaMetaAccessor) (utils.GrafanaMetaAccessor, error) {
-	if s.getDynClient == nil {
-		logging.FromContext(ctx).Warn("skipping repo-manager consistency check: dynamic client not configured", "resource", s.gr.String())
-		return nil, nil
-	}
-	dynClient, err := s.getDynClient(ctx)
+	return s.readFolder(ctx, obj.GetNamespace(), obj.GetFolder())
+}
+
+// readFolderAsService reads a folder as the service identity of namespace.
+func (s *Storage) readFolderAsService(ctx context.Context, namespace, name string) (utils.GrafanaMetaAccessor, error) {
+	ns, err := authlib.ParseNamespace(namespace)
 	if err != nil {
 		return nil, err
 	}
+	ctx, _ = identity.WithServiceIdentity(ctx, ns.OrgID, func(r *identity.StaticRequester) {
+		r.Namespace = ns.Value
+	})
+	return s.readFolder(ctx, namespace, name)
+}
 
-	name := obj.GetFolder()
-	gvr := folders.FolderResourceInfo.GroupVersionResource()
-	raw, err := dynClient.Resource(gvr).Namespace(obj.GetNamespace()).Get(ctx, name, metav1.GetOptions{})
-	if err != nil {
-		return nil, fmt.Errorf("failed to read folder %s: %w", name, err)
+// readFolder reads a folder from storage with the identity in ctx.
+func (s *Storage) readFolder(ctx context.Context, namespace, name string) (utils.GrafanaMetaAccessor, error) {
+	gr := folders.FolderResourceInfo.GroupResource()
+	rsp, err := s.store.Read(ctx, &resourcepb.ReadRequest{
+		Key: &resourcepb.ResourceKey{
+			Group:     gr.Group,
+			Resource:  gr.Resource,
+			Namespace: namespace,
+			Name:      name,
+		},
+	})
+	if err := resourceutil.StatusErrorFromGRPC(err); err != nil {
+		var status *apierrors.StatusError
+		if !errors.As(err, &status) {
+			return nil, fmt.Errorf("failed to read folder %s: %w", name, err)
+		}
+		msg := "failed to read folder " + name
+		if status.ErrStatus.Message != "" {
+			msg += ": " + status.ErrStatus.Message
+		}
+		status.ErrStatus.Message = msg
+		return nil, status
 	}
 
-	return utils.MetaAccessor(raw)
+	folder := &unstructured.Unstructured{}
+	if err := folder.UnmarshalJSON(rsp.GetValue()); err != nil {
+		return nil, fmt.Errorf("failed to decode folder %s: %w", name, err)
+	}
+	return utils.MetaAccessor(folder)
 }
 
 // checkGVK completes obj's group+version+kind from [StorageOptions.GVK] when the
@@ -514,4 +748,10 @@ func persistedVersion(encoded []byte, obj runtime.Object) schema.GroupVersion {
 // one). apistore cannot import pkg/services/folder, which is in the core module.
 func isRootFolderUID(uid string) bool {
 	return uid == "" || uid == "general"
+}
+
+// isMirroredWrite reports whether a dual writer is copying a write legacy storage already accepted.
+// An update copy can also create the object, when unified storage does not have it yet.
+func isMirroredWrite(ctx context.Context) bool {
+	return grafanarest.IsMirroredUpdate(ctx) || grafanarest.IsMirroredCreate(ctx)
 }

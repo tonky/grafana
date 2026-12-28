@@ -42,6 +42,8 @@ func (e ImportedConfigRevision) GetReceivers(names []string) ([]*models.Receiver
 }
 
 // GetReceiver returns the imported receiver with the given UID, or models.ErrReceiverNotFound if there is none.
+// Imported receivers have no independent identity of their own, so their UID is derived from their (possibly renamed) name.
+// The exception is a collision with an existing UID, which gets a random one that is not stable across calls and so cannot be looked up.
 func (e ImportedConfigRevision) GetReceiver(uid string) (*models.Receiver, error) {
 	result, err := e.receivers(func(r v1.PostableApiReceiver) bool {
 		return string(r.UID) == uid
@@ -77,7 +79,7 @@ func (e ImportedConfigRevision) receivers(match func(v1.PostableApiReceiver) boo
 			return nil, fmt.Errorf("failed to convert receiver %q: %w", r.Name, err)
 		}
 
-		recv.Provenance = models.ProvenanceConvertedPrometheus
+		recv.Manager = models.ProvenanceToManagerProperties(models.ProvenanceConvertedPrometheus)
 		result = append(result, recv)
 	}
 	return result, nil
@@ -108,7 +110,7 @@ func (e ImportedConfigRevision) GetTimeIntervals() ([]v1.TimeInterval, error) {
 			continue
 		}
 
-		ti.Provenance = models.ProvenanceConvertedPrometheus
+		ti.SetImported()
 		result = append(result, ti)
 	}
 
@@ -144,7 +146,7 @@ func (e ImportedConfigRevision) GetManagedRoute() (*v1.ManagedRoute, error) {
 	merge.RenameResourceUsagesInRoutes([]*v1.Route{route}, renamed)
 
 	mr := v1.NewManagedRoute(e.identifier, route)
-	mr.Provenance = models.ProvenanceConvertedPrometheus
+	mr.SetImported()
 	mr.Origin = models.ResourceOriginImported
 	return mr, nil
 }
@@ -170,7 +172,7 @@ func (e ImportedConfigRevision) GetInhibitRules() (map[v1.ResourceUID]v1.Inhibit
 		if !ok {
 			continue
 		}
-		m.Provenance = models.ProvenanceConvertedPrometheus
+		m.SetImported()
 		result[v1.ResourceUID(uio)] = m
 	}
 	return result, nil

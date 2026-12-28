@@ -11,9 +11,9 @@ import (
 
 	"github.com/open-feature/go-sdk/openfeature"
 
-	appplugin "github.com/grafana/grafana-app-sdk/plugin"
 	"github.com/grafana/grafana-aws-sdk/pkg/awsds"
 	"github.com/grafana/grafana-azure-sdk-go/v2/azsettings"
+	sdkauth "github.com/grafana/grafana-plugin-sdk-go/backend/auth"
 	"github.com/grafana/grafana-plugin-sdk-go/backend/proxy"
 	"github.com/grafana/grafana/pkg/infra/log"
 	"github.com/grafana/grafana/pkg/login/social"
@@ -80,7 +80,7 @@ func (p *EnvVarsProvider) PluginEnvVars(ctx context.Context, plugin *plugins.Plu
 
 	hostEnv = append(hostEnv, p.featureToggleEnableVars(ctx)...)
 
-	licensePluginID := marketplaceLicensePluginID(plugin)
+	licensePluginID := marketplacelicensing.LicensePluginID(plugin)
 	marketplaceEnvVars := p.marketplaceLicenseEnvVars(ctx, licensePluginID)
 	p.logger.Debug("Providing marketplace env vars", "pluginId", plugin.PluginID(), "licensePluginId", licensePluginID, "envVars", envVarNames(marketplaceEnvVars))
 	hostEnv = append(hostEnv, marketplaceEnvVars...)
@@ -107,15 +107,6 @@ func (p *EnvVarsProvider) PluginEnvVars(ctx context.Context, plugin *plugins.Plu
 	}
 
 	return hostEnv
-}
-
-// marketplaceLicensePluginID returns the plugin ID whose marketplace license applies to plugin.
-// Nested plugins are distributed and licensed as part of their parent, so they use the parent's license.
-func marketplaceLicensePluginID(plugin *plugins.Plugin) string {
-	if plugin.Parent != nil {
-		return plugin.Parent.PluginID()
-	}
-	return plugin.PluginID()
 }
 
 func (p *EnvVarsProvider) marketplaceLicenseEnvVars(ctx context.Context, pluginID string) []string {
@@ -156,6 +147,10 @@ func (p *EnvVarsProvider) marketplaceLicenseEnvVars(ctx context.Context, pluginI
 	}
 	if hasPath {
 		variables = append(variables, p.envVar("GF_MARKETPLACE_LICENSE_PATH", licensePath))
+	}
+	// Pass the same validation keys that Grafana uses, so the plugin accepts the same tokens.
+	if validationKeys := p.marketplaceLicensing.ValidationKeys(); validationKeys != "" {
+		variables = append(variables, p.envVar("GF_MARKETPLACE_LICENSE_VALIDATION_KEY", validationKeys))
 	}
 	return variables
 }
@@ -344,17 +339,17 @@ func (p *EnvVarsProvider) signingKeysEnvVars(plugin *plugins.Plugin) []string {
 		p.logger.Error("Failed to get the local plugin signing keys", "pluginId", plugin.PluginID(), "error", err)
 		return nil
 	}
-	return []string{p.envVar(appplugin.EnvVarGrafanaJWKS, jwks)}
+	return []string{p.envVar(sdkauth.EnvVarGrafanaJWKS, jwks)}
 }
 
 // apiAccessHostEnvVars are the GF_API_ACCESS_* variables that configure where and
 // how the app SDK calls Grafana's API. go-plugin forwards the host environment
 // after the variables Grafana sets, so host values would win over them.
 var apiAccessHostEnvVars = []string{
-	appplugin.EnvVarAPIAccessRouterURL,
-	appplugin.EnvVarAPIAccessTokenExchangeURL,
-	appplugin.EnvVarAPIAccessCAPToken,
-	appplugin.EnvVarAPIAccessBearerToken, //nolint:gosec,staticcheck // SA1019: deprecated variable name, not a credential
+	sdkauth.EnvVarAPIAccessRouterURL,
+	sdkauth.EnvVarAPIAccessTokenExchangeURL,
+	sdkauth.EnvVarAPIAccessCAPToken,
+	sdkauth.EnvVarAPIAccessBearerToken, //nolint:gosec,staticcheck // SA1019: deprecated variable name, not a credential
 	// The app SDK still reads these unprefixed names when the GF_ ones are unset.
 	"API_ACCESS_ROUTER_URL",
 	"API_ACCESS_TOKEN_EXCHANGE_URL",
@@ -386,23 +381,23 @@ func (p *EnvVarsProvider) apiAccessEnvVars(plugin *plugins.Plugin) []string {
 	if plugin.FS == nil {
 		return nil
 	}
-	manifest, err := definition.LoadManifest(plugin.FS)
+	manifests, err := definition.LoadManifests(plugin.FS, plugin.ID)
 	if err != nil {
 		p.logger.Error("Failed to load the plugin's app manifest; it gets no credentials for Grafana's API", "pluginId", plugin.ID, "error", err)
 		return nil
 	}
-	if manifest == nil {
+	if len(manifests) == 0 {
 		return nil
 	}
-	token, err := v3.IssueLocalAccessPolicyToken(plugin.ID, manifest)
+	token, err := v3.IssueLocalAccessPolicyToken(plugin.ID, manifests...)
 	if err != nil {
 		p.logger.Error("Failed to create the local plugin access policy token", "pluginId", plugin.ID, "error", err)
 		return nil
 	}
 	return []string{
-		p.envVar(appplugin.EnvVarAPIAccessRouterURL, apiURL),
-		p.envVar(appplugin.EnvVarAPIAccessTokenExchangeURL, apiURL+pluginauth.TokenExchangePath),
-		p.envVar(appplugin.EnvVarAPIAccessCAPToken, token),
+		p.envVar(sdkauth.EnvVarAPIAccessRouterURL, apiURL),
+		p.envVar(sdkauth.EnvVarAPIAccessTokenExchangeURL, apiURL+pluginauth.TokenExchangePath),
+		p.envVar(sdkauth.EnvVarAPIAccessCAPToken, token),
 	}
 }
 

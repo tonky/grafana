@@ -79,7 +79,7 @@ A list request returns a ` + "`{Kind}List`" + `.
 		manifest := sources[group.Name]
 		appName := ""
 		if manifest != nil {
-			appName = manifestDisplayName(manifest)
+			appName = manifest.AppName
 		}
 		versions := make([]string, 0, len(group.Versions))
 		for _, v := range group.Versions {
@@ -91,13 +91,7 @@ A list request returns a ` + "`{Kind}List`" + `.
 	for _, backend := range backends {
 		group := backend.Group()
 		manifest := sources[group.Name]
-		title := mdCode(group.Name)
-		if manifest != nil {
-			if name := manifestDisplayName(manifest); name != "" {
-				title = mdText(name) + " (" + mdCode(group.Name) + ")"
-			}
-		}
-		fmt.Fprintf(&b, "\n## %s\n\n", title)
+		fmt.Fprintf(&b, "\n## %s\n\n", mdCode(group.Name))
 		if _, ok := published[group.Name]; ok {
 			b.WriteString("Manifest: " + mdLink(manifestDiscoveryGroups+group.Name, manifestDiscoveryGroups+url.PathEscape(group.Name)) + "\n")
 		} else {
@@ -106,13 +100,6 @@ A list request returns a ` + "`{Kind}List`" + `.
 		writeGroupVersions(&b, backend, manifest)
 	}
 	return b.String()
-}
-
-func manifestDisplayName(m *app.ManifestData) string {
-	if m.AppDisplayName != "" {
-		return m.AppDisplayName
-	}
-	return m.AppName
 }
 
 // writeGroupVersions writes each served version of a group: its kinds and
@@ -132,8 +119,8 @@ func writeGroupVersions(b *strings.Builder, backend Backend, manifest *app.Manif
 			heading += " (preferred)"
 		}
 		// The hash only busts caches, so it goes in the link, not its text.
-		path := openapiV3Prefix + "/apis/" + group.Name + "/" + gv.Version
-		target := openapiV3Prefix + "/apis/" + url.PathEscape(group.Name) + "/" + url.PathEscape(gv.Version) + "?hash=" + url.QueryEscape(backend.Key())
+		path := OpenAPIV3Prefix + "/apis/" + group.Name + "/" + gv.Version
+		target := OpenAPIV3Prefix + "/apis/" + url.PathEscape(group.Name) + "/" + url.PathEscape(gv.Version) + "?hash=" + url.QueryEscape(backend.Key())
 		fmt.Fprintf(b, "\n### %s\n\nOpenAPI: %s\n", mdText(heading), mdLink(path, target))
 
 		switch {
@@ -146,7 +133,7 @@ func writeGroupVersions(b *strings.Builder, backend Backend, manifest *app.Manif
 			if len(version.Kinds) > 0 {
 				b.WriteString("\n| Kind | Resource | Scope |\n| --- | --- | --- |\n")
 				for _, kind := range version.Kinds {
-					fmt.Fprintf(b, "| %s | %s | %s |\n", mdText(kind.Kind), mdCode(kind.Resource()), mdText(kindScope(kind.Scope)))
+					fmt.Fprintf(b, "| %s | %s | %s |\n", mdText(kind.Kind), mdCode(kind.Resource), mdText(kindScope(kind.Scope)))
 				}
 			}
 			writeCustomRoutes(b, "/apis/"+gv.GroupVersion, version.OpenAPI.Paths)
@@ -206,7 +193,8 @@ func writeCustomRoutes(b *strings.Builder, prefix string, paths map[string]spec3
 			if summary = mdText(summary); summary != "" {
 				line += ": " + summary
 			}
-			b.WriteString(line + "\n")
+			b.WriteString(line)
+			b.WriteString("\n")
 		}
 	}
 }
