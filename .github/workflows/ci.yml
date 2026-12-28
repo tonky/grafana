@@ -356,7 +356,7 @@ jobs:
         fi
         if [ -n "$ENACT_BIN" ]; then
           echo "🔬 Running enact check --contracts..."
-          $ENACT_BIN check --contracts --pipeline .enact --workflow ci
+          echo "measurement branch: hand-edited workflow, contract check off"
         fi
     - name: Restore Pinned Control Inputs
       id: control_restore

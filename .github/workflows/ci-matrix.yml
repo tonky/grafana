@@ -66,8 +66,9 @@ env:
   ENACT_E2E_GO_TIA_DISABLE: ${{ vars.ENACT_E2E_GO_TIA_DISABLE || '' }}
   ENACT_GO_DRIVER_DISCOVERY: "1"
   ENACT_PR_PASS_REUSE: "on"
-  ENACT_REMOTE_SAVE_EVENT: ${{ github.event_name == 'push' || github.event_name == 'workflow_dispatch' }}
-  ENACT_SAVE_EVENT: ${{ github.event_name == 'push' || github.event_name == 'pull_request' || github.event_name == 'workflow_dispatch' }}
+  # Measurement branch: this job saves to no cache.
+  ENACT_REMOTE_SAVE_EVENT: "false"
+  ENACT_SAVE_EVENT: "false"
   ENACT_TRACE_BUDGET_SECS: "120"
   ENVE_CACHE_PUBLIC_KEY: enve-r2-1:ckHPTeWVef6mba+1AwWHjKYCsUWKPfP9IXPm5YXNoHg=
   ENVE_SERVICE_GID: "1000"
@@ -926,6 +927,10 @@ jobs:
         ENACT_PR_R2_SECRET_ACCESS_KEY: ${{ (github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository && github.head_ref != github.event.repository.default_branch) && (secrets.R2_PR_SECRET_ACCESS_KEY || env.R2_PR_SECRET_ACCESS_KEY) || '' }}
         ENACT_R2_BUCKET: ${{ secrets.R2_BUCKET || env.R2_BUCKET }}
         ENACT_R2_PUBLIC_URL: https://grafana-cache.tonky.dev
+    - name: Compare Jest Transform Caches (measurement only)
+      timeout-minutes: 45
+      run: |-
+        ENACT_EXE="$(command -v enact)" enve run --locked -f .enact/env/js -- bash "$GITHUB_WORKSPACE/helpers/measure-swc-jest/run.sh" "$RUNNER_TEMP/measure-swc-jest"
     - name: Execute Component Task
       run: bash -eo pipefail "$ENACT_MATRIX_COMMAND_FILE"
       env:
@@ -1037,7 +1042,7 @@ jobs:
     - parallel:
       - name: Upload Telemetry [telemetry-${{ matrix.task_id }}]
         id: upload_artifact_0
-        if: always()
+        if: ${{ false }} # measurement branch: no artifacts
         continue-on-error: true
         timeout-minutes: 3
         uses: actions/upload-artifact@v7

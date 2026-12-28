@@ -1,0 +1,1 @@
+Read only by hide-read.cjs, while Jest transforms a file. See run.sh.
