@@ -926,6 +926,10 @@ jobs:
         ENACT_PR_R2_SECRET_ACCESS_KEY: ${{ (github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository && github.head_ref != github.event.repository.default_branch) && (secrets.R2_PR_SECRET_ACCESS_KEY || env.R2_PR_SECRET_ACCESS_KEY) || '' }}
         ENACT_R2_BUCKET: ${{ secrets.R2_BUCKET || env.R2_BUCKET }}
         ENACT_R2_PUBLIC_URL: https://grafana-cache.tonky.dev
+    - name: SCOPED84 identity
+      run: |
+        h() { sha256sum "$1" 2>/dev/null | cut -d' ' -f1 | grep . || echo none; }
+        echo "SCOPED84 identity run=$GITHUB_RUN_ID attempt=$GITHUB_RUN_ATTEMPT task=${{ matrix.task_id }} commit=$(git rev-parse HEAD) arch=$(uname -m) enact=$(h "$(command -v enact)") loader=$(h "${ENACT_EBPF_LOADER:-/usr/local/libexec/enact-ebpf-loader}") memtotal=$(awk '/^MemTotal:/ {print $2}' /proc/meminfo) runner=$RUNNER_NAME"
     - name: Execute Component Task
       run: bash -eo pipefail "$ENACT_MATRIX_COMMAND_FILE"
       env:
@@ -952,12 +956,62 @@ jobs:
         ENACT_PR_RECEIPT_JOB_ID: ${{ job.check_run_id }}
         ENACT_PR_RECEIPT_SCOPE: ${{ matrix.task_id }}
         ENACT_R2_BUCKET: ${{ secrets.R2_BUCKET || env.R2_BUCKET }}
-        ENACT_RECORD: ${{ (steps.plan.outputs.record_mode == 'off') && 'off' || (github.event_name == 'workflow_dispatch' && inputs.warm_reach == 'true' && inputs.control_pin_required != 'true' && github.ref_name == 'enact') && 'every' || (github.event_name == 'push' && github.ref_name == 'enact' || github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository && github.head_ref != 'enact') && 'auto' || 'off' }}
+        ENACT_RECORD: ${{ (steps.plan.outputs.record_mode == 'off') && 'off' || (github.event_name == 'workflow_dispatch' && inputs.warm_reach == 'true' && inputs.control_pin_required != 'true' && github.ref_name == 'enact') && 'every' || (github.event_name == 'push' && github.ref_name == 'enact' || github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository && github.head_ref != 'enact') && 'auto' || 'every' }}
         ENACT_RUNNER_ALLOCATION: ${{ steps.plan.outputs.runner_allocation }}
         ENACT_RUNNER_TIER: ${{ steps.plan.outputs.runner_tier }}
         ENACT_SAME_REPO_PR: ${{ github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository && github.head_ref != 'enact' }}
         ENACT_SHARD_WEIGHTS: ${{ steps.plan.outputs.shard_weights }}
         ENACT_TOPOLOGY: ${{ steps.plan.outputs.topology }}
+    - name: SCOPED84 tracer trial
+      if: ${{ always() }}
+      run: |
+        cat > "$RUNNER_TEMP/trial.sh" <<'EOS'
+        #!/bin/bash
+        # trial.sh: runs inside the CI job (prepare.py --trial puts it there). Records four tiny commands and prints one line for each.
+        # Needs sudo as an ordinary user: the job user 1001 has it on hosted runners and in the ax102 image. Changes no setting.
+        set -u; E=${ENACT_EXE:-enact}; d=$(mktemp -d); cd "$d" || exit 1
+        echo "SCOPED84 trial setup uid=$(id -u) sudo=$(sudo -n id -u 2>/dev/null || echo none) kernel=$(uname -r) daemon=${ENACT_EBPF_DAEMON_SOCK:-none} enact=$("$E" --version | tr ' ' '_')"
+        git init -q . ; mkdir -p .enact/state; echo .enact/ > .gitignore; echo own > own.md; echo roots > roots.md
+        git add -A; git -c user.name=t -c user.email=t@example.invalid commit -qm files
+        one() { # <case> <script>
+          echo "SCOPED84 trial begin $1"
+          "$E" trace run --no-fingerprint --outcomes --reach-file "$d/.enact/$1.json" -t "$1" -- /bin/sh -c "$2" 2>&1 | tee "$d/.enact/$1.log"; rc=${PIPESTATUS[0]}
+          "$E" reach map -f "$d/.enact/$1.json" --json --max-json-mib 10 | jq -c --arg c "$1" --argjson rc "$rc" --argjson stats "$(grep -c 'ebpf stats:' "$d/.enact/$1.log")" \
+            '{case:$c, rc:$rc, sessions:$stats, targets:(.targets|keys), row:(.targets[$c]|{outcome:(.outcome // "complete"), refusals:(.cache_refusals // {}), recorders, own:(.files|tojson|contains("\"own.md\"")), roots:(tojson|contains("roots.md"))})}' | sed 's/^/SCOPED84 trial row /'
+        }
+        one same-user 'cat own.md roots.md'
+        one other-user 'cat own.md; sudo -n cat roots.md'
+        one other-user-left-behind 'cat own.md; sudo -n sh -c "(sleep 0.3; cat roots.md) & :"; sleep 1'
+        one same-user-left-behind 'cat own.md; sh -c "(sleep 0.3; cat roots.md) & :"; sleep 1'
+        echo "SCOPED84 trial end"; rm -rf "$d"
+        EOS
+        bash "$RUNNER_TEMP/trial.sh"
+    - name: SCOPED84 footprints
+      if: ${{ always() }}
+      run: |
+        # The full JSON of a map is refused above 100 MiB. So: one small entry per row, and full rows only where Go outcomes or refusal counts are needed, 5 at a time.
+        # Any error ends this step: 'SCOPED84 fpfiles' is printed only after a complete export.
+        set -euo pipefail
+        n=0; T=$(mktemp -d); mkdir -p .enact/state/cache/trace-reach.d
+        while IFS= read -r b; do
+          enact reach map -f "$b" --entries --json --max-json-mib 100 > "$T/entries"
+          jq -r '.[] | select((.is_service | not) and ((.name | endswith("_test.go")) or .outcome != "complete" or ((.partial_reasons // []) | length > 0))) | .name' "$T/entries" > "$T/need"
+          echo '{}' > "$T/details"; need=(); while IFS= read -r t; do need+=("$t"); done < "$T/need"
+          for ((i = 0; i < ${#need[@]}; i += 5)); do
+            args=(); for t in "${need[@]:i:5}"; do args+=(--target "$t"); done
+            enact reach map -f "$b" "${args[@]}" --json --max-json-mib 100 > "$T/full"
+            jq '(.targets // {}) | map_values({cache_refusals, go_tests})' "$T/full" > "$T/part"
+            jq -s '.[0] + .[1]' "$T/details" "$T/part" > "$T/sum"; mv "$T/sum" "$T/details"
+          done
+          n=$((n+1)); echo "SCOPED84 fpfile $b $(stat -c %s "$b")"
+          jq -r --slurpfile d "$T/details" '.[] | . as $e | (if .is_service then {} else ($d[0][.name] // {}) end) as $f
+            | (($f.go_tests // {}) | to_entries[] | select(.value | type == "array") | .key as $k | .value as $v
+               | range(0; $v | length; 100) as $i | "SCOPED84 gotests \($e.name) \($k) \($v[$i:$i+100] | tojson)"),
+              "SCOPED84 row \(if .is_service then "services" else "targets" end) \(.name) \({outcome, suites, recorders, partial_reasons, reads: .files, dirs, probes, cache_refusals: $f.cache_refusals,
+                 go: ($f.go_tests // null | if . then map_values(if type == "array" then length else . end) else null end)} | with_entries(select(.value != null)) | tojson)"' "$T/entries"
+        done < <(find .enact/state/cache/trace-reach.d -type f -name '*.bin' -size +0c | sort)
+        echo "SCOPED84 fpfiles $n"
+        find .enact/state/cache/trace-reach.d -name '*.deferred.json' -exec sh -c 'echo "SCOPED84 deferred $(head -c 4000 "$1")"' _ {} \;
     - name: Verify Recording Evidence
       if: ${{ success() && (github.event_name == 'push' && github.ref_name == 'enact' || github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository && github.head_ref != 'enact' || github.event_name == 'workflow_dispatch' && inputs.warm_reach == 'true' && inputs.control_pin_required != 'true' && github.ref_name == 'enact') && steps.plan.outputs.record_mode != 'off' }}
       run: |-
