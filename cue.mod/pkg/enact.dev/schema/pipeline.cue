@@ -540,6 +540,10 @@ package schema
 	// Whether `indexed_packs` covers the pnpm store; unset follows `indexed_packs`. Set `false`
 	// where a plain registry install is faster than restoring the store.
 	indexed_pnpm?: bool
+	// Opt-in v2 bucketed `node_modules` pack (`enact ci indexed-pack node-modules-*`).
+	// When true (with `indexed_packs: true`), Node jobs restore materialized `node_modules`
+	// directly inside `enact ci deps install node` instead of restoring the v1 pnpm store.
+	indexed_node_modules?: bool
 }
 
 // Dedicated ephemeral PR-only remote cache bucket configuration (`ci.remote_cache.pr`).
