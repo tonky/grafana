@@ -188,3 +188,54 @@ for path, hit in matched:
     print(f"{path}\t{hit}")
 PY
 }
+
+# flake_jest_repeatable <log of one test file's run> <test file> [quarantined]
+# Prints how many tests ran if and only if the run is worth repeating alone:
+#   1) Jest finished and reported failed tests in that file, which it could load, AND
+#   2) every failure is a missed deadline (or the caller found all of them quarantined).
+flake_jest_repeatable() {
+    python3 - "$@" <<'PY'
+import json, re, sys
+
+text = re.sub(r"\x1b\[[0-9;]*[A-Za-z]", "", open(sys.argv[1], encoding="utf-8", errors="replace").read())
+reports = re.findall(r"^\s*__ENACT_JEST_REPORT__(\{.*\})\s*$", text, re.M)
+if len(reports) != 1:
+    sys.exit(1)
+r = json.loads(reports[0])
+if r["wasInterrupted"] or r["numRuntimeErrorTestSuites"] or not r["numFailedTests"]:
+    sys.exit(1)
+if len(r["reportedFiles"]) != 1 or not r["reportedFiles"][0].endswith("/" + sys.argv[2]):
+    sys.exit(1)
+if sys.argv[3:] != ["quarantined"]:
+    # What each failure's message starts with, right after its title: a deadline's own words, or
+    # an element that never came (`waitForWrapper` alone is also in the stack of a wrong value
+    # inside waitFor). An unknown block makes the counts differ.
+    deadline = re.compile(
+        r'[^\n]*\n\s*(?:'
+        r'expect\(received\)\.toEmitValues\w*\(expected\)\s+Expected "Observable" to be "completed within \d+ms" but it did not'
+        r'|(?:thrown: ")?Exceeded timeout of \d+ ms for a (?:test|hook)'
+        r"|Timed out in waitFor\."
+        r"|Unable to find an? .*^\s+at waitForWrapper \()",
+        re.M | re.S,
+    )
+    failures = re.split(r"^\s*● ", text.split("__ENACT_JEST_REPORT__")[0], flags=re.M)[1:]
+    if len(failures) != r["numFailedTests"] or not all(map(deadline.match, failures)):
+        sys.exit(1)
+print(r["numFailedTests"] + r["numPassedTests"])
+PY
+}
+
+# flake_jest_all_passed <log file> <test file> <tests>: Jest reported exactly that many tests of
+# that file, all passed.
+flake_jest_all_passed() {
+    python3 - "$@" <<'PY'
+import json, re, sys
+
+reports = re.findall(r"^\s*__ENACT_JEST_REPORT__(\{.*\})\s*$", open(sys.argv[1], encoding="utf-8", errors="replace").read(), re.M)
+if len(reports) != 1:
+    sys.exit(1)
+r = json.loads(reports[0])
+same_file = len(r["reportedFiles"]) == 1 and r["reportedFiles"][0].endswith("/" + sys.argv[2])
+sys.exit(0 if same_file and r["success"] and not r["numFailedTests"] and r["numPassedTests"] == int(sys.argv[3]) else 1)
+PY
+}

@@ -420,48 +420,73 @@ if [[ ${#targets[@]} -gt 0 ]]; then
                 else
                     jest_cmd_prefix=(pnpm exec jest)
                 fi
+                trace_target() {
+                    "${ENACT_EXE:-enact}" trace run --outcomes --shared-tmpdir --no-fingerprint --node-functions \
+                        --reach-file "${ENACT_FOOTPRINT_DIR}/jest-traced-${1}.json" \
+                        -t "${3}" -- \
+                        "${jest_cmd_prefix[@]}" "${args[@]}" --runInBand --reporters=default "--reporters=${trace_reporter}" \
+                        --passWithNoTests --runTestsByPath "${2}"
+                }
+                # A failed target goes to `failed`, which decides the status once all have run; any
+                # other error here is the caller's. Each failed target runs at most twice: a full
+                # recording run (ENACT_RECORD=every) repeats it later, alone; others here (Policy A).
                 trace_one_target() {
                     local idx="$1" target="$2" rel_target="$3"
                     local t_log="${trace_run_dir}/trace-${idx}.log"
-                    local t_rc=0
-                    set +e
-                    "${ENACT_EXE:-enact}" trace run --outcomes --shared-tmpdir --no-fingerprint --node-functions \
-                        --reach-file "${ENACT_FOOTPRINT_DIR}/jest-traced-${idx}.json" \
-                        -t "${rel_target}" -- \
-                        "${jest_cmd_prefix[@]}" "${args[@]}" --runInBand --reporters=default "--reporters=${trace_reporter}" \
-                        --passWithNoTests --runTestsByPath "${target}" >"${t_log}" 2>&1
-                    t_rc=$?
-                    set -e
+                    local t_rc=0 t_tests=0 t_candidates=""
+                    trace_target "${idx}" "${target}" "${rel_target}" >"${t_log}" 2>&1 || t_rc=$?
                     if (( t_rc != 0 )); then
-                        local t_candidates=""
-                        if t_candidates="$(flake_check_jest_failures "${t_log}")" && [[ -n "${t_candidates}" ]]; then
-                            local t_tid r_start r_end r_rc=0
+                        t_candidates="$(flake_check_jest_failures "${t_log}")" || t_candidates=""
+                        if [[ "${ENACT_RECORD:-}" == "every" ]]; then
+                            t_tests="$(flake_jest_repeatable "${t_log}" "${rel_target}" ${t_candidates:+quarantined})" || t_tests=0
+                        elif [[ -n "${t_candidates}" ]]; then
+                            local t_tid r_start r_rc=0
                             t_tid="$(printf '%s\n' "${t_candidates}" | head -n 1 | cut -f2)"
-                            r_start="$(date +%s)"
-                            set +e
-                            "${ENACT_EXE:-enact}" trace run --outcomes --shared-tmpdir --no-fingerprint --node-functions \
-                                --reach-file "${ENACT_FOOTPRINT_DIR}/jest-traced-${idx}.json" \
-                                -t "${rel_target}" -- \
-                                "${jest_cmd_prefix[@]}" "${args[@]}" --runInBand --reporters=default "--reporters=${trace_reporter}" \
-                                --passWithNoTests --runTestsByPath "${target}" >>"${t_log}" 2>&1
-                            r_rc=$?
-                            set -e
-                            r_end="$(date +%s)"
+                            r_start="${SECONDS}"
+                            trace_target "${idx}" "${target}" "${rel_target}" >>"${t_log}" 2>&1 || r_rc=$?
                             if (( r_rc == 0 )); then
-                                flake_log_retry_outcome passed "${t_tid}" "${t_rc}" "${r_rc}" "$((r_end - r_start))" >>"${t_log}" 2>&1
+                                flake_log_retry_outcome passed "${t_tid}" "${t_rc}" "${r_rc}" "$((SECONDS - r_start))" >>"${t_log}" 2>&1
                                 t_rc=0
                             else
-                                flake_log_retry_outcome failed "${t_tid}" "${t_rc}" "${r_rc}" "$((r_end - r_start))" >>"${t_log}" 2>&1
+                                flake_log_retry_outcome failed "${t_tid}" "${t_rc}" "${r_rc}" "$((SECONDS - r_start))" >>"${t_log}" 2>&1
                             fi
                         fi
                     fi
                     cat "${t_log}"
                     rm -f "${t_log}"
                     if (( t_rc != 0 )); then
-                        echo "${rel_target}" >> "${trace_run_dir}/failed"
-                        return 1
+                        printf '%s\t%s\t%s\t%s\t%s\n' "${idx}" "${t_rc}" "${t_tests}" "${target}" "${rel_target}" >>"${trace_run_dir}/failed"
                     fi
-                    return 0
+                }
+                # Tracing slows a test down and the others share its CPUs, so some miss a deadline of
+                # 1 or 2 s; one failed test then keeps every shard's recordings from being published.
+                # A target that only missed deadlines is recorded once more, alone: all its tests
+                # must pass. Any other failure, or a second one, fails the shard.
+                record_failed_targets_alone() {
+                    local idx t_rc t_tests target rel_target r_start r_rc
+                    local failed="${trace_run_dir}/failed" r_log="${trace_run_dir}/alone.log"
+                    mv "${failed}" "${failed}.first"
+                    while IFS=$'\t' read -r idx t_rc t_tests target rel_target <&3; do
+                        r_rc="${t_rc}"
+                        if (( t_tests > 0 )); then
+                            echo "jest.sh: recording ${rel_target} once more, alone (exit ${t_rc})" >&2
+                            r_start="${SECONDS}"
+                            r_rc=0
+                            rm -f "${ENACT_FOOTPRINT_DIR}/jest-traced-${idx}.json"
+                            trace_target "${idx}" "${target}" "${rel_target}" >"${r_log}" 2>&1 3<&- || r_rc=$?
+                            cat "${r_log}"
+                            if (( r_rc == 0 )) && ! flake_jest_all_passed "${r_log}" "${rel_target}" "${t_tests}"; then
+                                echo "jest.sh: ${rel_target} didn't pass all ${t_tests} tests again" >&2
+                                r_rc=1
+                            fi
+                            if (( r_rc == 0 )); then
+                                flake_log_retry_outcome passed "${rel_target}" "${t_rc}" 0 "$((SECONDS - r_start))"
+                            else
+                                flake_log_retry_outcome failed "${rel_target}" "${t_rc}" "${r_rc}" "$((SECONDS - r_start))"
+                            fi
+                        fi
+                        (( r_rc == 0 )) || echo "${rel_target}" >>"${failed}"
+                    done 3<"${failed}.first"
                 }
                 n=0
                 traced_maps=()
@@ -493,6 +518,9 @@ if [[ ${#targets[@]} -gt 0 ]]; then
                 for pid in ${active_pids[@]+"${active_pids[@]}"}; do
                     wait "${pid}" || status=1
                 done
+                if [[ "${ENACT_RECORD:-}" == "every" && -s "${trace_run_dir}/failed" ]]; then
+                    record_failed_targets_alone
+                fi
                 [[ -s "${trace_run_dir}/failed" ]] && status=1
                 rm -rf "${trace_run_dir}"
                 if [[ ${#deferred_targets[@]} -gt 0 ]]; then

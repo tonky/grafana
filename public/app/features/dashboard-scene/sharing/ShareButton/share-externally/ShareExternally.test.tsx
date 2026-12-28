@@ -190,7 +190,9 @@ async function buildAndRenderScenario({
 
   render(<drawer.Component model={drawer} />, { store });
 
-  await screen.findByTestId(shareExternallySelector.container);
+  // The first case also loads ShareRenderers and renders it for the first time in here, which can
+  // use up the default 2s on a busy runner.
+  await screen.findByTestId(shareExternallySelector.container, undefined, { timeout: 10_000 });
 
   return drawer.Component;
 }
