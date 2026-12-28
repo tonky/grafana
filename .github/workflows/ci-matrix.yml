@@ -959,7 +959,7 @@ jobs:
         ENACT_PR_RECEIPT_JOB_ID: ${{ job.check_run_id }}
         ENACT_PR_RECEIPT_SCOPE: ${{ matrix.task_id }}
         ENACT_R2_BUCKET: ${{ secrets.R2_BUCKET || env.R2_BUCKET }}
-        ENACT_RECORD: ${{ (steps.plan.outputs.record_mode == 'off') && 'off' || (github.event_name == 'workflow_dispatch' && inputs.warm_reach == 'true' && inputs.control_pin_required != 'true' && github.ref_name == 'enact') && 'every' || (github.event_name == 'push' && github.ref_name == 'enact' || github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository && github.head_ref != 'enact') && 'auto' || 'off' }}
+        ENACT_RECORD: ${{ (steps.plan.outputs.record_mode == 'off') && 'off' || (github.event_name == 'workflow_dispatch' && inputs.warm_reach == 'true' && inputs.control_pin_required != 'true') && 'every' || (github.event_name == 'push' && github.ref_name == 'enact' || github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository && github.head_ref != 'enact') && 'auto' || 'off' }}
         ENACT_RUNNER_ALLOCATION: ${{ steps.plan.outputs.runner_allocation }}
         ENACT_RUNNER_TIER: ${{ steps.plan.outputs.runner_tier }}
         ENACT_SAME_REPO_PR: ${{ github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository && github.head_ref != 'enact' }}
