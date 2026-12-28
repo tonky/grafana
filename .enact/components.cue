@@ -114,17 +114,30 @@ let jestResources = {cpus: 2, memory_mb: 3072}
 let mediumJestResources = {cpus: 2, memory_mb: 2048}
 let smallJestResources = {cpus: 2, memory_mb: 1024}
 
+// What every Jest suite runs through: a change here runs the suites whole.
+let jestHarness = {
+	match: [
+		"jest.config.*", "**/jest.config.js", "**/jest-setup.js", "**/setupFiles*", "**/__mocks__/**",
+		"tsconfig*.json", "packages/**/{package.json,tsconfig*.json}", "public/test/**",
+		"package.json", "pnpm-lock.yaml", "pnpm-workspace.yaml", "patches/**", ".nvmrc",
+		".enact/env/js/**", "helpers/jest*",
+	]
+	action: "full_component"
+}
+
+// A package's Jest suite: recorded reads pick its tests, for its own sources and for those of
+// the packages it imports. A file no rule names, or a suite without recordings, runs it whole.
 let jestScope = {
-	_root:    string
-	_project: *"." | string
+	_root: string
 	out: {
-		fallback:      "none"
-		select_in_job: true
-		tests:         ["\(_root)/**/*.test.{ts,tsx,js,jsx}"]
+		fallback: "all"
+		incidental_reads: ["packages/**/*.test.{ts,tsx}"]
+		tests: ["\(_root)/**/*.test.{ts,tsx,js,jsx}"]
 		rules: [
-			{match: ["\(_root)/{package.json,tsconfig*.json,jest.config.js,jest-setup.js}"], action: "full_component"},
-			{match: ["\(_root)/**/*.{ts,tsx,js,jsx,mjs,cjs,json}"], command: "helpers/jest-related.sh \(_project) \(_root) -- {changed_files}"},
-			{match: ["\(_root)/{project.json,rollup.config.ts,webpack.config.ts,i18next.config.ts}"], action: "ignore"},
+			jestHarness,
+			{match: ["\(_root)/{package.json,tsconfig*.json}"], action: "full_component"},
+			{match: ["**/{project.json,rollup.config.ts,webpack.config.ts,i18next.config.ts}"], action: "ignore"},
+			{match: ["{packages,public}/**/*.{ts,tsx,js,jsx,mjs,cjs,json}"], engine: "reach"},
 			jestIgnore,
 		]
 	}
@@ -169,14 +182,16 @@ let e2eAreas = [
 	},
 ]
 
+// `ignore` beats every other rule of its scope, wherever it stands: leave out what a test may read.
 let jestIgnore = {
 	match: [
 		"**/*.{md,mdx,scss,css,svg,png,jpg,gif}", "public/app/**/*.{html,txt}",
-		"public/{boot,fonts,img,locales,maps,gazetteer,sass}/**", "public/robots.txt",
+		"public/{boot,fonts,img,maps,sass}/**", "public/robots.txt",
 		"{eslint.config.js,eslint-suppressions.json,.prettierrc.js,.prettierignore,stylelint.config.js,knip.config.ts,.madgerc,.levignore.js}",
 	]
 	action: "ignore"
 }
+let buildIgnore = {match: ["public/{locales,gazetteer}/**"], action: "ignore"}
 
 // Root eslint.config.js loads @grafana/eslint-plugin (packages/grafana-eslint-rules, which
 // depends on html-tags) and @grafana/i18n/eslint-plugin (packages/grafana-i18n); including
@@ -751,7 +766,7 @@ pipeline: {
 			jobs: test: {pr_pass_reuse: true, tasks: [{command: "../../helpers/jest.sh . {shard_index} {shard_total} . -- {relative_targets}", timeout: "20m"}]}
 			recorder:     "own_linux"
 			recorded_by:  ["enact-node"]
-			target_scope: (jestScope & {_root: "packages/grafana-test-utils", _project: "packages/grafana-test-utils"}).out
+			target_scope: (jestScope & {_root: "packages/grafana-test-utils"}).out
 		}
 
 		"@grafana/plugin-configs": {
@@ -791,7 +806,7 @@ pipeline: {
 				jobs: test: {pr_pass_reuse: true, tasks: [{command: "../../../../../helpers/jest.sh . {shard_index} {shard_total} . -- {relative_targets}", timeout: "20m"}]}
 				recorder:     "own_linux"
 				recorded_by:  ["enact-node"]
-				target_scope: (jestScope & {_root: "public/app/plugins/datasource/\(p.dir)", _project: "public/app/plugins/datasource/\(p.dir)"}).out
+				target_scope: (jestScope & {_root: "public/app/plugins/datasource/\(p.dir)"}).out
 			}
 		}
 
@@ -867,23 +882,9 @@ pipeline: {
 				exclude: goldenTests
 				rules: [
 					{match: goldenTests, action: "ignore"},
-					{
-						match: [
-							"jest.config.*",
-							"**/setupFiles*",
-							"**/__mocks__/**",
-							"tsconfig*.json",
-							"public/test/**",
-							"public/locales/**",
-							"public/**/*.json",
-							"public/mockServiceWorker.js",
-							"public/{vendor,lib}/**",
-							"package.json",
-							"pnpm-lock.yaml",
-						]
-						action: "full_component"
-					},
-					{match: ["public/**/*.{ts,tsx,js,jsx,mjs,cjs}", "scripts/tests/**/*.{ts,tsx,js,jsx}", "apps/shorturl/plugin/src/**/*.{ts,tsx,js,jsx}"], engine: "reach"},
+					jestHarness,
+					{match: ["public/*.json", "public/{app,dashboards}/**/*.json", "public/mockServiceWorker.js", "public/{vendor,lib}/**"], action: "full_component"},
+					{match: ["packages/**/*.{ts,tsx,js,jsx,mjs,cjs}", "public/**/*.{ts,tsx,js,jsx,mjs,cjs}", "public/{locales,gazetteer}/**/*.{json,geojson}", "scripts/tests/**/*.{ts,tsx,js,jsx}", "apps/shorturl/plugin/src/**/*.{ts,tsx,js,jsx}"], engine: "reach"},
 					jestIgnore,
 				]
 			}
@@ -907,7 +908,7 @@ pipeline: {
 					// all golden tests safely.
 					{match: ["apps/dashboard/**", "public/app/features/dashboard/**", "public/app/features/dashboard-scene/**"], command: "bash -c 'all=($1); shift; for f in \"$@\"; do case \" ${all[*]} \" in *\" $f \"*) printf \"%s\\n\" \"$f\";; *) printf \"%s\\n\" \"${all[@]}\"; exit 0;; esac; done' _ '\(strings.Join(goldenTests, " "))' {changed_files}"},
 					{match: ["helpers/dashboard-golden.sh", ".enact/env/go-js/**"], action: "full_component"},
-					jestIgnore,
+					jestIgnore, buildIgnore,
 				]
 			}
 		}
@@ -968,7 +969,7 @@ pipeline: {
 				// whole (`fallback: "all"`).
 				rules: list.Concat([[
 					{match: ["e2e-playwright/**/*.ts"], engine: "typescript"},
-					jestIgnore,
+					jestIgnore, buildIgnore,
 					// Go and jest tests and stories build into no server or bundle a spec runs against.
 					{match: ["**/*_test.go", "**/*.test.{ts,tsx,js,jsx}", "**/*.stories.{ts,tsx}"], action: "ignore"},
 					// The harness every spec runs under.

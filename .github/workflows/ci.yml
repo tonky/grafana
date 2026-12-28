@@ -121,23 +121,9 @@ env:
     helpers
     kinds
     packages
-    packages/grafana-alerting
-    packages/grafana-api-clients
-    packages/grafana-data
     packages/grafana-data/src/types/featureToggles.gen.ts
-    packages/grafana-e2e-selectors
-    packages/grafana-eslint-rules
-    packages/grafana-flamegraph
-    packages/grafana-i18n
-    packages/grafana-o11y-ds-frontend
-    packages/grafana-openapi
-    packages/grafana-plugin-compat
-    packages/grafana-runtime
     packages/grafana-runtime/src/internal/openFeature
     packages/grafana-schema/src
-    packages/grafana-sql
-    packages/grafana-test-utils
-    packages/grafana-ui
     pkg
     playwright.config.ts
     playwright.storybook.config.ts
@@ -145,9 +131,6 @@ env:
     public/api-enterprise-spec.json
     public/api-merged.json
     public/app/plugins
-    public/app/plugins/datasource/azuremonitor
-    public/app/plugins/datasource/grafana-testdata-datasource
-    public/app/plugins/datasource/graphite
     public/dashboards
     public/emails
     public/img/logo_transparent_400x.png
@@ -1546,36 +1529,47 @@ jobs:
         package.json
         packages/README.md
         packages/get-document
+        packages/grafana-alerting
         packages/grafana-alerting/package.json
         packages/grafana-alerting/rollup.config.ts
         packages/grafana-alerting/src/index.ts
+        packages/grafana-api-clients
         packages/grafana-api-clients/package.json
         packages/grafana-api-clients/rollup.config.ts
         packages/grafana-api-clients/src/clients/rtkq
         packages/grafana-api-clients/src/index.ts
         packages/grafana-api-clients/src/scripts
+        packages/grafana-data
         packages/grafana-data/package.json
         packages/grafana-data/rollup.config.ts
         packages/grafana-data/scripts/generateSchema.ts
         packages/grafana-data/src/index.ts
         packages/grafana-data/src/themes
+        packages/grafana-e2e-selectors
         packages/grafana-e2e-selectors/package.json
         packages/grafana-e2e-selectors/rollup.config.ts
         packages/grafana-e2e-selectors/src/index.ts
+        packages/grafana-eslint-rules
+        packages/grafana-flamegraph
         packages/grafana-flamegraph/package.json
         packages/grafana-flamegraph/rollup.config.ts
         packages/grafana-flamegraph/src/index.ts
+        packages/grafana-i18n
         packages/grafana-i18n/package.json
         packages/grafana-i18n/rollup.config.ts
         packages/grafana-i18n/src/index.ts
+        packages/grafana-o11y-ds-frontend
         packages/grafana-o11y-ds-frontend/package.json
         packages/grafana-o11y-ds-frontend/rollup.config.ts
         packages/grafana-o11y-ds-frontend/src/index.ts
+        packages/grafana-openapi
         packages/grafana-openapi/package.json
         packages/grafana-openapi/rollup.config.ts
         packages/grafana-openapi/src
         packages/grafana-openapi/src/index.ts
+        packages/grafana-plugin-compat
         packages/grafana-plugin-configs
+        packages/grafana-runtime
         packages/grafana-runtime/package.json
         packages/grafana-runtime/rollup.config.ts
         packages/grafana-runtime/src/index.ts
@@ -1583,9 +1577,12 @@ jobs:
         packages/grafana-schema/package.json
         packages/grafana-schema/rollup.config.ts
         packages/grafana-schema/src/index.ts
+        packages/grafana-sql
         packages/grafana-sql/package.json
         packages/grafana-sql/rollup.config.ts
         packages/grafana-sql/src/index.ts
+        packages/grafana-test-utils
+        packages/grafana-ui
         packages/grafana-ui/package.json
         packages/grafana-ui/rollup.config.ts
         packages/grafana-ui/src/index.ts
@@ -1611,6 +1608,9 @@ jobs:
         project.json
         public/app
         public/app/plugins/datasource
+        public/app/plugins/datasource/azuremonitor
+        public/app/plugins/datasource/grafana-testdata-datasource
+        public/app/plugins/datasource/graphite
         public/app/plugins/panel
         public/dashboards/default.json
         public/openapi3.json
