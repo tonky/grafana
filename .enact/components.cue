@@ -942,7 +942,7 @@ pipeline: {
 					resources:        {cpus: 4, memory_mb: 4096}
 					outputs: {
 						paths:   ["e2e-playwright/test-plugins/*/dist", "data/plugins-bundled"]
-						key:     ["package.json", "pnpm-lock.yaml", "pnpm-workspace.yaml", "Makefile", "scripts/download-catalog-plugins.sh", "scripts/catalog-plugins-defaults", "e2e-playwright/test-plugins/**", "helpers/e2e-build-plugins.sh"]
+						key:     ["package.json", "pnpm-lock.yaml", "pnpm-workspace.yaml", "Makefile", "scripts/download-catalog-plugins.sh", "scripts/catalog-plugins-defaults", "e2e-playwright/test-plugins/**", "helpers/e2e-build-plugins.sh", "tsconfig.json", "packages/grafana-plugin-configs/**", "packages/grafana-i18n/**", "packages/grafana-schema/**"]
 						exclude: ["**/*.test.{ts,tsx,js,jsx}", "**/*.stories.{ts,tsx}"]
 					}
 					tasks: [{command: "../helpers/e2e-build-plugins.sh", timeout: "20m"}]
