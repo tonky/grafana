@@ -111,8 +111,9 @@ pipeline: schema.#Pipeline & {
 			repo:       "tonky/grafana"
 			branch:     "enact"
 			// Unified indexed streaming pack cache (Go, pnpm) replacing legacy go_cacheprog*/go_mod_pack.
-			indexed_packs:        true
-			pnpm_max_concurrency: 16
+			indexed_packs: true
+			// Hosted jobs installed from the registry in 11-13 s; restoring the pack took 15 s (one run).
+			indexed_pnpm: false
 			pr: {
 				secrets: {
 					bucket:            "R2_PR_BUCKET"

@@ -537,6 +537,9 @@ package schema
 	// Optional max in-flight range concurrency override for `restore-indexed-pnpm` on
 	// GitHub-hosted runners (`runner.environment == 'github-hosted'`).
 	pnpm_max_concurrency?: int & >0
+	// Whether `indexed_packs` covers the pnpm store; unset follows `indexed_packs`. Set `false`
+	// where a plain registry install is faster than restoring the store.
+	indexed_pnpm?: bool
 }
 
 // Dedicated ephemeral PR-only remote cache bucket configuration (`ci.remote_cache.pr`).

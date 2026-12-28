@@ -119,11 +119,15 @@ let jestHarness = {
 	match: [
 		"jest.config.*", "**/jest.config.js", "**/jest-setup.js", "**/setupFiles*", "**/__mocks__/**",
 		"tsconfig*.json", "packages/**/{package.json,tsconfig*.json}", "public/test/**",
-		"package.json", "pnpm-lock.yaml", "pnpm-workspace.yaml", "patches/**", ".nvmrc",
+		"package.json", "pnpm-workspace.yaml", "patches/**", ".nvmrc",
 		".enact/env/js/**", "helpers/jest*",
 	]
 	action: "full_component"
 }
+
+// A lockfile bump runs the tests whose installed packages or links it changed. One that edits a
+// manifest too runs them whole (`jestHarness`): its scripts and exports are the harness.
+let jestLockfile = {match: ["pnpm-lock.yaml"], engine: "reach"}
 
 // A package's Jest suite: recorded reads pick its tests, for its own sources and for those of
 // the packages it imports. A file no rule names, or a suite without recordings, runs it whole.
@@ -135,6 +139,7 @@ let jestScope = {
 		tests: ["\(_root)/**/*.test.{ts,tsx,js,jsx}"]
 		rules: [
 			jestHarness,
+			jestLockfile,
 			{match: ["\(_root)/{package.json,tsconfig*.json}"], action: "full_component"},
 			{match: ["**/{project.json,rollup.config.ts,webpack.config.ts,i18next.config.ts}"], action: "ignore"},
 			{match: ["{packages,public}/**/*.{ts,tsx,js,jsx,mjs,cjs,json}"], engine: "reach"},
@@ -883,6 +888,7 @@ pipeline: {
 				rules: [
 					{match: goldenTests, action: "ignore"},
 					jestHarness,
+					jestLockfile,
 					{match: ["public/*.json", "public/{app,dashboards}/**/*.json", "public/mockServiceWorker.js", "public/{vendor,lib}/**"], action: "full_component"},
 					{match: ["packages/**/*.{ts,tsx,js,jsx,mjs,cjs}", "public/**/*.{ts,tsx,js,jsx,mjs,cjs}", "public/{locales,gazetteer}/**/*.{json,geojson}", "scripts/tests/**/*.{ts,tsx,js,jsx}", "apps/shorturl/plugin/src/**/*.{ts,tsx,js,jsx}"], engine: "reach"},
 					jestIgnore,
@@ -936,7 +942,7 @@ pipeline: {
 					resources:        {cpus: 4, memory_mb: 4096}
 					outputs: {
 						paths:   ["e2e-playwright/test-plugins/*/dist", "data/plugins-bundled"]
-						key:     ["package.json", "pnpm-lock.yaml", "pnpm-workspace.yaml", "Makefile", "scripts/download-catalog-plugins.sh", "scripts/catalog-plugins-defaults", "e2e-playwright/test-plugins/**", "helpers/e2e-build-plugins.sh"]
+						key:     ["package.json", "pnpm-lock.yaml", "pnpm-workspace.yaml", "Makefile", "scripts/download-catalog-plugins.sh", "scripts/catalog-plugins-defaults", "e2e-playwright/test-plugins/**", "helpers/e2e-build-plugins.sh", "tsconfig.json", "packages/grafana-plugin-configs/**", "packages/grafana-i18n/**", "packages/grafana-schema/**"]
 						exclude: ["**/*.test.{ts,tsx,js,jsx}", "**/*.stories.{ts,tsx}"]
 					}
 					tasks: [{command: "../helpers/e2e-build-plugins.sh", timeout: "20m"}]
