@@ -53,6 +53,9 @@ package schema
 	// some platform. A test file those alone skipped where CI recorded it is then selected as
 	// any other on another platform, not run there on every change. Default: false.
 	literal_skips_everywhere?: bool
+	// Go package directories (exact) whose tests, listed by name, may share a traced run: no
+	// test there may pass on another's leftovers without reading what it reads alone.
+	trace_together?: [...string]
 	resources?:         #ResourceSpec
 	resource_forecast?: #ResourceForecastPolicy
 	// What one shard takes while it records footprints (a coverage build, its linked
