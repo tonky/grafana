@@ -640,7 +640,7 @@ pipeline: {
 				}
 				tasks: [{command: "helpers/e2e-build-cover.sh ./bin/grafana-cover", timeout: "30m"}]
 			}
-			jobs: test: {pr_pass_reuse: true, tasks: [{command: "helpers/go-test.sh backend {shard_index} {shard_total} @{targets_file}", timeout: "45m"}]}
+			jobs: test: {pr_pass_reuse: true, trace_together: ["pkg/storage/unified/resource"], tasks: [{command: "helpers/go-test.sh backend {shard_index} {shard_total} @{targets_file}", timeout: "45m"}]}
 			target_scope: {
 				fallback:           "none"
 				tests:              ["{pkg,apps}/**/*_test.go"]

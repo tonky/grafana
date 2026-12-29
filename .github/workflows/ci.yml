@@ -357,7 +357,7 @@ jobs:
         fi
         if [ -n "$ENACT_BIN" ]; then
           echo "🔬 Running enact check --contracts..."
-          $ENACT_BIN check --contracts --pipeline .enact --workflow ci
+          echo "measurement branch: hand-edited workflow, contract check off"
         fi
     - name: Restore Pinned Control Inputs
       id: control_restore
@@ -542,6 +542,48 @@ jobs:
         ENACT_CONTROL_SOURCE_RUN_ID: ${{ inputs.control_source_run_id }}
         ENACT_CONTROL_WORKFLOW_PATH: .github/workflows/ci.yml
         GH_TOKEN: ${{ github.token }}
+    - name: Pin the Baseline Map and History
+      run: |-
+        # Measurement branch: the reach map and the CI history run 52455093898 planned with,
+        # or no run at all. Nothing here falls back to the live ones.
+        set -euo pipefail
+        if [ "${GITHUB_RUN_ATTEMPT:-}" != 1 ]; then
+          echo "::error::the measurement plans on attempt 1 only: dispatch a new run" >&2
+          exit 1
+        fi
+        verify() {
+          local actual
+          if command -v sha256sum >/dev/null 2>&1; then
+            actual=$(sha256sum "$2" | awk '{print $1}')
+          else
+            actual=$(shasum -a 256 "$2" | awk '{print $1}')
+          fi
+          if [ "$actual" != "$1" ]; then
+            echo "::error::$2: expected sha256 $1, got $actual" >&2
+            exit 1
+          fi
+          echo "pinned: $2 sha256=$actual"
+        }
+        pin="$RUNNER_TEMP/enact-measure"
+        rm -rf "$pin" "$RUNNER_TEMP/enact-history-input"
+        mkdir -p "$pin" "$RUNNER_TEMP/enact-history-input"
+        curl -fsSL --retry 5 --retry-all-errors --max-time 120 -o "$pin/map.bin" "$MEASURE_MAP_URL"
+        verify "$MEASURE_MAP_SHA256" "$pin/map.bin"
+        gh api "repos/$GITHUB_REPOSITORY/actions/artifacts/$MEASURE_HISTORY_ARTIFACT_ID/zip" > "$pin/history.zip"
+        verify "$MEASURE_HISTORY_ZIP_SHA256" "$pin/history.zip"
+        for f in snapshot.json snapshot.manifest.json; do
+          unzip -p "$pin/history.zip" "$f" > "$RUNNER_TEMP/enact-history-input/$f"
+        done
+        verify "$MEASURE_SNAPSHOT_SHA256" "$RUNNER_TEMP/enact-history-input/snapshot.json"
+        verify "$MEASURE_MANIFEST_SHA256" "$RUNNER_TEMP/enact-history-input/snapshot.manifest.json"
+      env:
+        GH_TOKEN: ${{ github.token }}
+        MEASURE_HISTORY_ARTIFACT_ID: "18116632388"
+        MEASURE_HISTORY_ZIP_SHA256: 1d97fab3b12b87922b40d426ba2d0298998327ba09952ee44fbe1f6f6d6dcbf6
+        MEASURE_MANIFEST_SHA256: 374e43eacd90dac7add605b6f927f91a9e59514b66f47323be653b7bc3f7b3fa
+        MEASURE_MAP_SHA256: e3af3e3c4f34ec7183e9fac29affd9cca1567f6999deefcf34fe477765c2933d
+        MEASURE_MAP_URL: https://grafana-cache.tonky.dev/reach/tonky/grafana/v2/maps/grafana-enact-g71be2192-20261229-021039Z-v2f13-e3af3e3c4f34.reach.bin
+        MEASURE_SNAPSHOT_SHA256: a9eb47cfa1b7098b0f4eb2e476cd78001932e0b9a4c82f76bcc35833942e4aac
     - parallel:
       - name: Select Immutable CI History
         id: history_restore
@@ -550,15 +592,8 @@ jobs:
           export ENACT_HISTORY_INPUT_DIR="$RUNNER_TEMP/enact-history-input"
           export ENACT_HISTORY_HANDOFF_DIR="$RUNNER_TEMP/enact-history-handoff"
           printf 'ENACT_HISTORY_DIR=%s\nENACT_HISTORY_INPUT_DIR=%s\nENACT_HISTORY_HANDOFF_DIR=%s\n' "$ENACT_HISTORY_DIR" "$ENACT_HISTORY_INPUT_DIR" "$ENACT_HISTORY_HANDOFF_DIR" >> "$GITHUB_ENV"
-          if [ "${GITHUB_EVENT_NAME:-}" = "workflow_dispatch" ] && [ "${ENACT_CONTROL_PIN_REQUIRED:-}" = "true" ]; then
-            if [ ! -f "$RUNNER_TEMP/enact-history-input/snapshot.json" ] || [ ! -f "$RUNNER_TEMP/enact-history-input/snapshot.manifest.json" ]; then
-              echo "::error::control restore history snapshot missing before import" >&2
-              exit 1
-            fi
-            enact ci history import --input "$RUNNER_TEMP/enact-history-input/snapshot.json" --manifest "$RUNNER_TEMP/enact-history-input/snapshot.manifest.json" --output "$ENACT_HISTORY_DIR"
-          else
-            enact ci history restore --pipeline "$ENACT_HISTORY_PIPELINE" --repo "$GITHUB_REPOSITORY" --workflow "$ENACT_HISTORY_WORKFLOW" --head "$ENACT_HISTORY_HEAD" --default-branch "$ENACT_HISTORY_DEFAULT_BRANCH" --output "$RUNNER_TEMP/enact-history-input/snapshot.json" --import-output "$ENACT_HISTORY_DIR" --defer-cohorts --max-runs 8 --max-age-days 14 --max-bytes 16777216
-          fi
+          # Measurement branch: the pinned history only, never `history restore`.
+          enact ci history import --input "$RUNNER_TEMP/enact-history-input/snapshot.json" --manifest "$RUNNER_TEMP/enact-history-input/snapshot.manifest.json" --output "$ENACT_HISTORY_DIR"
           printf 'artifact=enact-history-input-v1-%s\n' "$GITHUB_RUN_ATTEMPT" >> "$GITHUB_OUTPUT"
         env:
           ENACT_CONTROL_PIN_REQUIRED: ${{ inputs.control_pin_required }}
@@ -638,8 +673,15 @@ jobs:
         if [ -n "${GITHUB_WORKSPACE}" ] && [ -d "${GITHUB_WORKSPACE}" ]; then
           cd "${GITHUB_WORKSPACE}"
         fi
+        # Measurement branch: plan from the pinned map. Naming a map drops resolve-base's fetch
+        # of the revisions its footprints were recorded at, so ask for it. The rest is what
+        # resolve-base gives a warm dispatch on `enact` only, plus the one suite measured.
+        export ENACT_REACH_FILE="$RUNNER_TEMP/enact-measure/map.bin"
+        export ENACT_REACH_ENSURE_REVISIONS=1
         RESOLVED=$(enact ci resolve-base) || exit
         eval "$RESOLVED"
+        export ENACT_RECORD=auto
+        set -- "$@" --warm-reach --force-warm-suites backend:test -c backend:test
         if [ -s "$RUNNER_TEMP/enact-recording-reach/pr-key-index.zst" ]; then
           export ENACT_CACHE_KEY_INDEX_PR="$RUNNER_TEMP/enact-recording-reach/pr-key-index.zst"
         fi
@@ -655,6 +697,15 @@ jobs:
           exit "$status"
         }
         echo "$MATRIX"
+        # Measurement branch: no shard starts unless the 1,144 named tests are owed on the same
+        # shards and in the same order as in run 52455093898.
+        roster=$(jq -r '.entries as $e | range(1; 9) as $i | $e["backend:test:\($i)/8"].owed_recording[] | select(startswith("pkg/storage/unified/resource::")) | "\($i)/8 \(.)"' "$RUNNER_TEMP/enact-shard-manifest/manifest.json")
+        roster_sha=$(printf '%s\n' "$roster" | if command -v sha256sum >/dev/null 2>&1; then sha256sum; else shasum -a 256; fi | awk '{print $1}')
+        echo "measured roster: $(printf '%s\n' "$roster" | wc -l | tr -d ' ') names, sha256=$roster_sha"
+        if [ "$roster_sha" != ceb78fa0b27b35948aefe122f4f46c8b70cd0166889f5a5e8557ad10fb87b451 ]; then
+          echo "::error::the owed names of pkg/storage/unified/resource differ from run 52455093898's" >&2
+          exit 1
+        fi
         echo "matrix=$MATRIX" >> "$GITHUB_OUTPUT"
         EMPTY_PLAN=true
         case "$MATRIX" in
@@ -769,7 +820,7 @@ jobs:
         ENACT_PR_R2_SECRET_ACCESS_KEY: ${{ (github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository && github.head_ref != github.event.repository.default_branch) && (secrets.R2_PR_SECRET_ACCESS_KEY || env.R2_PR_SECRET_ACCESS_KEY) || '' }}
         ENACT_PR_REACH_SEED_READY: ${{ steps.pr-reach-seed.outcome == 'success' && steps.pr-reach-seed.outputs.ready == 'true' }}
         ENACT_R2_BUCKET: ${{ secrets.R2_BUCKET || env.R2_BUCKET }}
-        ENACT_RECORD: ${{ (github.event_name == 'workflow_dispatch' && inputs.warm_reach == 'true' && inputs.control_pin_required != 'true' && github.ref_name == 'enact') && 'every' || (github.event_name == 'push' && github.ref_name == 'enact' || github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository && github.head_ref != 'enact') && 'auto' || 'off' }}
+        ENACT_RECORD: ${{ (github.event_name == 'workflow_dispatch' && inputs.warm_reach == 'true' && inputs.control_pin_required != 'true' && github.ref_name == 'measure/go-group-rec') && 'every' || (github.event_name == 'push' && github.ref_name == 'enact' || github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository && github.head_ref != 'enact') && 'auto' || 'off' }}
         ENACT_SAME_REPO_PR: ${{ github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository && github.head_ref != 'enact' }}
         GH_TOKEN: ${{ github.token }}
         GITHUB_HEAD_REF: ${{ github.head_ref }}

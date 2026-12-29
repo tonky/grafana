@@ -952,14 +952,14 @@ jobs:
         ENACT_PR_RECEIPT_JOB_ID: ${{ job.check_run_id }}
         ENACT_PR_RECEIPT_SCOPE: ${{ matrix.task_id }}
         ENACT_R2_BUCKET: ${{ secrets.R2_BUCKET || env.R2_BUCKET }}
-        ENACT_RECORD: ${{ (steps.plan.outputs.record_mode == 'off') && 'off' || (github.event_name == 'workflow_dispatch' && inputs.warm_reach == 'true' && inputs.control_pin_required != 'true' && github.ref_name == 'enact') && 'every' || (github.event_name == 'push' && github.ref_name == 'enact' || github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository && github.head_ref != 'enact') && 'auto' || 'off' }}
+        ENACT_RECORD: ${{ (steps.plan.outputs.record_mode == 'off') && 'off' || (github.event_name == 'workflow_dispatch' && inputs.warm_reach == 'true' && inputs.control_pin_required != 'true' && github.ref_name == 'measure/go-group-rec') && 'every' || (github.event_name == 'push' && github.ref_name == 'enact' || github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository && github.head_ref != 'enact') && 'auto' || 'off' }}
         ENACT_RUNNER_ALLOCATION: ${{ steps.plan.outputs.runner_allocation }}
         ENACT_RUNNER_TIER: ${{ steps.plan.outputs.runner_tier }}
         ENACT_SAME_REPO_PR: ${{ github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository && github.head_ref != 'enact' }}
         ENACT_SHARD_WEIGHTS: ${{ steps.plan.outputs.shard_weights }}
         ENACT_TOPOLOGY: ${{ steps.plan.outputs.topology }}
     - name: Verify Recording Evidence
-      if: ${{ success() && (github.event_name == 'push' && github.ref_name == 'enact' || github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository && github.head_ref != 'enact' || github.event_name == 'workflow_dispatch' && inputs.warm_reach == 'true' && inputs.control_pin_required != 'true' && github.ref_name == 'enact') && steps.plan.outputs.record_mode != 'off' }}
+      if: ${{ success() && (github.event_name == 'push' && github.ref_name == 'enact' || github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository && github.head_ref != 'enact' || github.event_name == 'workflow_dispatch' && inputs.warm_reach == 'true' && inputs.control_pin_required != 'true' && github.ref_name == 'measure/go-group-rec') && steps.plan.outputs.record_mode != 'off' }}
       run: |-
         set -eu
         scope="${ENACT_RECORDING_SCOPE:-}"
@@ -1023,7 +1023,7 @@ jobs:
         echo "cgroup telemetry: anon=${anon} kernel=${kernel} peak=${peak} max=${limit} events(high=${high:-0},max=${max_ev:-0},oom_kill=${oom:-0}) ${sampled} psi=${psi}"
         fi
     - name: Push Updated Dependencies to the Remote Cache
-      if: success() && env.ENACT_REMOTE_SAVE_EVENT == 'true' && env.ENACT_HAS_SIGNING_KEY == 'true'
+      if: false # measurement branch: no shared writes
       continue-on-error: true
       run: enact ci deps push --signed
       env:
@@ -1055,7 +1055,7 @@ jobs:
           retention-days: "1"
       - name: Upload Recorded Footprints
         id: upload_artifact_1
-        if: ${{ success() && (github.event_name == 'push' && github.ref_name == 'enact' || github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository && github.head_ref != 'enact' || github.event_name == 'workflow_dispatch' && inputs.warm_reach == 'true' && inputs.control_pin_required != 'true' && github.ref_name == 'enact') }}
+        if: ${{ success() && (github.event_name == 'push' && github.ref_name == 'enact' || github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository && github.head_ref != 'enact' || github.event_name == 'workflow_dispatch' && inputs.warm_reach == 'true' && inputs.control_pin_required != 'true' && github.ref_name == 'measure/go-group-rec') }}
         continue-on-error: true
         timeout-minutes: 3
         uses: actions/upload-artifact@v7
@@ -1063,10 +1063,10 @@ jobs:
           if-no-files-found: ignore
           name: enact-footprints-${{ matrix.task_id }}
           path: .enact/state/cache/trace-reach.d/
-          retention-days: "1"
+          retention-days: "7"
       - name: Upload No-Delta Disposition
         id: upload_artifact_2
-        if: ${{ success() && (github.event_name == 'push' && github.ref_name == 'enact' || github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository && github.head_ref != 'enact' || github.event_name == 'workflow_dispatch' && inputs.warm_reach == 'true' && inputs.control_pin_required != 'true' && github.ref_name == 'enact') }}
+        if: ${{ success() && (github.event_name == 'push' && github.ref_name == 'enact' || github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository && github.head_ref != 'enact' || github.event_name == 'workflow_dispatch' && inputs.warm_reach == 'true' && inputs.control_pin_required != 'true' && github.ref_name == 'measure/go-group-rec') }}
         continue-on-error: true
         timeout-minutes: 3
         uses: actions/upload-artifact@v7
@@ -1074,7 +1074,7 @@ jobs:
           if-no-files-found: ignore
           name: enact-no-delta-a${{ github.run_attempt }}-${{ matrix.task_id }}
           path: ${{ runner.temp }}/enact-no-delta.json
-          retention-days: "1"
+          retention-days: "7"
       - name: Upload PR Result Receipts
         id: upload_artifact_3
         if: ${{ success() && github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository && github.head_ref != github.event.repository.default_branch && steps.plan.outputs.record_mode != 'off' }}
@@ -1122,7 +1122,7 @@ jobs:
         if-no-files-found: ignore
         name: enact-footprints-${{ matrix.task_id }}
         path: .enact/state/cache/trace-reach.d/
-        retention-days: "1"
+        retention-days: "7"
     - name: Retry Upload No-Delta Disposition
       if: ${{ always() && !cancelled() && steps.upload_artifact_2.outcome == 'failure' }}
       timeout-minutes: 3
@@ -1132,7 +1132,7 @@ jobs:
         name: enact-no-delta-a${{ github.run_attempt }}-${{ matrix.task_id }}
         overwrite: "true"
         path: ${{ runner.temp }}/enact-no-delta.json
-        retention-days: "1"
+        retention-days: "7"
     - name: Retry Upload PR Result Receipts
       if: ${{ always() && !cancelled() && steps.upload_artifact_3.outcome == 'failure' }}
       continue-on-error: true
