@@ -462,3 +462,5 @@ type mockOrgService struct {
 func (m *mockOrgService) Search(ctx context.Context, query *org.SearchOrgsQuery) ([]*org.OrgDTO, error) {
 	return m.orgs, nil
 }
+
+// Measurement branch: this line makes the recording of this file stale.
