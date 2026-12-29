@@ -275,3 +275,5 @@ func TestIntegrationPermissionEndpoints_ActionSets(t *testing.T) {
 		})
 	})
 }
+
+// Measurement branch: this line makes the recording of this file stale.
