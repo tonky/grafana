@@ -36,7 +36,9 @@ func TestIntegrationProvisioning_MultiOrgUsageStats(t *testing.T) {
 	orgAHelper := helper.WithNamespace(t, defaultNS, helper.Org1.Admin)
 	orgBHelper := helper.WithNamespace(t, orgBNS, helper.OrgB.Admin)
 	defer orgAHelper.Cleanup(t)
+	defer cleanupAllRepos(t, orgAHelper)
 	defer orgBHelper.Cleanup(t)
+	defer cleanupAllRepos(t, orgBHelper)
 
 	// One synced local repo (with a single dashboard) in each org. Distinct
 	// LocalPath dirs keep the two repositories fully isolated on disk.

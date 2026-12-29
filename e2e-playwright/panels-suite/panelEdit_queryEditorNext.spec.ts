@@ -62,7 +62,9 @@ async function switchDatasource(
   // Datasource picker is only rendered for datasource-backed query cards (not expressions).
   const queryACard = page.locator('[data-query-sidebar-card="A"]').first();
   if ((await queryACard.count()) > 0) {
-    await clickSidebarCard(queryACard);
+    // Right after a switch the card has no datasource logo yet, so its first icon is the copy
+    // action, which the card covers: clickSidebarCard would wait there until the test times out.
+    await cardSelectControl(queryACard).press('Enter');
     await expect(cardSelectControl(queryACard)).toHaveAttribute('aria-pressed', 'true');
   }
 

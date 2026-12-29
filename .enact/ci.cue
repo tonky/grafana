@@ -243,6 +243,8 @@ pipeline: schema.#Pipeline & {
 			triggers: {
 				pull_request: branches: ["enact", "opt/components"]
 				warm_branches: ["enact"]
+				// No weekly cron in enact-warm.yml: pushes to `enact` and manual runs only.
+				warm_schedule: false
 			}
 			stages: _stages
 		}
