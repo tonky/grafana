@@ -28,8 +28,8 @@ jobs:
     runs-on: ubuntu-26.04
     timeout-minutes: 30
     env:
-      ENACT_BIN_TAG: v0.1.0-dev.88
-      ENACT_BIN_SHA256: 7ab0ef53671c99d60b65f3c0dc533a03fa2aa8120d1265629f228b4511b278bf
+      ENACT_BIN_TAG: v0.1.0-dev.89
+      ENACT_BIN_SHA256: c62a809bf8dc2bad9b153468307628c1c16f55d3cda08ad543f803aa380a5672
       ENACT_CACHE_PUBLIC_URL: https://grafana-cache.tonky.dev
       LOOKBACK_HOURS: ${{ inputs.lookback_hours || '24' }}
       DISPATCH_FULL_E2E: ${{ github.event_name == 'workflow_dispatch' && (inputs.dispatch_full_e2e && 'true' || 'false') || 'true' }}
