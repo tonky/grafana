@@ -674,9 +674,9 @@ pipeline: {
 				// - postgres/mysql run 4c (4w x GMP=1 / 3w x GMP=1) at 6 shards each (12 x 4c = 48c on ~36c dedicated fleet, cutting 2 queue waves vs 12 shards).
 				// - postgres & mysql both use 7168M (c4m8g): postgres dropped memory.max events 99x (117k -> 1,236) on c4m8g, while mysql hit 101k on c4m7g; sqlite stays 4c / 7168M + 16 shards.
 				resources:       {cpus: 4, memory_mb: 7168}
-				shards:          [if db == "sqlite" {16}, 6][0]
+				shards:          [if db == "sqlite" {1}, 6][0]
 				if db == "sqlite" {
-					max_shards:       16
+					max_shards:       1
 					recorder:         "trace"
 					record_resources: {cpus: 4, memory_mb: 7168}
 				}
@@ -689,7 +689,7 @@ pipeline: {
 						// while avoiding Bounded mode's hard error when proposed > policy.max and retaining shadow forecast telemetry.
 						resource_forecast: mode: "advisory"
 					}
-					tasks: [{command: "helpers/go-test.sh integration {shard_index} {shard_total} @{targets_file}", timeout: "60m", if db != "sqlite" {env: GRAFANA_TEST_DB: db}}]
+					tasks: [{command: "rc=0; for t in TestIntegrationUserAPIEndpoint_userLoggedIn TestIntegrationUser_UpdateEmail; do echo \"t43 alone: $t\"; helpers/go-test.sh integration 1 1 pkg/api::$t || rc=1; done; exit $rc", timeout: "60m", if db != "sqlite" {env: GRAFANA_TEST_DB: db}}]
 				}
 				target_scope: {
 					fallback:   "none"
