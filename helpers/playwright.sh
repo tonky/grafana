@@ -283,7 +283,18 @@ if check_direct_playwright; then
 fi
 log_phase install_check done "prepared=${ENACT_PREPARED:-none} modules_yaml=${modules_yaml} mode=${playwright_mode} reason=${playwright_reason}"
 
+# ENACT_PLAYWRIGHT_SPECS tells helpers/playwright-enact.config.ts which specs this one
+# invocation was given: Playwright does not filter the projects it adds as dependencies, so
+# the config has to. An environment variable, because Playwright's workers load the config
+# again without the command line.
 run_playwright_cmd() {
+    local arg specs=""
+    for arg in "$@"; do
+        if [[ "${arg}" == e2e-playwright/* ]]; then
+            specs+="${arg}"$'\n'
+        fi
+    done
+    local -x ENACT_PLAYWRIGHT_SPECS="${specs}"
     if [[ "${playwright_mode}" == "direct" ]]; then
         # Use the staged root Playwright binary directly so pnpm never triggers a
         # redundant workspace install when node_modules is already linked.

@@ -1,3 +1,4 @@
+import fs from 'fs';
 import path from 'path';
 
 import baseDefaultConfig from '../playwright.config';
@@ -58,6 +59,53 @@ const resolvedProjects = baseDefaultConfig.projects?.map((project) => {
   };
 });
 
+// Dependencies that only keep two projects from changing the same plugin at the same time.
+// Playwright runs a dependency project whole, whatever specs it was given, so a shard with
+// only the dependent spec would repeat tests assigned to other shards. Each shard has its own
+// grafana-server, and these specs restore the plugin after each test and need nothing from the
+// project they wait for. Set-up dependencies (`authenticate`, `createUserAndAuthenticate`,
+// `dashboard-cujs-setup`) must never be listed here.
+const orderingOnlyDependencies: Record<string, string> = {
+  'grafana-e2etest-app-mt': 'grafana-e2etest-app',
+  'plugin-catalog-mt': 'plugin-catalog',
+};
+
+// The specs of this invocation (helpers/playwright.sh), as absolute paths. Empty when it was
+// given none, or anything but spec files: Playwright then runs the projects as upstream does.
+function requestedSpecs(): string[] {
+  const specs = (process.env.ENACT_PLAYWRIGHT_SPECS ?? '')
+    .split('\n')
+    .filter(Boolean)
+    .map((spec) => path.resolve(rootDir, spec.replace(/(:\d+){1,2}$/, '')));
+  return specs.every((spec) => fs.statSync(spec, { throwIfNoEntry: false })?.isFile()) ? specs : [];
+}
+
+// Without a requested spec in the dependency, drop the dependency. With one, keep the order and
+// limit the dependency to the requested specs.
+function limitOrderingDependencies(projects: typeof resolvedProjects): typeof resolvedProjects {
+  const specs = requestedSpecs();
+  if (!projects || specs.length === 0) {
+    return projects;
+  }
+  const isIn = (spec: string, dir: string | undefined) => dir !== undefined && spec.startsWith(dir + path.sep);
+  const limited = projects.map((project) => ({ ...project }));
+  for (const [dependentName, dependencyName] of Object.entries(orderingOnlyDependencies)) {
+    const dependent = limited.find((project) => project.name === dependentName);
+    const dependency = limited.find((project) => project.name === dependencyName);
+    if (!dependent?.dependencies?.includes(dependencyName) || !dependency) {
+      continue;
+    }
+    // The dependent's directory lies inside the dependency's.
+    const inDependency = specs.filter((spec) => isIn(spec, dependency.testDir) && !isIn(spec, dependent.testDir));
+    if (inDependency.length > 0) {
+      dependency.testMatch = inDependency;
+    } else {
+      dependent.dependencies = dependent.dependencies.filter((name) => name !== dependencyName);
+    }
+  }
+  return limited;
+}
+
 export default {
   ...baseDefaultConfig,
   // Upstream traces every test (`retain-on-failure`) and throws the traces of passing ones
@@ -66,5 +114,5 @@ export default {
   use: { ...baseDefaultConfig.use, trace: 'on-first-retry' as const },
   testDir: resolveFromRoot(baseDefaultConfig.testDir),
   reporter: resolvedReporters,
-  projects: resolvedProjects,
+  projects: limitOrderingDependencies(resolvedProjects),
 };
