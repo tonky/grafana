@@ -926,6 +926,10 @@ jobs:
         ENACT_PR_R2_SECRET_ACCESS_KEY: ${{ (github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository && github.head_ref != github.event.repository.default_branch) && (secrets.R2_PR_SECRET_ACCESS_KEY || env.R2_PR_SECRET_ACCESS_KEY) || '' }}
         ENACT_R2_BUCKET: ${{ secrets.R2_BUCKET || env.R2_BUCKET }}
         ENACT_R2_PUBLIC_URL: https://grafana-cache.tonky.dev
+    - name: SCOPED84 identity
+      run: |
+        h() { sha256sum "$1" 2>/dev/null | cut -d' ' -f1 | grep . || echo none; }
+        echo "SCOPED84 identity run=$GITHUB_RUN_ID attempt=$GITHUB_RUN_ATTEMPT task=${{ matrix.task_id }} commit=$(git rev-parse HEAD) arch=$(uname -m) enact=$(h "$(command -v enact)") loader=$(h "${ENACT_EBPF_LOADER:-/usr/local/libexec/enact-ebpf-loader}") memtotal=$(awk '/^MemTotal:/ {print $2}' /proc/meminfo) runner=$RUNNER_NAME"
     - name: Execute Component Task
       run: bash -eo pipefail "$ENACT_MATRIX_COMMAND_FILE"
       env:

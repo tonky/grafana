@@ -394,7 +394,7 @@ jobs:
         ENACT_OUTPUTS_PATHS: ${{ steps.plan.outputs.output_paths }}
     - name: Look Up Built Outputs in the Remote Cache
       id: outputs-remote-lookup
-      if: ${{ steps.outputs-host-lookup.outputs.cache-hit != 'true' }}
+      if: ${{ false }}
       continue-on-error: true
       run: enact ci host-outputs remote-lookup
       env:
