@@ -1,7 +1,10 @@
+import { OpenFeatureProvider } from '@openfeature/react-sdk';
 import { cleanup, render, screen } from '@testing-library/react';
 
 import { selectors } from '@grafana/e2e-selectors';
 import { config } from '@grafana/runtime';
+import { FlagKeys } from '@grafana/runtime/internal';
+import { getTestFeatureFlagClient, setTestFlags } from '@grafana/test-utils/unstable';
 import { type PublicDashboard } from 'app/features/dashboard/components/ShareModal/SharePublicDashboard/SharePublicDashboardUtils';
 
 import { DashboardScene } from '../../DashboardScene';
@@ -29,7 +32,11 @@ function renderBadge({
   mockUseGetPublicDashboardQuery.mockReturnValue({ data: publicDashboard, isError: false });
 
   const dashboard = new DashboardScene({ uid, title: 'hello', meta: { publicDashboardEnabled } });
-  const badgeTree = () => <PublicDashboardBadge dashboard={dashboard} />;
+  const badgeTree = () => (
+    <OpenFeatureProvider client={getTestFeatureFlagClient()}>
+      <PublicDashboardBadge dashboard={dashboard} />
+    </OpenFeatureProvider>
+  );
 
   const { rerender } = render(badgeTree());
   return { rerender: () => rerender(badgeTree()) };
@@ -55,6 +62,7 @@ describe('PublicDashboardBadge', () => {
   afterEach(() => {
     cleanup();
     mockUseGetPublicDashboardQuery.mockReset();
+    setTestFlags({});
   });
 
   it('renders nothing when public dashboards are disabled', () => {
@@ -71,8 +79,51 @@ describe('PublicDashboardBadge', () => {
     expect(badge()).not.toBeInTheDocument();
   });
 
+  // relies on access.isPublic, and the API is consulted only when the field is absent.
+  describe('with dashboards.publicDashboardBadgeFromApi disabled', () => {
+    it('shows the badge from access.isPublic', () => {
+      renderBadge({ publicDashboardEnabled: true });
+
+      expect(badge()).toBeInTheDocument();
+    });
+
+    it('hides the badge from access.isPublic without asking the API', () => {
+      renderBadge({ publicDashboardEnabled: false, publicDashboard: PUBLIC_DASHBOARD });
+
+      expect(badge()).not.toBeInTheDocument();
+      expect(querySkipped()).toBe(true);
+    });
+
+    it('falls back to the API when access.isPublic is absent', () => {
+      renderBadge({ publicDashboardEnabled: undefined, publicDashboard: PUBLIC_DASHBOARD });
+
+      expect(badge()).toBeInTheDocument();
+      expect(querySkipped()).toBe(false);
+    });
+
+    it('hides the badge when access.isPublic is absent and the API has no public dashboard', () => {
+      renderBadge({ publicDashboardEnabled: undefined });
+
+      expect(badge()).not.toBeInTheDocument();
+    });
+
+    it('stops showing the badge when access.isPublic is absent and the latest lookup fails', () => {
+      const { rerender } = renderBadge({ publicDashboardEnabled: undefined, publicDashboard: PUBLIC_DASHBOARD });
+      expect(badge()).toBeInTheDocument();
+
+      mockUseGetPublicDashboardQuery.mockReturnValue({ data: PUBLIC_DASHBOARD, isError: true });
+      rerender();
+
+      expect(badge()).not.toBeInTheDocument();
+    });
+  });
+
   // The public dashboard API is the source of truth, so it decouples the access.isPublic field.
-  describe('badge from the public dashboard API', () => {
+  describe('with dashboards.publicDashboardBadgeFromApi enabled', () => {
+    beforeEach(() => {
+      setTestFlags({ [FlagKeys.DashboardsPublicDashboardBadgeFromApi]: true });
+    });
+
     it('shows the badge for a public dashboard the API reports even though access.isPublic is false', () => {
       renderBadge({ publicDashboardEnabled: false, publicDashboard: PUBLIC_DASHBOARD });
 
@@ -104,7 +155,7 @@ describe('PublicDashboardBadge', () => {
     it('never skips the query', () => {
       renderBadge({ publicDashboardEnabled: false });
 
-      expect(querySkipped()).toBeFalsy();
+      expect(querySkipped()).toBe(false);
     });
   });
 });
