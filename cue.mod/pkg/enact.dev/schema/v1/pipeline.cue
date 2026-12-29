@@ -419,6 +419,10 @@ package schema
 	// builds (`bin/`). Set, one `binaries` job fetches them first.
 	binaries?: #CiBinaries
 
+	// Opt-in smoke selection budget for pull_request runs. Absent (the default),
+	// enact performs full selection with zero change to behavior or emitted workflows.
+	smoke_budget?: #SmokeBudgetConfig
+
 	// Execution and fleet optimization scheduler settings
 	scheduler?: #SchedulerSettings
 
@@ -448,6 +452,24 @@ package schema
 		untraced_tests: int & >=0 | *100
 		wall_minutes:   int & >0 | *30
 	}
+}
+
+// Opt-in smoke selection budget for pull_request runs. Absent (the default),
+// enact performs full selection with zero change to behavior or emitted workflows.
+#SmokeBudgetConfig: {
+	max_total_suites?:       int & >0 | *10
+	suite_budget_sec?:       number & >0 | *150
+	max_targets_per_suite?:  int & >0 | *500
+	pinned_core_suites?:     [...string & !=""]
+	bypass_path_segments?:   [...string & !=""]
+	bypass_path_prefixes?:   [...string & !=""]
+	bypass_basenames?:       [...string & !=""]
+	bypass_owner_threshold?: int & >0
+	full_run_label?:         string & !=""
+	// The Python test suites a smoke run may cap (`<component>` or `<component>:test`).
+	// Nothing infers them from a suite's command: an unlisted suite is never capped, and
+	// an entry naming no component's `test` job is refused.
+	python_suites: [string & !="", ...string & !=""]
 }
 
 // An opt-in remote cache: enve closures (pulled on a miss, pushed on save events), task
