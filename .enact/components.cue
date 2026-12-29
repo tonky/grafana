@@ -635,12 +635,12 @@ pipeline: {
 				resources:   {cpus: 4, memory_mb: 6144}
 				outputs: {
 					paths:   ["bin/grafana-cover"]
-					key:     ["go.mod", "go.sum", "go.work", "go.work.sum", "Makefile", "embed.go", "apps/**", "cue.mod/**", "kinds/**", "pkg/**", "public/app/plugins/gen.go", "public/app/plugins/**/plugin.json", "helpers/e2e-build-cover.sh"]
+					key:     ["go.mod", "go.sum", "go.work", "go.work.sum", "Makefile", "embed.go", "apps/**", "cue.mod/module.cue", "kinds/**", "pkg/**", "public/app/plugins/gen.go", "public/app/plugins/**/plugin.json", "helpers/e2e-build-cover.sh"]
 					exclude: ["**/*_test.go"]
 				}
 				tasks: [{command: "helpers/e2e-build-cover.sh ./bin/grafana-cover", timeout: "30m"}]
 			}
-			jobs: test: {pr_pass_reuse: true, tasks: [{command: "helpers/go-test.sh backend {shard_index} {shard_total} @{targets_file}", timeout: "45m"}]}
+			jobs: test: {pr_pass_reuse: true, trace_together: ["pkg/storage/unified/resource"], tasks: [{command: "helpers/go-test.sh backend {shard_index} {shard_total} @{targets_file}", timeout: "45m"}]}
 			target_scope: {
 				fallback:           "none"
 				tests:              ["{pkg,apps}/**/*_test.go"]
@@ -949,7 +949,7 @@ pipeline: {
 					}
 					tasks: [{command: "../helpers/e2e-build-plugins.sh", timeout: "20m"}]
 				}
-				test: {technology: "typescript", worker: "github", needs: ["backend:build-cover", "frontend:build", "build-catalog-plugins"], pr_pass_reuse: true, tasks: [{command: "../helpers/playwright.sh {shard_index} {shard_total} {relative_targets}", env: {ENACT_E2E_COVER_RECORD: "1"}, timeout: "45m"}]}
+				test: {technology: "typescript", worker: "github", needs: ["backend:build-cover", "frontend:build", "build-catalog-plugins"], pr_pass_reuse: true, tasks: [{command: "../helpers/playwright.sh {shard_index} {shard_total} {relative_targets}", timeout: "45m"}]}
 			}
 			workspace_scope: {
 				include:              ["e2e-playwright", "playwright.config.ts", "playwright.storybook.config.ts", "conf", "devenv", "emails", "public", "packages", "scripts", "pkg", "apps", "kinds", "embed.go", "Makefile", "go.mod", "go.sum", "go.work", "go.work.sum"]
@@ -986,10 +986,9 @@ pipeline: {
 					// The harness every spec runs under.
 					{match: ["playwright.config.ts", "helpers/playwright.sh", "helpers/playwright-enact.config.ts", "helpers/e2e-build.sh", "helpers/e2e-build-plugins.sh", "helpers/e2e-cover-select.sh", "e2e-playwright/fixtures/**"], action: "full_component"},
 				], [for area in e2eAreas {(e2eSuites & area).out}], [
-					// Fail-closed active E2E Go-coverage selector (`enact ci e2e-cover evaluate`).
-					// Honors ENACT_E2E_GO_TIA_DISABLE kill switch, spine globs, and fails closed
-					// to full_component when the promoted coverage map is missing or stale.
-					{match: ["pkg/**/*.go", "apps/**/*.go"], command: "helpers/e2e-cover-select.sh {changed_files}"},
+					// Non-test Go changes run the whole browser suite (`e2e-cover` Go-coverage
+					// selection dropped: only 8/25 prunable Go commits stayed inside function bodies).
+					{match: ["pkg/**/*.go", "apps/**/*.go"], action: "full_component"},
 				]])
 			}
 		}

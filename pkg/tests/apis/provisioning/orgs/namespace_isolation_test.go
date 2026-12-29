@@ -34,9 +34,12 @@ func TestIntegration_CrossNamespaceIsolation_FolderSync(t *testing.T) {
 	orgAHelper := helper.WithNamespace(t, helper.Namespacer(helper.Org1.OrgID), helper.Org1.Admin)
 	orgBHelper := helper.WithNamespace(t, helper.Namespacer(helper.OrgB.OrgID), helper.OrgB.Admin)
 
-	// Clean up resources after test
+	// Clean up resources after test. Register generic Cleanup before the wait
+	// so LIFO runs it even if waiting for repository deletion fails.
 	defer orgAHelper.Cleanup(t)
+	defer cleanupAllRepos(t, orgAHelper)
 	defer orgBHelper.Cleanup(t)
+	defer cleanupAllRepos(t, orgBHelper)
 
 	const (
 		orgARepoName = "orga-folder-repo"
