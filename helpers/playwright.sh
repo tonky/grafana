@@ -41,6 +41,18 @@ for arg in "$@"; do
     esac
 done
 
+# Measurement branch only: the one spec ten times, each in a Playwright run and on a server
+# of its own (as in a normal shard), no retries, no coverage phase.
+i42_spec="e2e-playwright/panels-suite/panelEdit_queryEditorNext.spec.ts"
+if [[ "${#targets[@]}" -ne 1 || "${targets[0]}" != "${i42_spec}" ]]; then
+    echo "playwright.sh: measurement branch: unexpected targets: ${targets[*]:-none}" >&2
+    exit 2
+fi
+targets=()
+for _ in 1 2 3 4 5 6 7 8 9 10; do targets+=("${i42_spec}"); done
+GRAFANA_E2E_BATCH_SIZE=1
+ENACT_E2E_COVER_RECORD=0
+
 all_unauthenticated=0
 if [[ ${#targets[@]} -gt 0 ]]; then
     all_unauthenticated=1
@@ -624,7 +636,8 @@ fi
 base_args=(
     test
     --grep-invert @cloud-plugins
-    --reporter=list
+    --reporter=list,helpers/i42-reporter.cjs
+    --retries=0
 )
 if [[ -f helpers/playwright-enact.config.ts ]]; then
     base_args+=(--config helpers/playwright-enact.config.ts)
