@@ -54,7 +54,9 @@ package schema
 	// any other on another platform, not run there on every change. Default: false.
 	literal_skips_everywhere?: bool
 	// Go package directories (exact) whose tests, listed by name, may share a traced run: no
-	// test there may pass on another's leftovers without reading what it reads alone.
+	// test there may pass on another's leftovers without reading what it reads alone. Each
+	// job taking this one's footprints (`footprints_from`) must declare a package too, or it
+	// has no effect; one taken out is recorded again.
 	trace_together?: [...string]
 	resources?:         #ResourceSpec
 	resource_forecast?: #ResourceForecastPolicy
@@ -225,6 +227,9 @@ package schema
 	workflow_dispatch?: bool | *true
 	// Explicit protected branches for `enact-warm.yml` push/dispatch/cache-save guards.
 	warm_branches?: [...string]
+	// `false` leaves every cron out of `enact-warm.yml` (the weekly refresh, the R2 writers'
+	// daily tick, `seed.schedule` of caches with a `seed.command`); push and dispatch stay.
+	warm_schedule?: bool | *true
 }
 
 // Worker / Runner pool definition in CI
