@@ -4,3 +4,5 @@
 /bin/ @tonky
 /enve.cue @tonky
 /enve.lock @tonky
+# pkg/tests/compat checks that its own folder has an entry here.
+/pkg/tests/compat/ @tonky
