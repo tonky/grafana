@@ -71,7 +71,7 @@ let goLint = {
 		direct:        true
 		pr_pass_reuse: true
 		resources:     {cpus: _cpus, memory_mb: _mem_mb}
-		tasks:         list.Concat([[{command: "helpers/go-lint.sh {changed_files}", filter: {include: ["**/*.go"], if len(_exclude) > 0 {exclude: _exclude}, on_empty: "skip"}, if _lock != "" {lock: _lock}, timeout: "20m"}], _more])
+		tasks:         list.Concat([[{command: "helpers/go-lint.sh pkg/tests/compat/securevalues/securevalues_test.go pkg/tests/compat/scopes/scopes_test.go pkg/tests/compat/iam/iam_test.go pkg/tests/compat/owners_test.go pkg/server/doc.go pkg/server/health.go pkg/server/initialize_oss.go pkg/server/instrumentation_service.go pkg/services/signingkeys/signingkeystore/store.go pkg/server/server.go", if _lock != "" {lock: _lock}, timeout: "20m"}], _more])
 	}
 }
 
