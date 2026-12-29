@@ -44,6 +44,22 @@ if [[ "${config_verify}" -eq 0 ]]; then
 
     # shellcheck disable=SC2207
     dirs=($(for f in "${files[@]}"; do echo "./$(dirname "${f}")"; done | sort -u))
+
+    # golangci-lint fails on a named package whose every Go file a build constraint leaves
+    # out (`//go:build enterprise`); upstream's `./...` passes over it, and so does this.
+    excluded="$(cd -P . && go list -e -f '{{if and .IgnoredGoFiles (not (or .GoFiles .CgoFiles .TestGoFiles .XTestGoFiles))}}{{.Dir}}{{end}}' "${dirs[@]}")"
+    if [[ -n "${excluded}" ]]; then
+        kept=()
+        for dir in "${dirs[@]}"; do
+            if grep -qxF "$(cd "${dir}" && pwd -P)" <<<"${excluded}"; then
+                echo "⏭️  ${dir}: build constraints exclude every Go file"
+            else
+                kept+=("${dir}")
+            fi
+        done
+        [[ ${#kept[@]} -gt 0 ]] || { echo "No Go package to lint"; exit 0; }
+        dirs=("${kept[@]}")
+    fi
 fi
 
 tool=github.com/golangci/golangci-lint/v2/cmd/golangci-lint
