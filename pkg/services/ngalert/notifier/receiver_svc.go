@@ -16,6 +16,7 @@ import (
 
 	"github.com/grafana/grafana/pkg/apimachinery/errutil"
 	"github.com/grafana/grafana/pkg/apimachinery/identity"
+	"github.com/grafana/grafana/pkg/apimachinery/utils"
 	"github.com/grafana/grafana/pkg/infra/log"
 	"github.com/grafana/grafana/pkg/infra/tracing"
 	ac "github.com/grafana/grafana/pkg/services/accesscontrol"
@@ -26,6 +27,7 @@ import (
 	"github.com/grafana/grafana/pkg/services/ngalert/provisioning/validation"
 	rulestore "github.com/grafana/grafana/pkg/services/ngalert/store/rules"
 	"github.com/grafana/grafana/pkg/services/secrets"
+	"github.com/grafana/grafana/pkg/util"
 )
 
 // ReceiverService is the service for managing alertmanager receivers.
@@ -109,6 +111,8 @@ type provisoningStore interface {
 	GetProvenances(ctx context.Context, org int64, resourceType string) (map[string]models.Provenance, error)
 	SetProvenance(ctx context.Context, o models.Provisionable, org int64, p models.Provenance) error
 	DeleteProvenance(ctx context.Context, o models.Provisionable, org int64) error
+	GetAllManagerProperties(ctx context.Context, org int64, resourceType string) (map[string]utils.ManagerProperties, error)
+	SetManagerProperties(ctx context.Context, o models.Provisionable, org int64, m utils.ManagerProperties) error
 }
 
 type transactionManager interface {
@@ -328,7 +332,7 @@ func (rs *ReceiverService) DeleteReceiver(ctx context.Context, uid string, calle
 		logger.Debug("Ignoring optimistic concurrency check because version was not provided", "operation", "delete")
 	}
 
-	if err := rs.provenanceValidator(ctx, existing.Provenance, callerProvenance); err != nil {
+	if err := rs.provenanceValidator(ctx, existing.Provenance(), callerProvenance); err != nil {
 		return err
 	}
 
@@ -376,7 +380,7 @@ func (rs *ReceiverService) CreateReceiver(ctx context.Context, r *models.Receive
 	if r.Origin != models.ResourceOriginGrafana {
 		return nil, makeErrReceiverOrigin(r, "create")
 	}
-	if err := rs.provenanceValidator(ctx, models.ProvenanceNone, r.Provenance); err != nil {
+	if err := rs.provenanceValidator(ctx, models.ProvenanceNone, r.Provenance()); err != nil {
 		return nil, err
 	}
 	if err := rs.checkAllowedIntegrations(r); err != nil {
@@ -391,6 +395,11 @@ func (rs *ReceiverService) CreateReceiver(ctx context.Context, r *models.Receive
 	}
 
 	span.AddEvent("Loaded Alertmanager configuration", trace.WithAttributes(attribute.String("concurrency_token", revision.ConcurrencyToken)))
+
+	// Check for a name collision, now that UID no longer doubles as a name check. This check is also performed later but this is more explicit and allows an early exit.
+	if _, exists := revision.GetReceiversNames()[r.Name]; exists {
+		return nil, models.ErrReceiverExists.Errorf("")
+	}
 
 	createdReceiver := r.Clone()
 	for _, integration := range createdReceiver.Integrations {
@@ -408,8 +417,16 @@ func (rs *ReceiverService) CreateReceiver(ctx context.Context, r *models.Receive
 		return nil, models.ErrReceiverInvalid(err)
 	}
 
-	// Generate UID from name.
-	createdReceiver.UID = string(v1.ReceiverUID(createdReceiver.Name))
+	// A brand new receiver gets its own independent UID; it has no existing identity to preserve.
+	// A caller may supply its own (validated below); otherwise one is generated. Either way, the
+	// occupancy check in revision.CreateReceiver guards against reusing a UID that's already taken.
+	if createdReceiver.UID != "" {
+		if err := v1.ValidateReceiverUID(createdReceiver.UID); err != nil {
+			return nil, models.ErrReceiverInvalid(err)
+		}
+	} else {
+		createdReceiver.UID = util.GenerateShortUID()
+	}
 
 	result, err = revision.CreateReceiver(&createdReceiver)
 	if err != nil {
@@ -422,7 +439,7 @@ func (rs *ReceiverService) CreateReceiver(ctx context.Context, r *models.Receive
 			return err
 		}
 		rs.resourcePermissions.SetDefaultPermissions(ctx, orgID, user, createdReceiver.GetUID())
-		return rs.setReceiverProvenance(ctx, orgID, &createdReceiver)
+		return rs.setReceiverManager(ctx, orgID, &createdReceiver)
 	})
 	if err != nil {
 		return nil, err
@@ -499,7 +516,7 @@ func (rs *ReceiverService) UpdateReceiver(ctx context.Context, r *models.Receive
 		return nil, err
 	}
 
-	if err := rs.provenanceValidator(ctx, existing.Provenance, r.Provenance); err != nil {
+	if err := rs.provenanceValidator(ctx, existing.Provenance(), r.Provenance()); err != nil {
 		return nil, err
 	}
 
@@ -549,19 +566,8 @@ func (rs *ReceiverService) UpdateReceiver(ctx context.Context, r *models.Receive
 	err = rs.xact.InTransaction(ctx, func(ctx context.Context) error {
 		// If the name of the receiver changed, we must update references to it in both routes and notification settings.
 		if existing.Name != r.Name {
-			err := rs.RenameReceiverInDependentResources(ctx, orgID, revision, existing.Name, r.Name, r.Provenance)
+			err := rs.RenameReceiverInDependentResources(ctx, orgID, revision, existing.Name, r.Name, r.Provenance())
 			if err != nil {
-				return err
-			}
-			// Update receiver permissions
-			permissionsUpdated, err := rs.resourcePermissions.CopyPermissions(ctx, orgID, user, existing.UID, result.UID)
-			if err != nil {
-				return err
-			}
-			if permissionsUpdated > 0 {
-				logger.Info("Moved custom receiver permissions", "oldName", existing.Name, "count", permissionsUpdated)
-			}
-			if err := rs.resourcePermissions.DeleteResourcePermissions(ctx, orgID, existing.UID); err != nil {
 				return err
 			}
 		}
@@ -574,7 +580,7 @@ func (rs *ReceiverService) UpdateReceiver(ctx context.Context, r *models.Receive
 			return err
 		}
 
-		return rs.setReceiverProvenance(ctx, orgID, &updatedReceiver)
+		return rs.setReceiverManager(ctx, orgID, &updatedReceiver)
 	})
 	if err != nil {
 		return nil, err
@@ -773,10 +779,11 @@ func removedIntegrations(old, new *models.Receiver) []*models.Integration {
 	return removed
 }
 
-func (rs *ReceiverService) setReceiverProvenance(ctx context.Context, orgID int64, receiver *models.Receiver) error {
-	// Add provenance for all integrations in the receiver.
+// setReceiverManager persists the receiver's manager on every one of its integrations, since
+// provenance is tracked per integration.
+func (rs *ReceiverService) setReceiverManager(ctx context.Context, orgID int64, receiver *models.Receiver) error {
 	for _, integration := range receiver.Integrations {
-		if err := rs.provisioningStore.SetProvenance(ctx, integration, orgID, receiver.Provenance); err != nil { // TODO: Should we set ProvenanceNone?
+		if err := rs.provisioningStore.SetManagerProperties(ctx, integration, orgID, receiver.Manager); err != nil {
 			return err
 		}
 	}
@@ -798,12 +805,12 @@ func (rs *ReceiverService) assignProvenance(ctx context.Context, orgID int64, re
 		return nil
 	}
 
-	provenances, err := rs.provisioningStore.GetProvenances(ctx, orgID, (&models.Integration{}).ResourceType())
+	managers, err := rs.provisioningStore.GetAllManagerProperties(ctx, orgID, (&models.Integration{}).ResourceType())
 	if err != nil {
 		return err
 	}
 
-	rev.AssignReceiverProvenances(provenances)
+	rev.AssignReceiverManagers(managers)
 	return nil
 }
 

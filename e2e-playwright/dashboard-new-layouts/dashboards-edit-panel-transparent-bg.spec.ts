@@ -1,11 +1,4 @@
-import { test, expect } from './fixtures';
-
-test.use({
-  featureToggles: {
-    dashboardNewLayouts: true,
-    dashboardUndoRedo: true,
-  },
-});
+import { expect, test } from './fixtures';
 
 test.describe(
   'Dashboard',
@@ -24,7 +17,7 @@ test.describe(
       const initialBackground = await panelContainer.evaluate((el) => getComputedStyle(el).background);
       expect(initialBackground).not.toMatch(/rgba\(0, 0, 0, 0\)/);
 
-      await panels.selectByTitle(panelTitle);
+      await panels.editActions(panelTitle).openSettings();
       await sidebar.panelOptions.toggleTransparentBackground();
 
       const transparentBackground = await panelContainer.evaluate((el) => getComputedStyle(el).background);

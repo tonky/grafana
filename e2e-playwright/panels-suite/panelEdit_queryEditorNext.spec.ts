@@ -14,6 +14,13 @@ test.use({
   },
 });
 
+// These flows exercise the single-card view, which users now only get after leaving stacked view.
+test.beforeEach(async ({ page }) => {
+  await page.addInitScript(() => {
+    localStorage.setItem('grafana.dashboard.query-editor-next.stacked-view', 'false');
+  });
+});
+
 const DASHBOARD_UID = '5SdHCadmz';
 const PANEL_ID = '3';
 
@@ -41,6 +48,11 @@ function clickSidebarCard(card: Locator, options?: { delay?: number }) {
   return card.locator('img, svg').first().click(options);
 }
 
+// Selected state lives on the card's select control, not the card container that also holds the actions.
+function cardSelectControl(card: Locator) {
+  return card.locator('[role="button"][aria-pressed]');
+}
+
 async function switchDatasource(
   dashboardPage: DashboardPage,
   page: Page,
@@ -51,7 +63,7 @@ async function switchDatasource(
   const queryACard = page.locator('[data-query-sidebar-card="A"]').first();
   if ((await queryACard.count()) > 0) {
     await clickSidebarCard(queryACard);
-    await expect(queryACard).toHaveAttribute('aria-pressed', 'true');
+    await expect(cardSelectControl(queryACard)).toHaveAttribute('aria-pressed', 'true');
   }
 
   const dataSourceInput = dashboardPage.getByGrafanaSelector(selectors.components.DataSourcePicker.inputV2);
@@ -71,6 +83,57 @@ async function ensureTestDataDatasource(dashboardPage: DashboardPage, page: Page
   await expect(testDataScenarioSelect.first()).toBeVisible();
   return testDataScenarioSelect;
 }
+
+test.describe('Query Editor Next: Accessibility', { tag: ['@panels', '@queryEditorNext', '@a11y'] }, () => {
+  test('keeps expression menu semantics and background resize handles accessible', async ({
+    gotoDashboardPage,
+    page,
+    scanForA11yViolations,
+  }) => {
+    await gotoDashboardPage({ uid: DASHBOARD_UID, queryParams: editPanelUrl() });
+
+    const handles = page.getByRole('separator', { name: 'Pane resize widget', includeHidden: true });
+    await expect(handles).toHaveCount(3);
+    const optionsHandle = handles.last();
+    await expect(optionsHandle).toHaveAttribute('tabindex', '0');
+
+    const addOptions = moreAddOptionsButton(page);
+    await addOptions.click();
+    await expect(page.getByRole('menuitem', { name: 'Add expression' })).toBeVisible();
+    await expect(optionsHandle).toHaveAttribute('tabindex', '-1');
+
+    const report = await scanForA11yViolations({
+      include: ['[role="menu"]', '[role="separator"][aria-label="Pane resize widget"]'],
+      options: { runOnly: ['aria-required-parent', 'aria-hidden-focus'] },
+    });
+    expect(report).toHaveNoA11yViolations();
+
+    await page.keyboard.press('Escape');
+    await expect(addOptions).toHaveAttribute('aria-expanded', 'false');
+    await expect(optionsHandle).toHaveAttribute('tabindex', '0');
+    await optionsHandle.focus();
+    await expect(optionsHandle).toBeFocused();
+  });
+
+  test('sidebar buttons meet the minimum target size', async ({ gotoDashboardPage, page, scanForA11yViolations }) => {
+    await gotoDashboardPage({ uid: DASHBOARD_UID, queryParams: editPanelUrl() });
+
+    await addQueryButton(page).click();
+    await expect(page.locator('[data-query-sidebar-card="B"]')).toBeVisible();
+
+    const cardA = page.locator('[data-query-sidebar-card="A"]');
+    await cardA.hover();
+    await expect(cardA.getByRole('button', { name: 'Duplicate Query' })).toBeVisible();
+    await expect(page.getByRole('button', { name: 'Add below A' })).toBeVisible();
+
+    const report = await scanForA11yViolations({
+      // One comma-separated selector: axe reads an array as a path into frames.
+      include: '[data-query-sidebar-card], [data-add-button], button[aria-label="More add options"]',
+      options: { runOnly: ['target-size'] },
+    });
+    expect(report).toHaveNoA11yViolations();
+  });
+});
 
 // ---------------------------------------------------------------------------
 // Layout & Navigation
@@ -95,7 +158,7 @@ test.describe('Query Editor Next: Layout & Navigation', { tag: ['@panels', '@que
 
     await expect(page.getByRole('button', { name: 'Queries & Expressions' })).toBeVisible();
     await expect(page.getByRole('button', { name: 'Transformations' })).toBeVisible();
-    await expect(page.getByRole('button', { name: /Query Options/i })).toBeVisible();
+    await expect(page.getByRole('button', { name: 'Query options', exact: true })).toBeVisible();
   });
 
   test('sidebar can toggle between mini and full size', async ({ gotoDashboardPage, page }) => {
@@ -137,7 +200,7 @@ test.describe('Query Editor Next: Sidebar Query Management', { tag: ['@panels', 
 
     const cardA = page.locator('[data-query-sidebar-card="A"]');
     await expect(cardA).toBeVisible();
-    await expect(cardA).toHaveAttribute('aria-pressed', 'true');
+    await expect(cardSelectControl(cardA)).toHaveAttribute('aria-pressed', 'true');
   });
 
   test('can add a new query via the sidebar', async ({ gotoDashboardPage, page }) => {
@@ -157,12 +220,12 @@ test.describe('Query Editor Next: Sidebar Query Management', { tag: ['@panels', 
     const cardB = page.locator('[data-query-sidebar-card="B"]');
 
     await clickSidebarCard(cardA);
-    await expect(cardA).toHaveAttribute('aria-pressed', 'true');
-    await expect(cardB).toHaveAttribute('aria-pressed', 'false');
+    await expect(cardSelectControl(cardA)).toHaveAttribute('aria-pressed', 'true');
+    await expect(cardSelectControl(cardB)).toHaveAttribute('aria-pressed', 'false');
 
     await clickSidebarCard(cardB);
-    await expect(cardB).toHaveAttribute('aria-pressed', 'true');
-    await expect(cardA).toHaveAttribute('aria-pressed', 'false');
+    await expect(cardSelectControl(cardB)).toHaveAttribute('aria-pressed', 'true');
+    await expect(cardSelectControl(cardA)).toHaveAttribute('aria-pressed', 'false');
   });
 
   test('can delete a query from the sidebar', async ({ gotoDashboardPage, page }) => {
@@ -291,7 +354,7 @@ test.describe('Query Editor Next: Transformations', { tag: ['@panels', '@queryEd
     await clickSidebarCard(page.locator('[data-query-sidebar-card="A"]'));
     const reduceCard = page.locator('[data-query-sidebar-card]').filter({ hasText: 'Reduce' }).first();
     await clickSidebarCard(reduceCard);
-    await expect(reduceCard).toHaveAttribute('aria-pressed', 'true');
+    await expect(cardSelectControl(reduceCard)).toHaveAttribute('aria-pressed', 'true');
     await expect(page.getByTestId(selectors.components.TransformTab.transformationEditor('Reduce'))).toBeVisible();
   });
 
@@ -391,11 +454,11 @@ test.describe('Query Editor Next: Query State Preservation', { tag: ['@panels', 
     const cardC = page.locator('[data-query-sidebar-card="C"]');
 
     await clickSidebarCard(cardB);
-    await expect(cardB).toHaveAttribute('aria-pressed', 'true');
+    await expect(cardSelectControl(cardB)).toHaveAttribute('aria-pressed', 'true');
     await expect(page.getByText('SELECT 1 FROM A')).toBeVisible();
 
     await clickSidebarCard(cardC);
-    await expect(cardC).toHaveAttribute('aria-pressed', 'true');
+    await expect(cardSelectControl(cardC)).toHaveAttribute('aria-pressed', 'true');
     await expect(page.getByText('SELECT 2 FROM A')).toBeVisible();
 
     await clickSidebarCard(cardB);
@@ -426,7 +489,7 @@ test.describe('Query Editor Next: Query State Preservation', { tag: ['@panels', 
     const cardB = page.locator('[data-query-sidebar-card="B"]');
 
     await clickSidebarCard(cardA);
-    await expect(cardA).toHaveAttribute('aria-pressed', 'true');
+    await expect(cardSelectControl(cardA)).toHaveAttribute('aria-pressed', 'true');
 
     const queryText = 'up{job="grafana"}';
     await monacoTextarea.fill(queryText);
@@ -436,10 +499,10 @@ test.describe('Query Editor Next: Query State Preservation', { tag: ['@panels', 
     // `delay` separates mousedown from mouseup so Monaco's `setTimeout(0)`-deferred blur
     // can fire before React unmounts the editor — matching a real human click.
     await clickSidebarCard(cardB, { delay: 50 });
-    await expect(cardB).toHaveAttribute('aria-pressed', 'true');
+    await expect(cardSelectControl(cardB)).toHaveAttribute('aria-pressed', 'true');
 
     await clickSidebarCard(cardA);
-    await expect(cardA).toHaveAttribute('aria-pressed', 'true');
+    await expect(cardSelectControl(cardA)).toHaveAttribute('aria-pressed', 'true');
     await expect(page.getByText(queryText)).toBeVisible();
   });
 });
@@ -451,7 +514,7 @@ test.describe('Query Editor Next: Query Options', { tag: ['@panels', '@queryEdit
   test('can open the query options sidebar from the footer', async ({ gotoDashboardPage, page }) => {
     await gotoDashboardPage({ uid: DASHBOARD_UID, queryParams: editPanelUrl() });
 
-    await page.getByRole('button', { name: /Query Options/i }).click();
+    await page.getByRole('button', { name: 'Query options', exact: true }).click();
 
     await expect(page.getByRole('spinbutton', { name: 'Max data points' })).toBeVisible();
     await expect(page.getByRole('textbox', { name: 'Min interval' })).toBeVisible();
@@ -460,7 +523,7 @@ test.describe('Query Editor Next: Query Options', { tag: ['@panels', '@queryEdit
   test('can edit max data points', async ({ gotoDashboardPage, page }) => {
     await gotoDashboardPage({ uid: DASHBOARD_UID, queryParams: editPanelUrl() });
 
-    await page.getByRole('button', { name: /Edit Max data points/i }).click();
+    await page.getByRole('button', { name: /^Max data points/ }).click();
 
     const maxDataPointsInput = page.getByRole('spinbutton', { name: 'Max data points' });
     await expect(maxDataPointsInput).toBeVisible();
@@ -468,13 +531,13 @@ test.describe('Query Editor Next: Query Options', { tag: ['@panels', '@queryEdit
     await maxDataPointsInput.fill('500');
     await maxDataPointsInput.press('Tab');
 
-    await expect(page.getByRole('button', { name: /Edit Max data points/i })).toContainText('500');
+    await expect(page.getByRole('button', { name: 'Max data points 500' })).toBeVisible();
   });
 
   test('can set relative time override', async ({ gotoDashboardPage, page }) => {
     await gotoDashboardPage({ uid: DASHBOARD_UID, queryParams: editPanelUrl() });
 
-    await page.getByRole('button', { name: /Edit Relative time/i }).click();
+    await page.getByRole('button', { name: /^Relative time/ }).click();
 
     const relativeTimeInput = page.getByRole('textbox', { name: 'Relative time' });
     await expect(relativeTimeInput).toBeVisible();
@@ -482,17 +545,18 @@ test.describe('Query Editor Next: Query Options', { tag: ['@panels', '@queryEdit
     await relativeTimeInput.fill('1h');
     await relativeTimeInput.press('Tab');
 
-    await expect(page.getByRole('button', { name: /Edit Relative time/i })).toContainText('1h');
+    await expect(page.getByRole('button', { name: 'Relative time 1h' })).toBeVisible();
   });
 
-  test('clicking outside closes the query options sidebar', async ({ gotoDashboardPage, page }) => {
-    await gotoDashboardPage({ uid: DASHBOARD_UID, queryParams: editPanelUrl() });
+  test('clicking outside closes the query options sidebar', async ({ gotoDashboardPage, page, selectors }) => {
+    const dashboardPage = await gotoDashboardPage({ uid: DASHBOARD_UID, queryParams: editPanelUrl() });
 
-    await page.getByRole('button', { name: /Query Options/i }).click();
+    await page.getByRole('button', { name: 'Query options', exact: true }).click();
     const maxDataPointsInput = page.getByRole('spinbutton', { name: 'Max data points' });
     await expect(maxDataPointsInput).toBeVisible();
 
-    await page.getByTestId('viz-resizer').click({ force: true });
+    // Click the viz panel — a stable target outside the sidebar — to trigger the outside-click close.
+    await dashboardPage.getByGrafanaSelector(selectors.components.Panels.Panel.content).click({ force: true });
     await expect(maxDataPointsInput).toBeHidden();
   });
 });

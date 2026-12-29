@@ -5,10 +5,30 @@ import (
 	"github.com/tonky/enve/pkgs:pkgs"
 )
 
+// Go 1.27.5 (go.mod) as the official archive: the nixpkgs snapshot has 1.27.3. sha256 from
+// go.dev/dl/?mode=json. Drop for `pkgs.go` once a snapshot carries it.
+let go = schema.#ArchiveBuildSpec & {
+	pname:   "go"
+	version: "1.27.5"
+	src: {
+		"x86_64-linux":   "https://dl.google.com/go/go1.27.5.linux-amd64.tar.gz"
+		"aarch64-linux":  "https://dl.google.com/go/go1.27.5.linux-arm64.tar.gz"
+		"x86_64-darwin":  "https://dl.google.com/go/go1.27.5.darwin-amd64.tar.gz"
+		"aarch64-darwin": "https://dl.google.com/go/go1.27.5.darwin-arm64.tar.gz"
+	}
+	sha256: {
+		"x86_64-linux":   "174b28eaedab04ef98bf14ee72d24122d14f66fcde618c76028b61d9f88fff91"
+		"aarch64-linux":  "6646f0fca41f88090aef3ebbfc2b93a80b33c329f16f8a140302809eea0ebbdb"
+		"x86_64-darwin":  "830cfc7aa9cac957f03908131bee2a0e0e5d5b22f1596e2b5dcdd8740e1ee597"
+		"aarch64-darwin": "fc3e42ad253316ca380b8c79650e5949a2070035240bcba14020400eef19d2b0"
+	}
+	installPhase: "mkdir -p \"$out\" && cp -R ./. \"$out/\" && \"$out/bin/go\" version"
+}
+
 profiles: dev: schema.#Profile & {
 	name: "grafana-go"
 	tools: [
-		pkgs.go & {version: "1.27.3"},
+		go,
 		pkgs.git, "gnumake", "bash", "coreutils", "findutils", "gnugrep", "gnused", "gawk", "diffutils",
 		"flock", "curl", "jq", "python3", "shellcheck", "unzip",
 	]

@@ -10,8 +10,8 @@ import { type GrafanaPromRuleDTO, type RulerRuleDTO } from 'app/types/unified-al
 
 import { alertmanagerApi } from '../api/alertmanagerApi';
 import { getRulesPermissions } from '../utils/access-control';
+import { isAdmin } from '../utils/environment';
 import { getGroupOriginName, groupIdentifier } from '../utils/groupIdentifier';
-import { isAdmin } from '../utils/misc';
 import {
   getRulePluginOrigin,
   isProvisionedPromRule,
@@ -20,6 +20,7 @@ import {
   rulerRuleType,
 } from '../utils/rules';
 
+import { type SkipToken, skipToken } from './abilities/rules/ruleAbilities.utils';
 import { type FolderBulkAction } from './abilities/types';
 import { useIsRuleEditable } from './useIsRuleEditable';
 
@@ -380,9 +381,6 @@ function useIsGrafanaPromRuleEditable(rule?: GrafanaPromRuleDTO): IsGrafanaPromR
     };
   }, [rule, folderUID, folder, loading]);
 }
-
-export const skipToken = Symbol('ability-skip-token');
-type SkipToken = typeof skipToken;
 
 /**
  * Hook for checking a single ability on a GrafanaPromRuleDTO

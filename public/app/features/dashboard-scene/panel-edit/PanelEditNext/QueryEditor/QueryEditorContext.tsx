@@ -3,6 +3,7 @@ import { createContext, type ReactNode, useContext } from 'react';
 import {
   type DataQueryError,
   type DataSourceApi,
+  type DataSourceInstanceListItem,
   type DataSourceInstanceSettings,
   type DataTransformerConfig,
   type PanelData,
@@ -123,24 +124,25 @@ export interface QueryEditorUIState {
   setPendingTransformation: (pending: PendingTransformation | null) => void;
   finalizePendingTransformation: (transformationId: string) => void;
   stackedMode: StackedEditorState;
-  showVersionBanner: boolean;
   /** Action surface whose inline delete confirmation is open, so only one Actions instance confirms at a time. */
   confirmingDeleteActionKey: string | null;
   setConfirmingDeleteActionKey: (key: string | null) => void;
 }
 
 export interface QueryEditorActions {
-  onSwitchToClassic?: () => void;
   updateQueries: (queries: DataQuery[]) => void;
   updateSelectedQuery: (updatedQuery: DataQuery, originalRefId: string) => void;
+  replaceQuery: (refId: string, replacements: DataQuery[]) => void;
   addQuery: (query?: Partial<DataQuery>, afterRefId?: string) => string | undefined;
   deleteQuery: (refId: string) => void;
   duplicateQuery: (refId: string) => void;
   toggleQueryHide: (refId: string) => void;
   runQueries: () => void;
   startQueryPreview: (originalRefId: string, proposedQuery: DataQuery) => QueryPreview | undefined;
-  changeDataSource: (settings: DataSourceInstanceSettings, queryRefId: string) => void;
+  changeDataSource: (settings: DataSourceInstanceListItem, queryRefId: string) => void;
   onQueryOptionsChange: (options: QueryGroupOptions) => void;
+  /** The data source's query editor changed a query. */
+  onQueryEdited: () => void;
   addTransformation: (transformationId: string, afterTransformId?: string) => string | undefined;
   deleteTransformation: (transformId: string) => void;
   toggleTransformationDisabled: (transformId: string) => void;
@@ -151,7 +153,7 @@ export interface QueryEditorActions {
   bulkToggleQueriesHide: (refIds: readonly string[], hide: boolean) => void;
   bulkDeleteTransformations: (transformIds: readonly string[]) => void;
   bulkToggleTransformationsDisabled: (transformIds: readonly string[], disabled: boolean) => void;
-  bulkChangeDataSource: (refIds: readonly string[], settings: DataSourceInstanceSettings) => Promise<void>;
+  bulkChangeDataSource: (refIds: readonly string[], settings: DataSourceInstanceListItem) => Promise<void>;
 }
 
 export type QueryEditorTypeConfigState = Record<QueryEditorType, QueryEditorTypeConfig>;

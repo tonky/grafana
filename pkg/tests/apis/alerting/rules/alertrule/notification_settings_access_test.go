@@ -29,28 +29,27 @@ import (
 func TestIntegrationNotificationSettingsReceiverAccessControl(t *testing.T) {
 	testutil.SkipIntegrationTestInShortMode(t)
 
-	ctx := context.Background()
+	ctx := t.Context()
 	helper := common.GetTestHelper(t)
 	const folderUID = "test-folder"
 	common.CreateTestFolder(t, helper, folderUID)
 
 	// Receivers have UIDs that are not their titles, which is what rules refer to them by.
 	const (
+		allowedUID    = "allowed-receiver-uid"
 		allowedTitle  = "allowed-receiver"
+		forbiddenUID  = "forbidden-receiver-uid"
 		forbiddenName = "forbidden-receiver"
 	)
 	receivers, err := v1beta1.NewReceiverClientFromGenerator(helper.Org1.Admin.GetClientRegistry())
 	require.NoError(t, err)
-	createReceiver := func(title string) string {
-		created, err := receivers.Create(ctx, &v1beta1.Receiver{
-			ObjectMeta: v1.ObjectMeta{Namespace: "default"},
+	for uid, title := range map[string]string{allowedUID: allowedTitle, forbiddenUID: forbiddenName} {
+		_, err := receivers.Create(ctx, &v1beta1.Receiver{
+			ObjectMeta: v1.ObjectMeta{Name: uid, Namespace: "default"},
 			Spec:       v1beta1.ReceiverSpec{Title: title, Integrations: []v1beta1.ReceiverIntegration{}},
 		}, resource.CreateOptions{})
 		require.NoError(t, err)
-		return created.Name
 	}
-	allowedUID := createReceiver(allowedTitle)
-	createReceiver(forbiddenName)
 
 	folderGrant := resourcepermissions.SetResourcePermissionCommand{
 		Actions: []string{
@@ -128,7 +127,7 @@ func TestIntegrationNotificationSettingsReceiverAccessControl(t *testing.T) {
 				created, err := tc.client.Create(ctx, newRule(fmt.Sprintf("create-%d", i), tc.receiver), v1.CreateOptions{})
 				tc.check(t, err)
 				if err == nil {
-					t.Cleanup(func() { _ = adminClient.Delete(ctx, created.Name, v1.DeleteOptions{}) })
+					t.Cleanup(func() { _ = adminClient.Delete(context.WithoutCancel(ctx), created.Name, v1.DeleteOptions{}) })
 				}
 			})
 		}
@@ -137,7 +136,7 @@ func TestIntegrationNotificationSettingsReceiverAccessControl(t *testing.T) {
 	t.Run("update", func(t *testing.T) {
 		existing, err := adminClient.Create(ctx, newRule("update", allowedTitle), v1.CreateOptions{})
 		require.NoError(t, err)
-		t.Cleanup(func() { _ = adminClient.Delete(ctx, existing.Name, v1.DeleteOptions{}) })
+		t.Cleanup(func() { _ = adminClient.Delete(context.WithoutCancel(ctx), existing.Name, v1.DeleteOptions{}) })
 
 		withReceiver := func(receiver string) *v0alpha1.AlertRule {
 			updated := existing.Copy().(*v0alpha1.AlertRule)

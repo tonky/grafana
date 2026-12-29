@@ -1,5 +1,5 @@
 import { css } from '@emotion/css';
-import { useEffect, useRef } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { FormProvider, useForm } from 'react-hook-form';
 
 import { type GrafanaTheme2 } from '@grafana/data';
@@ -18,16 +18,18 @@ import {
 } from '../Analytics';
 import { isCloudGroupUpdatedResponse, isGrafanaGroupUpdatedResponse } from '../api/alertRuleModel';
 import { alertingApi } from '../api/alertingApi';
-import { shouldUseRulesAPIV2 } from '../featureToggles';
+import { shouldUseGmaOnlyListView } from '../featureToggles';
 import { useAddRuleToRuleGroup } from '../hooks/ruleGroup/useUpsertRuleFromRuleGroup';
 import { useUpsertUngroupedGrafanaRule } from '../hooks/useUpsertUngroupedGrafanaRule';
 import { getDefaultFormValues } from '../rule-editor/formDefaults';
 import { RuleFormType, type RuleFormValues } from '../types/rule-form';
 import { formValuesToRulerGrafanaRuleDTO, normalizeContactPoints } from '../utils/rule-form';
+import { type RuleQualityRejection, parseRuleQualityRejection } from '../utils/ruleQualityRejection';
 import { getRuleGroupLocationFromFormValues } from '../utils/rules';
 
 import { RuleConditionSection } from './RuleConditionSection';
 import { RuleNotificationSection } from './RuleNotificationSection';
+import { RuleQualityRejectionAlert } from './rule-editor/RuleQualityRejection';
 import { legacyRuleCacheTagsForUid } from './rule-editor/alert-rule-form/formValuesToAppPlatform';
 
 function getDrawerDefaultValues(prefill?: Partial<RuleFormValues>): RuleFormValues {
@@ -57,41 +59,43 @@ export function AlertRuleDrawerForm({
   });
   const styles = useStyles2(getStyles);
   const dispatch = useDispatch();
-  const [addRuleToRuleGroup] = useAddRuleToRuleGroup();
+  const [addRuleToRuleGroup] = useAddRuleToRuleGroup({ showErrorAlert: false });
   const upsertUngroupedGrafanaRule = useUpsertUngroupedGrafanaRule();
   const notifyApp = useAppNotification();
   const ruleCreatedRef = useRef(false);
-  // When rule API v2 is on, the drawer creates rules through the App Platform groupless
-  // endpoint and we can drop the "derive group from rule name" fallback below.
-  const useRuleAPIV2 = shouldUseRulesAPIV2();
+  const [rejection, setRejection] = useState<RuleQualityRejection>();
+  const gmaOnlyListView = shouldUseGmaOnlyListView();
 
-  // Reset form and ref when drawer opens
+  // Reset form and ref when drawer opens, clear the rejection when it closes.
   useEffect(() => {
     if (isOpen) {
       ruleCreatedRef.current = false;
       methods.reset(getDrawerDefaultValues(prefill));
     }
+    return () => setRejection(undefined);
   }, [isOpen, prefill, methods]);
 
   if (!isOpen) {
     return null;
   }
 
+  const closeDrawer = () => {
+    setRejection(undefined);
+    onClose();
+  };
+
   const handleClose = () => {
     if (!ruleCreatedRef.current) {
       trackCreateRuleFromPanelDrawerClosedWithoutSaving();
     }
-    onClose();
+    closeDrawer();
   };
 
   const submit = async (values: RuleFormValues) => {
+    setRejection(undefined);
     try {
-      if (useRuleAPIV2) {
-        // Force ungrouped so this can't be misrouted by a stale prefill.
-        const savedUid = await upsertUngroupedGrafanaRule({
-          values: { ...values, isUngroupedRuleGroup: true },
-          existingUid: undefined,
-        });
+      if (gmaOnlyListView) {
+        const savedUid = await upsertUngroupedGrafanaRule({ values, existingUid: undefined });
 
         // The app-platform mutations live on a separate cache slice, so invalidate the legacy tags
         // the panel alerts list relies on; otherwise it stays stale until the next poll.
@@ -103,7 +107,7 @@ export function AlertRuleDrawerForm({
           t('alerting.alert-rule-drawer.success-title', 'Alert rule created'),
           t('alerting.alert-rule-drawer.success-message', 'Your alert rule has been created successfully.')
         );
-        onClose();
+        closeDrawer();
         return;
       }
 
@@ -125,7 +129,7 @@ export function AlertRuleDrawerForm({
           t('alerting.alert-rule-drawer.success-title', 'Alert rule created'),
           t('alerting.alert-rule-drawer.success-message', 'Your alert rule has been created successfully.')
         );
-        onClose();
+        closeDrawer();
         return;
       }
 
@@ -144,12 +148,18 @@ export function AlertRuleDrawerForm({
         );
       }
     } catch (err) {
+      const parsed = parseRuleQualityRejection(err);
+      if (parsed) {
+        setRejection(parsed);
+        return;
+      }
       const errorMessage = getMessageFromError(err);
       notifyApp.error(t('alerting.alert-rule-drawer.error-title', 'Failed to create alert rule'), errorMessage);
     }
   };
 
   const onInvalid = () => {
+    setRejection(undefined);
     notifyApp.error(
       t('alerting.alert-rule-drawer.validation-error-title', 'Validation error'),
       t('alerting.alert-rule-drawer.validation-error-message', 'Please correct the errors in the form and try again.')
@@ -165,9 +175,10 @@ export function AlertRuleDrawerForm({
         <FormProvider {...methods}>
           <RuleDefinitionSection />
           <div className={styles.divider} aria-hidden="true" />
-          <RuleConditionSection hideEvaluationGroup={useRuleAPIV2} />
+          <RuleConditionSection hideEvaluationGroup={gmaOnlyListView} />
           <div className={styles.divider} aria-hidden="true" />
           <RuleNotificationSection />
+          {rejection && <RuleQualityRejectionAlert rejection={rejection} />}
           <div className={styles.footer}>
             <Stack direction="row" gap={1} alignItems="center" justifyContent="flex-end">
               <Button
@@ -191,7 +202,7 @@ export function AlertRuleDrawerForm({
                       ...currentValues,
                       contactPoints: normalizeContactPoints(currentValues.contactPoints),
                     });
-                    onClose();
+                    closeDrawer();
                   }}
                 >
                   {t('alerting.simplified.continue-in-alerting', 'Continue in Alerting')}

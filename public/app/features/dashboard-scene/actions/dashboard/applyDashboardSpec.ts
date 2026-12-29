@@ -1,14 +1,15 @@
-import { isEqual } from 'lodash';
+import { isEqual, omitBy, pick } from 'lodash';
 
 import { locationService } from '@grafana/runtime';
 import {
-  AdHocFiltersVariable,
   NewSceneObjectAddedEvent,
   sceneGraph,
   type SceneObject,
+  type SceneVariable,
   sceneUtils,
   type SceneObjectUrlValue,
   type SceneObjectUrlValues,
+  SceneVariableSet,
 } from '@grafana/scenes';
 import { type Spec as DashboardV2Spec } from '@grafana/schema/apis/dashboard.grafana.app/v2';
 
@@ -17,7 +18,8 @@ import { type TabsLayoutManager } from '../../scene/layout-tabs/TabsLayoutManage
 import { buildDashboardWithAccessInfoFromScene } from '../../serialization/buildDashboardWithAccessInfoFromScene';
 import { transformSaveModelSchemaV2ToScene } from '../../serialization/transformSaveModelSchemaV2ToScene';
 import { transformSceneToSaveModelSchemaV2 } from '../../serialization/transformSceneToSaveModelSchemaV2';
-import { applySupportsMultiValueOperators } from '../../utils/applySupportsMultiValueOperators';
+import { getShadowedPredefinedVariables, replaceShadowedPredefinedVariables } from '../../settings/variables/utils';
+import { isPredefinedOrigin } from '../../utils/predefinedVariables';
 import { edit } from '../utils/edit';
 
 // Minimal structural type for the bits of DashboardSceneUrlSync the rebuild drives, without
@@ -51,8 +53,16 @@ export function applyDashboardSpec({ scene, spec, description, scope, actor }: A
   const { loadingView: rebuiltLoading, ...newState } = sceneUtils.cloneSceneObjectState(rebuilt.state, {
     key: scene.state.key,
     sidebar: scene.state.sidebar,
-    // Template identity is not part of the dashboard spec or its access DTO.
-    meta: { ...rebuilt.state.meta, isDashboardTemplate: scene.state.meta.isDashboardTemplate },
+    // Template identity and what a loader sets from where the dashboard is stored are not part of the
+    // dashboard spec or its access DTO, so the rebuild cannot restate them.
+    meta: {
+      ...rebuilt.state.meta,
+      isDashboardTemplate: scene.state.meta.isDashboardTemplate,
+      ...omitBy(
+        pick(scene.state.meta, ['provisioned', 'provisionedExternalId', 'fromScript', 'fromFile']),
+        (value) => value === undefined
+      ),
+    },
   });
   // A plan's building screen is still up during the build's first write; undoing that write must
   // not restore it, since nothing would be left to end it. Leaving `planning` out of the merge
@@ -72,6 +82,9 @@ export function applyDashboardSpec({ scene, spec, description, scope, actor }: A
   const urlSync = scene.urlSync as DashboardUrlSync | undefined;
   // The first perform swaps in a fresh tree, which queries on its own; a later one is a redo.
   let performed = false;
+  // The refresh a perform starts rebuilds the hidden-variable stash for the spec's locals, so undo
+  // puts back the stash that matches the tree it restores.
+  let previousShadowed: SceneVariable[] = [];
 
   edit({
     meta: { actionId: 'dashboard.editSchema', scope, ...(actor ? { actor } : {}) },
@@ -93,6 +106,8 @@ export function applyDashboardSpec({ scene, spec, description, scope, actor }: A
         fromSpec: getPreviousSpecUrl,
         toSpec: () => nextSpecUrl,
       });
+      const injected = injectedVariables(scene);
+      previousShadowed = shadowedVariables(scene);
       scene.setState({
         ...newState,
         mode: scene.state.mode,
@@ -103,10 +118,14 @@ export function applyDashboardSpec({ scene, spec, description, scope, actor }: A
       // Calling editModeChange rehydrates the panel's edit state (for example isDraggable state)
       scene.applyDashboardMode();
 
-      // Ad hoc variables look up whether their data source takes multi-value operators after the build,
-      // and set it on the objects the build made. The swap installed clones of those, so look it up again
-      // on the clones, or the lookups land on the discarded tree.
-      resolveAdHocMultiValueOperators(scene);
+      // The spec never holds the global and folder variables an opted-in dashboard receives: they are
+      // injected after a load, so the swap installed a variable set without them. Carry them over
+      // before the re-sync below, which keeps their current values and lets them read the URL, then
+      // resolve them again in case the spec's own variables now shadow one or no longer do.
+      carryInjectedVariables(scene, injected);
+      scene.refreshPredefinedVariables().catch((error) => {
+        console.error('Failed to inject the cross-dashboard variables after applying a spec', error);
+      });
 
       scene.state.sidebar.refreshAfterRebuild();
 
@@ -126,9 +145,15 @@ export function applyDashboardSpec({ scene, spec, description, scope, actor }: A
       performed = true;
     },
     undo: () => {
+      // A refresh started by the apply resolved against the spec's variables; the restored set is complete.
+      scene.cancelPredefinedVariablesRefresh();
       const outgoingKeys = Object.keys(sceneUtils.getUrlState(scene));
       // A previously pending editor has no state key to overwrite the editor from the rebuilt tree.
       scene.setState({ ...previousState, editPanel: previousState.editPanel, mode: scene.state.mode });
+      const restoredSet = sceneGraph.getVariables(scene);
+      if (restoredSet instanceof SceneVariableSet) {
+        replaceShadowedPredefinedVariables(restoredSet, previousShadowed);
+      }
       scene.applyDashboardMode();
       scene.state.sidebar.refreshAfterRebuild();
       // The restored tree is the one the apply replaced, so its spec state can be read from it now.
@@ -184,13 +209,35 @@ export function swapInReloadedDashboard(scene: DashboardScene, reloaded: Dashboa
     isDirty: false,
   });
   scene.applyDashboardMode();
-  resolveAdHocMultiValueOperators(scene);
   scene.state.sidebar.refreshAfterRebuild();
   syncRebuiltChildrenFromUrl(scene, urlUpdates);
   // A dashboard without URL sync (an embedded one) keeps its open tabs only in the tree just replaced.
   reopenTabs(scene, tabs);
   if (editPanelKey) {
     urlSync?.updateFromUrl({ editPanel: editPanelKey });
+  }
+}
+
+/** Copies of the global and folder variables injected into the scene's variable set. */
+function injectedVariables(scene: DashboardScene): SceneVariable[] {
+  return sceneGraph
+    .getVariables(scene)
+    .state.variables.filter((variable) => isPredefinedOrigin(variable.state.origin))
+    .map((variable) => variable.clone());
+}
+
+function shadowedVariables(scene: DashboardScene): SceneVariable[] {
+  const variableSet = sceneGraph.getVariables(scene);
+  return variableSet instanceof SceneVariableSet ? getShadowedPredefinedVariables(variableSet) : [];
+}
+
+/** Adds `injected` to the scene's variable set, except where a variable of the same name is already there. */
+function carryInjectedVariables(scene: DashboardScene, injected: SceneVariable[]) {
+  const variableSet = sceneGraph.getVariables(scene);
+  const present = new Set(variableSet.state.variables.map((variable) => variable.state.name));
+  const carried = injected.filter((variable) => !present.has(variable.state.name));
+  if (carried.length > 0) {
+    variableSet.setState({ variables: [...carried, ...variableSet.state.variables] });
   }
 }
 
@@ -291,12 +338,4 @@ function syncRebuiltChildrenFromUrl(scene: DashboardScene, updates: SceneObjectU
 function isSameUrlValue(a: SceneObjectUrlValue, b: SceneObjectUrlValue) {
   const values = (value: SceneObjectUrlValue) => (value == null ? [] : Array.isArray(value) ? value : [value]);
   return isEqual(values(a), values(b));
-}
-
-function resolveAdHocMultiValueOperators(scene: DashboardScene) {
-  for (const variable of sceneGraph.findAllObjects(scene, (obj) => obj instanceof AdHocFiltersVariable)) {
-    if (variable instanceof AdHocFiltersVariable) {
-      applySupportsMultiValueOperators(variable, variable.state.datasource?.type);
-    }
-  }
 }

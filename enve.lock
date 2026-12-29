@@ -2,8 +2,8 @@
   "platforms": {
     "aarch64-darwin": {
       "binding": {
-        "environment_sha256": "b954054bc81e5ef5c0b32ae58c18b971568e1f254ac8d7b8dc3590c5638a949b",
-        "inventory_sha256": "12bab4608a4567c1b5706c7d9435a85ad184b807f4a599a5271f80434c173519",
+        "environment_sha256": "1fc0271f4e91f2fab0e24227d3feff45ff7645b61fbc4a50b6a2d1ba66e3c604",
+        "inventory_sha256": "e942c50bf3298d0f80decb473c8f9b644e6ce4073937b047e3b47dedfb74dc69",
         "profile": null,
         "version": 2
       },
@@ -186,6 +186,10 @@
             "31iamndp401q2cp73m6cvdl2cqn3fii8-readline-8.3p3",
             "zdslvbbhrpilsyqvcwxywqrwla35h68p-ncurses-6.6"
           ]
+        },
+        {
+          "hash_name": "34g12yxxg9lwrymrinr9sq36sw6jff2l-go-1.27.5",
+          "references": []
         },
         {
           "hash_name": "36c168mc93w4mlmqknam03ffyi6qg0w6-gettext-1.0",
@@ -433,10 +437,6 @@
           ]
         },
         {
-          "hash_name": "6pxxygkbshrw5jyllp0wm3x5a4l3n0iv-pnpm-12.15.0",
-          "references": []
-        },
-        {
           "hash_name": "6q0ch426vjf3pfhy67y876p24yf100kz-perl5.42.3-FCGI-ProcManager-0.28",
           "nar_hash": "sha256:1441n0rvyy3x4ah72bk6kgkjf7q9d7h4gaxqsg7ckr016dh1ar0z",
           "nar_size": 28224,
@@ -583,14 +583,6 @@
             "wbqczzx4vd907aiclk4f5jf71dhv4y8d-compiler-rt-libc-21.1.8",
             "x1x1gm4vkysqvi93wndbzskipgqy0nc0-libcxx-21.1.6+apple-sdk-26.5",
             "x4163vs8djgppcmghh5zkr3srmfzagff-libSystem-B"
-          ]
-        },
-        {
-          "hash_name": "8zadk3vid4kvmk3xqv5hcqihd23nj2rw-iana-etc-20251215",
-          "nar_hash": "sha256:12sax7hjp2m542fb7nvfyif134n1z3zymhpdjfbf42fl9rwfbl5x",
-          "nar_size": 571168,
-          "references": [
-            "8zadk3vid4kvmk3xqv5hcqihd23nj2rw-iana-etc-20251215"
           ]
         },
         {
@@ -1135,6 +1127,10 @@
           ]
         },
         {
+          "hash_name": "k5ld117nmk0khrhjqvkyzc24s2d2dlz9-pnpm-12.29.0",
+          "references": []
+        },
+        {
           "hash_name": "k95ifvjasj6y3indnbk0l5sqs7mrj7zy-libuv-1.53.0",
           "nar_hash": "sha256:00j8bbfc358yfsi3sc8zh02l5ggrr35p9kdhdj74k0yfvy4xah4j",
           "nar_size": 222456,
@@ -1465,17 +1461,6 @@
           ]
         },
         {
-          "hash_name": "s5m10yz53f8778k4mi1irdqzy8iaqri1-go-1.27.3",
-          "nar_hash": "sha256:137m59r6n5jbvxiwli754lsy9v04d9q7y0nab40cq7v89ipzdfml",
-          "nar_size": 234777256,
-          "references": [
-            "8zadk3vid4kvmk3xqv5hcqihd23nj2rw-iana-etc-20251215",
-            "i1pdjlwb27ki88zssg5q2h696v1r1m15-bash-5.3p20",
-            "jjv45y3bl1w4k929ad7v5z75h16gjpzc-mailcap-2.1.54",
-            "v7pl3md4rm2iprj2smf9892wmgj5sh7m-tzdata-2026e"
-          ]
-        },
-        {
           "hash_name": "svkkgla6ini4hg035ka7wb8idm301r1i-apple-sdk-14.4",
           "nar_hash": "sha256:13ig1b2kyy8754vrrgx744q9k4w3k56swflpfmilqkpl5iaavc6r",
           "nar_size": 344353672,
@@ -1600,6 +1585,10 @@
           ]
         },
         {
+          "hash_name": "xj944305jydlg5g0z4w55sj646mn4kzq-playwright-browsers-1.65.2",
+          "references": []
+        },
+        {
           "hash_name": "xllk7bgkils29q8valqc0asi4gxp0n8w-perl5.42.3-HTTP-CookieJar-0.014",
           "nar_hash": "sha256:0sb7xa5lwv4df0hcqpfjz89lagcc3aqbj0i36h0yn8x157fr0r1f",
           "nar_size": 26104,
@@ -1659,10 +1648,6 @@
           ]
         },
         {
-          "hash_name": "zjkck85kpyd0gj1pkzwzw9blhyx5nnnk-playwright-browsers-1.64.1",
-          "references": []
-        },
-        {
           "hash_name": "znv86xpn7cav9xpmngpaanwwk8c3izqn-perl5.42.3-IO-Socket-SSL-2.083",
           "nar_hash": "sha256:13bgvijsjafqblff9n6zsw6xcpb03k2wg1rim3gs5iyd97q6xjyj",
           "nar_size": 492936,
@@ -1684,6 +1669,40 @@
       ],
       "coherence": {
         "buildIdentities": {
+          "go": [
+            37,
+            31,
+            95,
+            112,
+            249,
+            235,
+            43,
+            15,
+            141,
+            133,
+            105,
+            209,
+            137,
+            99,
+            172,
+            181,
+            159,
+            77,
+            29,
+            31,
+            79,
+            40,
+            173,
+            13,
+            10,
+            43,
+            239,
+            160,
+            56,
+            100,
+            168,
+            234
+          ],
           "playwright-browsers": [
             37,
             31,
@@ -2119,34 +2138,6 @@
             },
             {
               "constraint": {
-                "attr": "go_1_27",
-                "context": "profiles.dev",
-                "output": null,
-                "system": "aarch64-darwin",
-                "version": "1.27.3"
-              },
-              "package": {
-                "attr_path": "go_1_27",
-                "name": "go",
-                "origin": {
-                  "Channel": {
-                    "build": 350174920,
-                    "evaluation": 1830620,
-                    "release": "nixpkgs/nixpkgs-26.11pre1100667.674a2028661e/"
-                  }
-                },
-                "outputs": {
-                  "out": "/nix/store/s5m10yz53f8778k4mi1irdqzy8iaqri1-go-1.27.3"
-                },
-                "rev": "674a2028661e550a97400c1cc992b9cca9a668a1",
-                "store_paths": [
-                  "/nix/store/s5m10yz53f8778k4mi1irdqzy8iaqri1-go-1.27.3"
-                ],
-                "version": "1.27.3"
-              }
-            },
-            {
-              "constraint": {
                 "attr": "jq",
                 "context": "profiles.dev",
                 "output": null,
@@ -2395,7 +2386,7 @@
           }
         },
         "lockSourcePath": "enve.lock",
-        "projectSha256": "ca40e3b3139c2630bdf6d3ce2ccb2a66fa805b3f134333cd6570d3517f406544"
+        "projectSha256": "fd05339e4ebf39e468388a512cb3d31e276333ee1238a5028764b0e6aed8bb1b"
       },
       "environment": {
         "CGO_ENABLED": "0",
@@ -2407,13 +2398,13 @@
         "ENVE_SERVICE_POSTGRES_HOST": "127.0.0.1",
         "ENVE_SERVICE_POSTGRES_PORT": "5442",
         "ENVE_SERVICE_POSTGRES_URL": "postgresql://postgres@127.0.0.1:5442/postgres",
-        "FONTCONFIG_FILE": "$ENVE_STORE_DIR/zjkck85kpyd0gj1pkzwzw9blhyx5nnnk-playwright-browsers-1.64.1/fonts.conf",
+        "FONTCONFIG_FILE": "$ENVE_STORE_DIR/xj944305jydlg5g0z4w55sj646mn4kzq-playwright-browsers-1.65.2/fonts.conf",
         "GOTOOLCHAIN": "local",
         "MYSQL_HOST": "127.0.0.1",
         "MYSQL_PORT": "${ENVE_SERVICE_MYSQL_PORT}",
         "MYSQL_URL": "mysql://root@127.0.0.1:3316",
         "PGVECTOR_TEST_DB": "host=127.0.0.1 port=${ENVE_SERVICE_POSTGRES_PORT} dbname=grafana_vectors user=grafanatest password=grafanatest sslmode=disable",
-        "PLAYWRIGHT_BROWSERS_PATH": "$ENVE_STORE_DIR/zjkck85kpyd0gj1pkzwzw9blhyx5nnnk-playwright-browsers-1.64.1",
+        "PLAYWRIGHT_BROWSERS_PATH": "$ENVE_STORE_DIR/xj944305jydlg5g0z4w55sj646mn4kzq-playwright-browsers-1.65.2",
         "PLAYWRIGHT_SKIP_VALIDATE_HOST_REQUIREMENTS": "1",
         "PNPM_MANAGE_PACKAGE_MANAGER_VERSIONS": "false",
         "POSTGRES_HOST": "127.0.0.1",
@@ -2589,19 +2580,47 @@
           "version": "4.10"
         },
         "go": {
-          "closure": "s5m10yz53f8778k4mi1irdqzy8iaqri1-go-1.27.3",
-          "outputs": [
-            "s5m10yz53f8778k4mi1irdqzy8iaqri1-go-1.27.3"
+          "buildIdentity": [
+            37,
+            31,
+            95,
+            112,
+            249,
+            235,
+            43,
+            15,
+            141,
+            133,
+            105,
+            209,
+            137,
+            99,
+            172,
+            181,
+            159,
+            77,
+            29,
+            31,
+            79,
+            40,
+            173,
+            13,
+            10,
+            43,
+            239,
+            160,
+            56,
+            100,
+            168,
+            234
           ],
-          "source": {
-            "attr": "go_1_27",
-            "build": 350174920,
-            "evaluation": 1830620,
-            "kind": "channel",
-            "release": "nixpkgs/nixpkgs-26.11pre1100667.674a2028661e/",
-            "rev": "674a2028661e550a97400c1cc992b9cca9a668a1"
-          },
-          "version": "1.27.3"
+          "buildInputs": [
+            "3w8402q1q8x1ayyshq5i3awx2yv6bqaw-bash-interactive-5.3p20-dev",
+            "913158w9ykwyzyhs2rgzr8rd45244qs6-coreutils-9.12",
+            "a8r42jvrfindh7hcbg535mab0kylnfr6-bash-interactive-5.3p20"
+          ],
+          "closure": "34g12yxxg9lwrymrinr9sq36sw6jff2l-go-1.27.5",
+          "version": "1.27.5"
         },
         "jq": {
           "closure": "vvp6grz676r5jvsry7sf7kxqb4lwdd62-jq-1.8.2-bin",
@@ -2689,8 +2708,8 @@
             "a8r42jvrfindh7hcbg535mab0kylnfr6-bash-interactive-5.3p20",
             "n0wkyhi2v0b89pd9f4663v0lmjmba8p0-unzip-6.0"
           ],
-          "closure": "zjkck85kpyd0gj1pkzwzw9blhyx5nnnk-playwright-browsers-1.64.1",
-          "version": "1.64.1"
+          "closure": "xj944305jydlg5g0z4w55sj646mn4kzq-playwright-browsers-1.65.2",
+          "version": "1.65.2"
         },
         "pnpm": {
           "buildIdentity": [
@@ -2732,8 +2751,8 @@
             "913158w9ykwyzyhs2rgzr8rd45244qs6-coreutils-9.12",
             "a8r42jvrfindh7hcbg535mab0kylnfr6-bash-interactive-5.3p20"
           ],
-          "closure": "6pxxygkbshrw5jyllp0wm3x5a4l3n0iv-pnpm-12.15.0",
-          "version": "12.15.0"
+          "closure": "k5ld117nmk0khrhjqvkyzc24s2d2dlz9-pnpm-12.29.0",
+          "version": "12.29.0"
         },
         "postgresql-with-pgvector": {
           "buildIdentity": [
@@ -2828,8 +2847,8 @@
     },
     "aarch64-linux": {
       "binding": {
-        "environment_sha256": "b954054bc81e5ef5c0b32ae58c18b971568e1f254ac8d7b8dc3590c5638a949b",
-        "inventory_sha256": "6bf26d99731806e824192f47ef3d08854cf79ef847815b0e7eb911558034c428",
+        "environment_sha256": "1fc0271f4e91f2fab0e24227d3feff45ff7645b61fbc4a50b6a2d1ba66e3c604",
+        "inventory_sha256": "62813a48c962d06f591508c6671c733c75b82c0f974a77413704aeb911ee861d",
         "profile": null,
         "version": 2
       },
@@ -2860,18 +2879,6 @@
             "05j3zngh62zmbqchsg11w3pvravhk1jz-hdrhistogram_c-0.11.10",
             "nhphqkv18x8fpf3flz0bsm1h554pawn7-glibc-2.44-57",
             "nw9zbfc171gdsali7fcgl6rayfy5ykkx-zlib-1.3.2"
-          ]
-        },
-        {
-          "hash_name": "0940szmkaskjshd3z0gp2m2kfxcnc424-go-1.27.3",
-          "nar_hash": "sha256:1jc3pwaw0x6llf9x5v7f9xd0hb4ban7z0hwx3f8pip9jvszq5mfz",
-          "nar_size": 233625928,
-          "references": [
-            "7kfrkscfmm8p09q9w392p86rxqji8cbf-mailcap-2.1.54",
-            "a9l8h2d532wk9zpyvl3qms0v5iwbjp67-iana-etc-20251215",
-            "ad9h5b41f7x4fvk22axfjvxykisyjc15-tzdata-2026e",
-            "czx7cscpnqqmc9nwmbpnv2zcvck64mmf-bash-5.3p20",
-            "nhphqkv18x8fpf3flz0bsm1h554pawn7-glibc-2.44-57"
           ]
         },
         {
@@ -3150,33 +3157,6 @@
           ]
         },
         {
-          "hash_name": "3di0b0pazj2bsar8w0hjk67q727zf1jm-playwright-browsers-1.64.1",
-          "references": [
-            "0k3kng2rr1adpbf8arpx2fwijvkwj7gi-at-spi2-core-2.60.6",
-            "0pccgl1hspv34592bhh88b6618090fsr-systemd-minimal-libs-262",
-            "436wszxjxx193gfpj2swpqzx0fhxlk4a-libxkbcommon-1.13.2",
-            "57a353ppmcwm9l6r3r3z5kjbdwrmhhlj-dbus-1.16.2-lib",
-            "9drcxizh69156rz75arx94jk4qsr0djn-alsa-lib-1.2.16.1",
-            "avan613krswz2a74fy43ilc0498ir99h-libxext-1.3.7",
-            "blbxb64vkcwrrhvd5gvyb00p5l9qdbzr-libxcomposite-0.4.7",
-            "c1h1q4h9bfmb5d0w342qwjmhw8cxkxzc-gcc-16.2.0-libgcc",
-            "dh3wwkih3n12rwx026qarmv2f85733vg-noto-fonts-color-emoji-2.051",
-            "jirvs16bd53a8i2xz54q8jhlkv1ya32i-nspr-4.40",
-            "jq6ir7kjvz0amnhj1xspsb9hxl91ffic-libxdamage-1.1.7",
-            "l8xpwwa62pxa48ng6bzv18qwskp8ln7s-expat-2.9.0",
-            "mww6mnkyqd2czy5fr96dmid9jswp967x-libxrandr-1.5.5",
-            "n40nvc716hibm9mf0v1pzlwm7mk4ziyr-mesa-libgbm-26.1.3",
-            "nhphqkv18x8fpf3flz0bsm1h554pawn7-glibc-2.44-57",
-            "nnds8i3p28i492w5dg146wc46snlrixk-libx11-1.8.14",
-            "pm6r5y15ip4bp0xqm1nb780zd1sizxkb-dejavu-fonts-2.37",
-            "q0gs421161nl12h2b7qa770d0i203b6r-nss-3.112.5",
-            "rnyizbn322pm08wy8j4afr63k59cxww0-libxcb-1.17.0",
-            "sni0rr5c7q7l9kxhkal5wvr1xcdmsfxg-glib-2.88.3",
-            "x5ppkhjf0ka8wcjqzcglvwws4dx3az4f-libxfixes-6.0.2",
-            "yggih4x107bxf2vl162yxy1ypm9jhhwm-liberation-fonts-2.1.5"
-          ]
-        },
-        {
           "hash_name": "3g2mlwyf1wkiwkjcv86hi9j9d73r9xz9-pcre2-10.49",
           "nar_hash": "sha256:1dp91x77pwsy8ibgxbm1ndzjbrrb85i0vz6qnl2iv7ci2m77x9vm",
           "nar_size": 1984920,
@@ -3300,10 +3280,6 @@
           "references": [
             "4qfc63g53l8g4r3fdb11l75m8xa2bkrk-perl5.42.3-Encode-Locale-1.05"
           ]
-        },
-        {
-          "hash_name": "4vl895s5ynpq7vj9w4pdj1fir6fzrp1i-pnpm-12.15.0",
-          "references": []
         },
         {
           "hash_name": "537vb3z09ap7v0jgwacrv7mrq2c1y7z9-libxi-1.8.4",
@@ -3648,14 +3624,6 @@
           "references": []
         },
         {
-          "hash_name": "a9l8h2d532wk9zpyvl3qms0v5iwbjp67-iana-etc-20251215",
-          "nar_hash": "sha256:17jqglc5y9840y7nm0pr5f0p5vz1sb3d3wwbwyfjn9m6cc4v9igv",
-          "nar_size": 571168,
-          "references": [
-            "a9l8h2d532wk9zpyvl3qms0v5iwbjp67-iana-etc-20251215"
-          ]
-        },
-        {
           "hash_name": "abk3idrifn9qvgmglbva1k6fc9f3px6x-perl5.42.3-LWP-MediaTypes-6.04",
           "nar_hash": "sha256:1sa6x6bdkhyq6rvx35p4pxiysw8lb2yjqq9ayhsz7gb8ai5a2grl",
           "nar_size": 60168,
@@ -3781,6 +3749,10 @@
             "ir2g9cnz59ab72ylgbnxr31k1vdnbm6c-readline-8.3p3",
             "nhphqkv18x8fpf3flz0bsm1h554pawn7-glibc-2.44-57"
           ]
+        },
+        {
+          "hash_name": "bvazfa5lc8mr9ms9yggiyi9y7cg8zz3b-pnpm-12.29.0",
+          "references": []
         },
         {
           "hash_name": "bwqiramw268bcd9a7bdii37ipjgdr0sp-perl5.42.3-Clone-0.46",
@@ -3951,6 +3923,33 @@
           "references": [
             "fnbbk0fzhd6zzg3bwfwsx04slck621h6-numactl-2.0.18",
             "nhphqkv18x8fpf3flz0bsm1h554pawn7-glibc-2.44-57"
+          ]
+        },
+        {
+          "hash_name": "fnl137v40d47icr3x1qf1ilkgb2z38qz-playwright-browsers-1.65.2",
+          "references": [
+            "0k3kng2rr1adpbf8arpx2fwijvkwj7gi-at-spi2-core-2.60.6",
+            "0pccgl1hspv34592bhh88b6618090fsr-systemd-minimal-libs-262",
+            "436wszxjxx193gfpj2swpqzx0fhxlk4a-libxkbcommon-1.13.2",
+            "57a353ppmcwm9l6r3r3z5kjbdwrmhhlj-dbus-1.16.2-lib",
+            "9drcxizh69156rz75arx94jk4qsr0djn-alsa-lib-1.2.16.1",
+            "avan613krswz2a74fy43ilc0498ir99h-libxext-1.3.7",
+            "blbxb64vkcwrrhvd5gvyb00p5l9qdbzr-libxcomposite-0.4.7",
+            "c1h1q4h9bfmb5d0w342qwjmhw8cxkxzc-gcc-16.2.0-libgcc",
+            "dh3wwkih3n12rwx026qarmv2f85733vg-noto-fonts-color-emoji-2.051",
+            "jirvs16bd53a8i2xz54q8jhlkv1ya32i-nspr-4.40",
+            "jq6ir7kjvz0amnhj1xspsb9hxl91ffic-libxdamage-1.1.7",
+            "l8xpwwa62pxa48ng6bzv18qwskp8ln7s-expat-2.9.0",
+            "mww6mnkyqd2czy5fr96dmid9jswp967x-libxrandr-1.5.5",
+            "n40nvc716hibm9mf0v1pzlwm7mk4ziyr-mesa-libgbm-26.1.3",
+            "nhphqkv18x8fpf3flz0bsm1h554pawn7-glibc-2.44-57",
+            "nnds8i3p28i492w5dg146wc46snlrixk-libx11-1.8.14",
+            "pm6r5y15ip4bp0xqm1nb780zd1sizxkb-dejavu-fonts-2.37",
+            "q0gs421161nl12h2b7qa770d0i203b6r-nss-3.112.5",
+            "rnyizbn322pm08wy8j4afr63k59cxww0-libxcb-1.17.0",
+            "sni0rr5c7q7l9kxhkal5wvr1xcdmsfxg-glib-2.88.3",
+            "x5ppkhjf0ka8wcjqzcglvwws4dx3az4f-libxfixes-6.0.2",
+            "yggih4x107bxf2vl162yxy1ypm9jhhwm-liberation-fonts-2.1.5"
           ]
         },
         {
@@ -4989,6 +4988,10 @@
           ]
         },
         {
+          "hash_name": "ssr37d6a88342kk99jn9xwpwgzpl8h9n-go-1.27.5",
+          "references": []
+        },
+        {
           "hash_name": "sylwbbl9zayc3603159mzjnj8fr4bcy5-lz4-1.10.0-lib",
           "nar_hash": "sha256:0sjgb75zgilyir02r4rrrk3hncap5bv1zkcy02nm52jmma379rqn",
           "nar_size": 341376,
@@ -5373,6 +5376,40 @@
       ],
       "coherence": {
         "buildIdentities": {
+          "go": [
+            37,
+            31,
+            95,
+            112,
+            249,
+            235,
+            43,
+            15,
+            141,
+            133,
+            105,
+            209,
+            137,
+            99,
+            172,
+            181,
+            159,
+            77,
+            29,
+            31,
+            79,
+            40,
+            173,
+            13,
+            10,
+            43,
+            239,
+            160,
+            56,
+            100,
+            168,
+            234
+          ],
           "playwright-browsers": [
             37,
             31,
@@ -6088,34 +6125,6 @@
             },
             {
               "constraint": {
-                "attr": "go_1_27",
-                "context": "profiles.dev",
-                "output": null,
-                "system": "aarch64-linux",
-                "version": "1.27.3"
-              },
-              "package": {
-                "attr_path": "go_1_27",
-                "name": "go",
-                "origin": {
-                  "Channel": {
-                    "build": 350174918,
-                    "evaluation": 1830620,
-                    "release": "nixpkgs/nixpkgs-26.11pre1100667.674a2028661e/"
-                  }
-                },
-                "outputs": {
-                  "out": "/nix/store/0940szmkaskjshd3z0gp2m2kfxcnc424-go-1.27.3"
-                },
-                "rev": "674a2028661e550a97400c1cc992b9cca9a668a1",
-                "store_paths": [
-                  "/nix/store/0940szmkaskjshd3z0gp2m2kfxcnc424-go-1.27.3"
-                ],
-                "version": "1.27.3"
-              }
-            },
-            {
-              "constraint": {
                 "attr": "jq",
                 "context": "profiles.dev",
                 "output": null,
@@ -6806,7 +6815,7 @@
           }
         },
         "lockSourcePath": "enve.lock",
-        "projectSha256": "ca40e3b3139c2630bdf6d3ce2ccb2a66fa805b3f134333cd6570d3517f406544"
+        "projectSha256": "fd05339e4ebf39e468388a512cb3d31e276333ee1238a5028764b0e6aed8bb1b"
       },
       "environment": {
         "CGO_ENABLED": "0",
@@ -6818,13 +6827,13 @@
         "ENVE_SERVICE_POSTGRES_HOST": "127.0.0.1",
         "ENVE_SERVICE_POSTGRES_PORT": "5442",
         "ENVE_SERVICE_POSTGRES_URL": "postgresql://postgres@127.0.0.1:5442/postgres",
-        "FONTCONFIG_FILE": "$ENVE_STORE_DIR/3di0b0pazj2bsar8w0hjk67q727zf1jm-playwright-browsers-1.64.1/fonts.conf",
+        "FONTCONFIG_FILE": "$ENVE_STORE_DIR/fnl137v40d47icr3x1qf1ilkgb2z38qz-playwright-browsers-1.65.2/fonts.conf",
         "GOTOOLCHAIN": "local",
         "MYSQL_HOST": "127.0.0.1",
         "MYSQL_PORT": "${ENVE_SERVICE_MYSQL_PORT}",
         "MYSQL_URL": "mysql://root@127.0.0.1:3316",
         "PGVECTOR_TEST_DB": "host=127.0.0.1 port=${ENVE_SERVICE_POSTGRES_PORT} dbname=grafana_vectors user=grafanatest password=grafanatest sslmode=disable",
-        "PLAYWRIGHT_BROWSERS_PATH": "$ENVE_STORE_DIR/3di0b0pazj2bsar8w0hjk67q727zf1jm-playwright-browsers-1.64.1",
+        "PLAYWRIGHT_BROWSERS_PATH": "$ENVE_STORE_DIR/fnl137v40d47icr3x1qf1ilkgb2z38qz-playwright-browsers-1.65.2",
         "PLAYWRIGHT_SKIP_VALIDATE_HOST_REQUIREMENTS": "1",
         "PNPM_MANAGE_PACKAGE_MANAGER_VERSIONS": "false",
         "POSTGRES_HOST": "127.0.0.1",
@@ -7000,19 +7009,47 @@
           "version": "4.10"
         },
         "go": {
-          "closure": "0940szmkaskjshd3z0gp2m2kfxcnc424-go-1.27.3",
-          "outputs": [
-            "0940szmkaskjshd3z0gp2m2kfxcnc424-go-1.27.3"
+          "buildIdentity": [
+            37,
+            31,
+            95,
+            112,
+            249,
+            235,
+            43,
+            15,
+            141,
+            133,
+            105,
+            209,
+            137,
+            99,
+            172,
+            181,
+            159,
+            77,
+            29,
+            31,
+            79,
+            40,
+            173,
+            13,
+            10,
+            43,
+            239,
+            160,
+            56,
+            100,
+            168,
+            234
           ],
-          "source": {
-            "attr": "go_1_27",
-            "build": 350174918,
-            "evaluation": 1830620,
-            "kind": "channel",
-            "release": "nixpkgs/nixpkgs-26.11pre1100667.674a2028661e/",
-            "rev": "674a2028661e550a97400c1cc992b9cca9a668a1"
-          },
-          "version": "1.27.3"
+          "buildInputs": [
+            "brnhnyb8lq3sfkdsdq10i5w85b120imz-bash-interactive-5.3p20",
+            "m2ar7c5ylhgg8vp7dfdx9bhjfvki5xdg-coreutils-9.12",
+            "mp16h7rx5nghmbrim2xz8blqyp9bs3av-bash-interactive-5.3p20-dev"
+          ],
+          "closure": "ssr37d6a88342kk99jn9xwpwgzpl8h9n-go-1.27.5",
+          "version": "1.27.5"
         },
         "jq": {
           "closure": "16bc59xb22679a0mdzvlirr9n6i8ca8m-jq-1.8.2-bin",
@@ -7142,8 +7179,8 @@
             "yggih4x107bxf2vl162yxy1ypm9jhhwm-liberation-fonts-2.1.5",
             "zgmaizk43g99ihidpl181wbf5cfgkj3p-glibc-2.44-57-bin"
           ],
-          "closure": "3di0b0pazj2bsar8w0hjk67q727zf1jm-playwright-browsers-1.64.1",
-          "version": "1.64.1"
+          "closure": "fnl137v40d47icr3x1qf1ilkgb2z38qz-playwright-browsers-1.65.2",
+          "version": "1.65.2"
         },
         "pnpm": {
           "buildIdentity": [
@@ -7185,8 +7222,8 @@
             "m2ar7c5ylhgg8vp7dfdx9bhjfvki5xdg-coreutils-9.12",
             "mp16h7rx5nghmbrim2xz8blqyp9bs3av-bash-interactive-5.3p20-dev"
           ],
-          "closure": "4vl895s5ynpq7vj9w4pdj1fir6fzrp1i-pnpm-12.15.0",
-          "version": "12.15.0"
+          "closure": "bvazfa5lc8mr9ms9yggiyi9y7cg8zz3b-pnpm-12.29.0",
+          "version": "12.29.0"
         },
         "postgresql-with-pgvector": {
           "buildIdentity": [
@@ -7281,8 +7318,8 @@
     },
     "x86_64-linux": {
       "binding": {
-        "environment_sha256": "b954054bc81e5ef5c0b32ae58c18b971568e1f254ac8d7b8dc3590c5638a949b",
-        "inventory_sha256": "796fe223de49a0dbe45f57673d37b6e418df6432fda8d7ae53808f07ed376410",
+        "environment_sha256": "1fc0271f4e91f2fab0e24227d3feff45ff7645b61fbc4a50b6a2d1ba66e3c604",
+        "inventory_sha256": "671fd8f47848133aeb783573155c2792b191bab8a574fab91dec1a0661cc6f43",
         "profile": null,
         "version": 2
       },
@@ -7388,18 +7425,6 @@
           "nar_hash": "sha256:101ibfvnq7fm71bvd6ns2md0rbv182q9qd6mbrf9gqvixvnzmc5p",
           "nar_size": 10674096,
           "references": []
-        },
-        {
-          "hash_name": "1fng2iqlx5y8rqvhjp9203mymzyny6cz-go-1.27.3",
-          "nar_hash": "sha256:12a9bmpvm0mcf295v841i03zzbapgip39vahsywsv1xpc5ysq7hp",
-          "nar_size": 239090592,
-          "references": [
-            "fsrw69w5mx838p7xydbdvywhwl6wnbjw-tzdata-2026e",
-            "i68jrr4ixqmpb5dk5phddx7bnhlwqffs-mailcap-2.1.54",
-            "j1dffl1f3g8wphn77q69k4y4ccw36bzw-iana-etc-20251215",
-            "nnm9gdr70ihc6zc9298mzz8jpcgaciql-bash-5.3p20",
-            "pqyiidz5mi73wv5f91d48s9plcqyj5bz-glibc-2.44-57"
-          ]
         },
         {
           "hash_name": "1g70k04n1887qkfn4xn26av35jwcd8n9-libuv-1.53.0",
@@ -7854,12 +7879,6 @@
           ]
         },
         {
-          "hash_name": "89igyzp72y4ky0qyj4x5r52z84w203ki-strip.sh",
-          "nar_hash": "sha256:1g7aj4jiklwafv67nspk15zdg69g4lnh27nvdyahhfqrnydbnwg6",
-          "nar_size": 4616,
-          "references": []
-        },
-        {
           "hash_name": "8awcq8rqlfmrk2qp202fbv09zpvr6bh4-ncurses-6.6-dev",
           "nar_hash": "sha256:0k5s2x9a2bdfila09xmndr334d1hl8vjvkanjnvs75d5zydx1as7",
           "nar_size": 392264,
@@ -8004,10 +8023,6 @@
           "references": [
             "9ywrmani4xx0n9j96f6nx4gqk1q2k99b-perl5.42.3-MIME-Base32-1.303"
           ]
-        },
-        {
-          "hash_name": "9zrs57hrmqgk8d536xdw57r9cfhdh9kz-pnpm-12.15.0",
-          "references": []
         },
         {
           "hash_name": "a4g87k8a55dj4pp8g03wjy04aighrfa4-libxcomposite-0.4.7",
@@ -8651,6 +8666,33 @@
           ]
         },
         {
+          "hash_name": "isfy5x66gz9gp489z08j8lqcfc6f9a3d-playwright-browsers-1.65.2",
+          "references": [
+            "0c701ppqas1m3ldi0l7yzgbjqzc4i0xa-libxext-1.3.7",
+            "1ai5h17z7mr1ls781ijikg32bsmhm8qp-noto-fonts-color-emoji-2.051",
+            "3sj8msrsym648f35mk3gb3pp385hhk8r-gcc-16.2.0-libgcc",
+            "4kj51k0kzrbwx5m4h3fpjkkl5wc2gdbd-alsa-lib-1.2.16.1",
+            "7rx5im6jbgyfhrl0lc0kyxd9yf14rdxc-expat-2.9.0",
+            "a4g87k8a55dj4pp8g03wjy04aighrfa4-libxcomposite-0.4.7",
+            "a5diwsvrwyx715bb1i8hgbji0wyinpsc-nss-3.112.5",
+            "b1l7xgbsd30sxxyg4ky013j2y4m4xrww-mesa-libgbm-26.1.3",
+            "cgzr5afjdbx30j7g44z2h92i8h3828k2-systemd-minimal-libs-262",
+            "d5dsf0h0r0fpi48rgvi7hmnac3mzj2s8-libxcb-1.17.0",
+            "d6ygipmny4pw7h61b255yafbnvqjbmnx-libx11-1.8.14",
+            "ddqbzpn77xmi900rj1a7wy8b5lbwm4ay-glib-2.88.3",
+            "f071zdsvhigzjm4c4xk4chvpfmkl0cvd-at-spi2-core-2.60.6",
+            "mp9krn4yrm1hwh657y1aa2jv0x97fbin-libxkbcommon-1.13.2",
+            "mz1hvwkd5i24d93ihpdczqhn65mik69d-dejavu-fonts-2.37",
+            "nmazql7qnldjj5bwaldiyaw2hgbz7aha-libxfixes-6.0.2",
+            "pqyiidz5mi73wv5f91d48s9plcqyj5bz-glibc-2.44-57",
+            "rn85i5gfri2zsalrvbcihqbb4g84sbsq-libxrandr-1.5.5",
+            "szyh5qg39v1cm1a13lwzqxgdwp0vaprv-liberation-fonts-2.1.5",
+            "wbikdcgx3q49lbvlcgscg0bb8xdkaiz7-nspr-4.40",
+            "x0mrv10p8wk6h8znq6fkn6rgkgdwbgr3-libxdamage-1.1.7",
+            "xj28m1zm1qn3a0zjlvwcz0v4jlg0csi8-dbus-1.16.2-lib"
+          ]
+        },
+        {
           "hash_name": "iydhm2vdrsiczz8ij7vg4016lfm9b1mf-libxcomposite-0.4.7-dev",
           "nar_hash": "sha256:0qlc1bqnz9i6qw25ccwydm8g5f2dy9ivw82y3k4j8lk5ml1ds33n",
           "nar_size": 6240,
@@ -8659,14 +8701,6 @@
             "iydhm2vdrsiczz8ij7vg4016lfm9b1mf-libxcomposite-0.4.7-dev",
             "l51w3h45m9542fcbf1izbqhnvslsvs91-libxfixes-6.0.2-dev",
             "ysvdkrs0mb3wn66fd2jkf2110r6nycvv-xorgproto-2025.1"
-          ]
-        },
-        {
-          "hash_name": "j1dffl1f3g8wphn77q69k4y4ccw36bzw-iana-etc-20251215",
-          "nar_hash": "sha256:14mw555k29qw6wasl5kas94bd59r2dxfaph05rpm1gvybspfvnxl",
-          "nar_size": 571168,
-          "references": [
-            "j1dffl1f3g8wphn77q69k4y4ccw36bzw-iana-etc-20251215"
           ]
         },
         {
@@ -8709,6 +8743,10 @@
           "references": [
             "pqyiidz5mi73wv5f91d48s9plcqyj5bz-glibc-2.44-57"
           ]
+        },
+        {
+          "hash_name": "jshw826qvv399l05hf26x1dk39bzsk9p-go-1.27.5",
+          "references": []
         },
         {
           "hash_name": "jsvghrcvyikk422yvr17g52qxscn5qg5-perl5.42.3-IO-Socket-SSL-2.083",
@@ -9150,6 +9188,10 @@
             "pqyiidz5mi73wv5f91d48s9plcqyj5bz-glibc-2.44-57",
             "qnwk2r737q9yc6m1532aq52q7z12nqqx-hdrhistogram_c-0.11.10"
           ]
+        },
+        {
+          "hash_name": "qq2507xwnxg0ky0i99bzsr8d3nr8b803-pnpm-12.29.0",
+          "references": []
         },
         {
           "hash_name": "qqwfnfl9mxbq498b3nwg68id0f8izrja-util-linux-minimal-2.42.4-mount",
@@ -9761,33 +9803,6 @@
           ]
         },
         {
-          "hash_name": "zpp7i94s575k5pmfbmp8y16c29s3rd9n-playwright-browsers-1.64.1",
-          "references": [
-            "0c701ppqas1m3ldi0l7yzgbjqzc4i0xa-libxext-1.3.7",
-            "1ai5h17z7mr1ls781ijikg32bsmhm8qp-noto-fonts-color-emoji-2.051",
-            "3sj8msrsym648f35mk3gb3pp385hhk8r-gcc-16.2.0-libgcc",
-            "4kj51k0kzrbwx5m4h3fpjkkl5wc2gdbd-alsa-lib-1.2.16.1",
-            "7rx5im6jbgyfhrl0lc0kyxd9yf14rdxc-expat-2.9.0",
-            "a4g87k8a55dj4pp8g03wjy04aighrfa4-libxcomposite-0.4.7",
-            "a5diwsvrwyx715bb1i8hgbji0wyinpsc-nss-3.112.5",
-            "b1l7xgbsd30sxxyg4ky013j2y4m4xrww-mesa-libgbm-26.1.3",
-            "cgzr5afjdbx30j7g44z2h92i8h3828k2-systemd-minimal-libs-262",
-            "d5dsf0h0r0fpi48rgvi7hmnac3mzj2s8-libxcb-1.17.0",
-            "d6ygipmny4pw7h61b255yafbnvqjbmnx-libx11-1.8.14",
-            "ddqbzpn77xmi900rj1a7wy8b5lbwm4ay-glib-2.88.3",
-            "f071zdsvhigzjm4c4xk4chvpfmkl0cvd-at-spi2-core-2.60.6",
-            "mp9krn4yrm1hwh657y1aa2jv0x97fbin-libxkbcommon-1.13.2",
-            "mz1hvwkd5i24d93ihpdczqhn65mik69d-dejavu-fonts-2.37",
-            "nmazql7qnldjj5bwaldiyaw2hgbz7aha-libxfixes-6.0.2",
-            "pqyiidz5mi73wv5f91d48s9plcqyj5bz-glibc-2.44-57",
-            "rn85i5gfri2zsalrvbcihqbb4g84sbsq-libxrandr-1.5.5",
-            "szyh5qg39v1cm1a13lwzqxgdwp0vaprv-liberation-fonts-2.1.5",
-            "wbikdcgx3q49lbvlcgscg0bb8xdkaiz7-nspr-4.40",
-            "x0mrv10p8wk6h8znq6fkn6rgkgdwbgr3-libxdamage-1.1.7",
-            "xj28m1zm1qn3a0zjlvwcz0v4jlg0csi8-dbus-1.16.2-lib"
-          ]
-        },
-        {
           "hash_name": "zrr9acf2m60fkzdhrk434wf69sfgavl6-util-linux-minimal-2.42.4-swap",
           "nar_hash": "sha256:0j4fblxjpzmkl0qiiggpadc1bi0ylv0mys2435sazbh0v194x85c",
           "nar_size": 164032,
@@ -9827,6 +9842,40 @@
       ],
       "coherence": {
         "buildIdentities": {
+          "go": [
+            37,
+            31,
+            95,
+            112,
+            249,
+            235,
+            43,
+            15,
+            141,
+            133,
+            105,
+            209,
+            137,
+            99,
+            172,
+            181,
+            159,
+            77,
+            29,
+            31,
+            79,
+            40,
+            173,
+            13,
+            10,
+            43,
+            239,
+            160,
+            56,
+            100,
+            168,
+            234
+          ],
           "playwright-browsers": [
             37,
             31,
@@ -10542,34 +10591,6 @@
             },
             {
               "constraint": {
-                "attr": "go_1_27",
-                "context": "profiles.dev",
-                "output": null,
-                "system": "x86_64-linux",
-                "version": "1.27.3"
-              },
-              "package": {
-                "attr_path": "go_1_27",
-                "name": "go",
-                "origin": {
-                  "Channel": {
-                    "build": 350174919,
-                    "evaluation": 1830620,
-                    "release": "nixpkgs/nixpkgs-26.11pre1100667.674a2028661e/"
-                  }
-                },
-                "outputs": {
-                  "out": "/nix/store/1fng2iqlx5y8rqvhjp9203mymzyny6cz-go-1.27.3"
-                },
-                "rev": "674a2028661e550a97400c1cc992b9cca9a668a1",
-                "store_paths": [
-                  "/nix/store/1fng2iqlx5y8rqvhjp9203mymzyny6cz-go-1.27.3"
-                ],
-                "version": "1.27.3"
-              }
-            },
-            {
-              "constraint": {
                 "attr": "jq",
                 "context": "profiles.dev",
                 "output": null,
@@ -11260,7 +11281,7 @@
           }
         },
         "lockSourcePath": "enve.lock",
-        "projectSha256": "ca40e3b3139c2630bdf6d3ce2ccb2a66fa805b3f134333cd6570d3517f406544"
+        "projectSha256": "fd05339e4ebf39e468388a512cb3d31e276333ee1238a5028764b0e6aed8bb1b"
       },
       "environment": {
         "CGO_ENABLED": "0",
@@ -11272,13 +11293,13 @@
         "ENVE_SERVICE_POSTGRES_HOST": "127.0.0.1",
         "ENVE_SERVICE_POSTGRES_PORT": "5442",
         "ENVE_SERVICE_POSTGRES_URL": "postgresql://postgres@127.0.0.1:5442/postgres",
-        "FONTCONFIG_FILE": "$ENVE_STORE_DIR/zpp7i94s575k5pmfbmp8y16c29s3rd9n-playwright-browsers-1.64.1/fonts.conf",
+        "FONTCONFIG_FILE": "$ENVE_STORE_DIR/isfy5x66gz9gp489z08j8lqcfc6f9a3d-playwright-browsers-1.65.2/fonts.conf",
         "GOTOOLCHAIN": "local",
         "MYSQL_HOST": "127.0.0.1",
         "MYSQL_PORT": "${ENVE_SERVICE_MYSQL_PORT}",
         "MYSQL_URL": "mysql://root@127.0.0.1:3316",
         "PGVECTOR_TEST_DB": "host=127.0.0.1 port=${ENVE_SERVICE_POSTGRES_PORT} dbname=grafana_vectors user=grafanatest password=grafanatest sslmode=disable",
-        "PLAYWRIGHT_BROWSERS_PATH": "$ENVE_STORE_DIR/zpp7i94s575k5pmfbmp8y16c29s3rd9n-playwright-browsers-1.64.1",
+        "PLAYWRIGHT_BROWSERS_PATH": "$ENVE_STORE_DIR/isfy5x66gz9gp489z08j8lqcfc6f9a3d-playwright-browsers-1.65.2",
         "PLAYWRIGHT_SKIP_VALIDATE_HOST_REQUIREMENTS": "1",
         "PNPM_MANAGE_PACKAGE_MANAGER_VERSIONS": "false",
         "POSTGRES_HOST": "127.0.0.1",
@@ -11454,19 +11475,47 @@
           "version": "4.10"
         },
         "go": {
-          "closure": "1fng2iqlx5y8rqvhjp9203mymzyny6cz-go-1.27.3",
-          "outputs": [
-            "1fng2iqlx5y8rqvhjp9203mymzyny6cz-go-1.27.3"
+          "buildIdentity": [
+            37,
+            31,
+            95,
+            112,
+            249,
+            235,
+            43,
+            15,
+            141,
+            133,
+            105,
+            209,
+            137,
+            99,
+            172,
+            181,
+            159,
+            77,
+            29,
+            31,
+            79,
+            40,
+            173,
+            13,
+            10,
+            43,
+            239,
+            160,
+            56,
+            100,
+            168,
+            234
           ],
-          "source": {
-            "attr": "go_1_27",
-            "build": 350174919,
-            "evaluation": 1830620,
-            "kind": "channel",
-            "release": "nixpkgs/nixpkgs-26.11pre1100667.674a2028661e/",
-            "rev": "674a2028661e550a97400c1cc992b9cca9a668a1"
-          },
-          "version": "1.27.3"
+          "buildInputs": [
+            "cb987zkxvsv0490753ilrvn5yk7ylgxi-coreutils-9.12",
+            "hr8avz4gx4fbfrjjibn3vhf7cdikhc1y-bash-interactive-5.3p20-dev",
+            "kwyi4bq5s2qgwbhz6cs4gjy57c2zdxws-bash-interactive-5.3p20"
+          ],
+          "closure": "jshw826qvv399l05hf26x1dk39bzsk9p-go-1.27.5",
+          "version": "1.27.5"
         },
         "jq": {
           "closure": "9l0j15jg8634hkb6d4c9y95mpxl0nhrd-jq-1.8.2-bin",
@@ -11596,8 +11645,8 @@
             "xj28m1zm1qn3a0zjlvwcz0v4jlg0csi8-dbus-1.16.2-lib",
             "zwyq3fbja6an15mcv9jvfz0fm8d7q64v-nspr-4.40-dev"
           ],
-          "closure": "zpp7i94s575k5pmfbmp8y16c29s3rd9n-playwright-browsers-1.64.1",
-          "version": "1.64.1"
+          "closure": "isfy5x66gz9gp489z08j8lqcfc6f9a3d-playwright-browsers-1.65.2",
+          "version": "1.65.2"
         },
         "pnpm": {
           "buildIdentity": [
@@ -11639,8 +11688,8 @@
             "hr8avz4gx4fbfrjjibn3vhf7cdikhc1y-bash-interactive-5.3p20-dev",
             "kwyi4bq5s2qgwbhz6cs4gjy57c2zdxws-bash-interactive-5.3p20"
           ],
-          "closure": "9zrs57hrmqgk8d536xdw57r9cfhdh9kz-pnpm-12.15.0",
-          "version": "12.15.0"
+          "closure": "qq2507xwnxg0ky0i99bzsr8d3nr8b803-pnpm-12.29.0",
+          "version": "12.29.0"
         },
         "postgresql-with-pgvector": {
           "buildIdentity": [

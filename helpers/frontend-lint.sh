@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
-# The frontend checks of upstream's frontend-lint.yml for the changed files: prettier
-# (`npm run prettier:check`'s extensions) and eslint (`npm run lint`), with the
+# The frontend checks of upstream's frontend-lint.yml for the changed files: oxfmt
+# (`npm run format:check`'s extensions) and eslint (`npm run lint`), with the
 # repository's configs, from the repository root.
 #
 #   helpers/frontend-lint.sh [--tree] [--base <rev>] <changed file or directory>...
@@ -82,23 +82,27 @@ diff_suppression_files() {
         '(($base[0] // {}) | keys) + (($head[0] // {}) | keys) | unique[] | select(($base[0][.] // null) != ($head[0][.] // null))'
 }
 
-prettier=()
+format=()
 eslint=()
+# Tracked files that .gitignore covers (public/vendor). oxfmt skips them when it searches by
+# itself, as upstream's format:check does, but checks them when they are named, as here.
+declare -A unformatted=()
+while IFS= read -r -d '' file; do unformatted["${file}"]=1; done < <(git ls-files -z -ci --exclude-standard)
 whole=0
 while IFS= read -r file; do
     case "${file}" in
-        eslint.config.js | .prettierrc.js | .prettierignore) whole=1 ;;
+        eslint.config.js | .oxfmtrc.json) whole=1 ;;
     esac
     if [[ -d "${file}" ]]; then
         whole=1
         continue
     fi
-    # Prettier refuses a symbolic link named outright; its own globs skip them.
+    # A symbolic link is left out: the formatter checks its target under its own name.
     [[ -f "${file}" && ! -L "${file}" ]] || continue
     case "${file}" in
-        *.ts | *.tsx | *.js | *.cjs) prettier+=("${file}"); eslint+=("${file}") ;;
+        *.ts | *.tsx | *.js | *.cjs) [[ -n "${unformatted[${file}]:-}" ]] || format+=("${file}"); eslint+=("${file}") ;;
         *.mjs | *.jsx) eslint+=("${file}") ;;
-        *.scss | *.md | *.mdx | *.json) prettier+=("${file}") ;;
+        *.scss | *.md | *.mdx | *.json) [[ -n "${unformatted[${file}]:-}" ]] || format+=("${file}") ;;
     esac
     # When eslint-suppressions.json changes, lint every file whose suppression entry changed
     # between base and head so lowering/removing a suppression fails if violations remain (060-opus, 063-codex).
@@ -127,7 +131,7 @@ if [[ "${whole}" -eq 1 ]]; then
     trap 'rm -f "${list}"' EXIT
     git ls-files -z -- '*.ts' '*.tsx' '*.js' '*.cjs' '*.scss' '*.md' '*.mdx' '*.json' |
         while IFS= read -r -d '' file; do
-            if [[ -f "${file}" && ! -L "${file}" ]]; then printf '%s\0' "${file}"; fi
+            if [[ -f "${file}" && ! -L "${file}" && -z "${unformatted[${file}]:-}" ]]; then printf '%s\0' "${file}"; fi
         done >"${list}"
     count="$(tr -cd '\0' <"${list}" | wc -c | tr -d ' ')"
     if [[ "${count}" -eq 0 ]]; then
@@ -135,11 +139,11 @@ if [[ "${whole}" -eq 1 ]]; then
         exit 1
     fi
     rc=0
-    xargs -0 pnpm exec prettier --check --log-level=warn --ignore-unknown <"${list}" || rc=1
+    xargs -0 pnpm exec oxfmt --check --no-error-on-unmatched-pattern <"${list}" || rc=1
     pnpm exec eslint . || rc=1
     [[ "${rc}" -eq 0 ]] && echo "✅ whole tree: ${count} tracked file(s) formatted, everything linted"
     exit "${rc}"
 fi
-[[ ${#prettier[@]} -gt 0 ]] && pnpm exec prettier --check --log-level=warn --ignore-unknown "${prettier[@]}"
+[[ ${#format[@]} -gt 0 ]] && pnpm exec oxfmt --check --no-error-on-unmatched-pattern "${format[@]}"
 [[ ${#eslint[@]} -gt 0 ]] && pnpm exec eslint --no-error-on-unmatched-pattern "${eslint[@]}"
-echo "✅ ${#prettier[@]} file(s) formatted, ${#eslint[@]} linted"
+echo "✅ ${#format[@]} file(s) formatted, ${#eslint[@]} linted"

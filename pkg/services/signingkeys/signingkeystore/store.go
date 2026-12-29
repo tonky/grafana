@@ -60,7 +60,7 @@ func (s *Store) List(ctx context.Context) ([]signingkeys.SigningKey, error) {
 func (s *Store) Add(ctx context.Context, key *signingkeys.SigningKey, force bool) (*signingkeys.SigningKey, error) {
 	var result *signingkeys.SigningKey
 
-	err := s.dbStore.WithTransactionalDbSession(ctx, func(tx *sqlstore.DBSession) error {
+	addKey := func(tx *sqlstore.DBSession) error {
 		existingKey := &signingkeys.SigningKey{}
 		exists, err := tx.SQL("SELECT * FROM signing_key WHERE key_id = ?", key.KeyID).Get(existingKey)
 		if err != nil && !errors.Is(err, sql.ErrNoRows) {
@@ -85,7 +85,15 @@ func (s *Store) Add(ctx context.Context, key *signingkeys.SigningKey, force bool
 
 		result = existingKey
 		return signingkeys.ErrSigningKeyAlreadyExists.Errorf("The specified key already exists: %s", existingKey.KeyID)
-	})
+	}
+
+	err := s.dbStore.WithTransactionalDbSession(ctx, addKey)
+	if s.dbStore.GetDialect().IsUniqueConstraintViolation(err) {
+		// Another caller added the key between our SELECT and INSERT. Its row is committed now, but
+		// only a new transaction can read it: on Postgres the failed INSERT aborted ours, and on
+		// MySQL ours keeps reading the snapshot from before that row.
+		err = s.dbStore.WithTransactionalDbSession(ctx, addKey)
+	}
 
 	if _, ok := s.localCache.Get(cleanupRateLimitKey); !ok {
 		go func() {

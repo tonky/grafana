@@ -43,7 +43,7 @@ func TestNATSCaptureReadinessFailure(t *testing.T) {
 				if mode == "canceled" {
 					cancel()
 				}
-				require.False(t, n.trySubscribe(ctx, func(string, []byte) {}))
+				require.False(t, n.trySubscribe(ctx, func(string, []byte) {}, n.invalidate))
 				require.True(t, subscriber.wasUnsubscribed(), "failed readiness must release the subscription before retrying")
 			})
 		})
@@ -151,7 +151,7 @@ func TestNATSReconnectWaitsForRestoredCapture(t *testing.T) {
 				require.Equal(t, established, duringRestoration)
 
 				if mode != "restored" {
-					for i := 0; i < 2; i++ {
+					for range 2 {
 						if mode != "acknowledgment timed out" {
 							sub.responses <- errors.New("capture not acknowledged")
 						}

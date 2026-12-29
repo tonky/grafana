@@ -16,6 +16,7 @@ pipeline: tests_not_run: [
 			"scripts/cli/checkBundleSize.test.mjs",
 			"scripts/cli/reportBundleMetrics.test.mjs",
 			"scripts/cli/bundleMetrics/*.test.mjs",
+			"scripts/meticulous-coverage.test.mjs",
 		]
 	},
 	{
@@ -33,7 +34,7 @@ pipeline: tests_not_run: [
 	{
 		reason: "Dashboard v2 fixture data modules named *-spec.ts (DashboardV2Spec), imported by Playwright *.spec.ts suites"
 		tests: [
-			"e2e-playwright/dashboard-new-layouts/conditional-rendering/fixtures/*-spec.ts",
+			"e2e-playwright/dashboard-new-layouts/{auto-grid,conditional-rendering,drag-and-drop}/fixtures/*-spec.ts",
 		]
 	},
 	{

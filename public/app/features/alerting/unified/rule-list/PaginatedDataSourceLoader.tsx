@@ -1,5 +1,5 @@
 import { groupBy, isEmpty } from 'lodash';
-import { useEffect, useMemo, useRef } from 'react';
+import { useMemo } from 'react';
 
 import { Trans, t } from '@grafana/i18n';
 import { Icon, LinkButton, Stack, Text } from '@grafana/ui';
@@ -10,7 +10,8 @@ import {
 } from 'app/types/unified-alerting';
 import { type PromRuleGroupDTO } from 'app/types/unified-alerting-dto';
 
-import { AlertingAction, useAlertingAbility } from '../hooks/useAbilities';
+import { useExternalGlobalRuleAbility } from '../hooks/abilities/rules/ruleAbilities';
+import { ExternalRuleAction } from '../hooks/abilities/types';
 import { useHasRulerV2 } from '../hooks/useHasRuler';
 import { groups } from '../utils/navigation';
 import { getPromGroupReadOnlyStatus } from '../utils/rules';
@@ -80,17 +81,6 @@ function PaginatedGroupsLoader({
   // However, if there are filters, we need to fetch more groups from the API to populate one frontend page
   const apiGroupPageSize = getApiGroupPageSize(hasFilters);
 
-  const groupsGenerator = useRef(
-    toIndividualRuleGroups(prometheusGroupsGenerator(rulesSourceIdentifier, apiGroupPageSize))
-  );
-
-  useEffect(() => {
-    const currentGenerator = groupsGenerator.current;
-    return () => {
-      currentGenerator.return();
-    };
-  }, []);
-
   const filterFn = useMemo(() => {
     const { groupMatches } = getDatasourceFilter({
       namespace: namespaceFilter,
@@ -111,7 +101,7 @@ function PaginatedGroupsLoader({
   }, [namespaceFilter, groupFilter]);
 
   const { isLoading, groups, hasMoreGroups, fetchMoreGroups, error } = useLazyLoadPrometheusGroups(
-    groupsGenerator.current,
+    () => toIndividualRuleGroups(prometheusGroupsGenerator(rulesSourceIdentifier, apiGroupPageSize)),
     FRONTED_GROUPED_PAGE_SIZE,
     filterFn
   );
@@ -222,8 +212,8 @@ interface DataSourceGroupActionsProps {
 
 function DataSourceGroupActions({ dsUid, namespaceName, groupName, readOnly }: DataSourceGroupActionsProps) {
   const { hasRuler } = useHasRulerV2(dsUid);
-  const [editRuleSupported, editRuleAllowed] = useAlertingAbility(AlertingAction.UpdateExternalAlertRule);
-  const canEdit = editRuleSupported && editRuleAllowed && !readOnly;
+  const { granted: editRuleAllowed } = useExternalGlobalRuleAbility(ExternalRuleAction.UpdateAlertRule);
+  const canEdit = editRuleAllowed && !readOnly;
 
   if (!hasRuler || !canEdit) {
     return null;

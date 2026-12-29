@@ -2,8 +2,8 @@
   "platforms": {
     "aarch64-darwin": {
       "binding": {
-        "environment_sha256": "4bce96b6759abdda6c3b45d5fc10ceddb5b290f6d9da85395ab85fae2834e545",
-        "inventory_sha256": "1743add74a368cf28bb612a9fd164a911df4351cc3a839d5a1353eb20fe94f38",
+        "environment_sha256": "f07a07bd83e613bbaee4d944d759a45a7378bc8b8813ffcdc17be87c27a7f892",
+        "inventory_sha256": "8af11dcc1b66544a012f7c2164b2044910d2b67dfba124247467496c833c986b",
         "profile": null,
         "version": 2
       },
@@ -156,6 +156,10 @@
             "31iamndp401q2cp73m6cvdl2cqn3fii8-readline-8.3p3",
             "zdslvbbhrpilsyqvcwxywqrwla35h68p-ncurses-6.6"
           ]
+        },
+        {
+          "hash_name": "34g12yxxg9lwrymrinr9sq36sw6jff2l-go-1.27.5",
+          "references": []
         },
         {
           "hash_name": "36c168mc93w4mlmqknam03ffyi6qg0w6-gettext-1.0",
@@ -351,9 +355,6 @@
           ]
         },
         {
-          "hash_name": "6pxxygkbshrw5jyllp0wm3x5a4l3n0iv-pnpm-12.15.0"
-        },
-        {
           "hash_name": "6q0ch426vjf3pfhy67y876p24yf100kz-perl5.42.3-FCGI-ProcManager-0.28",
           "nar_hash": "sha256:1441n0rvyy3x4ah72bk6kgkjf7q9d7h4gaxqsg7ckr016dh1ar0z",
           "nar_size": 28224,
@@ -472,14 +473,6 @@
             "wbqczzx4vd907aiclk4f5jf71dhv4y8d-compiler-rt-libc-21.1.8",
             "x1x1gm4vkysqvi93wndbzskipgqy0nc0-libcxx-21.1.6+apple-sdk-26.5",
             "x4163vs8djgppcmghh5zkr3srmfzagff-libSystem-B"
-          ]
-        },
-        {
-          "hash_name": "8zadk3vid4kvmk3xqv5hcqihd23nj2rw-iana-etc-20251215",
-          "nar_hash": "sha256:12sax7hjp2m542fb7nvfyif134n1z3zymhpdjfbf42fl9rwfbl5x",
-          "nar_size": 571168,
-          "references": [
-            "8zadk3vid4kvmk3xqv5hcqihd23nj2rw-iana-etc-20251215"
           ]
         },
         {
@@ -962,6 +955,10 @@
           ]
         },
         {
+          "hash_name": "k5ld117nmk0khrhjqvkyzc24s2d2dlz9-pnpm-12.29.0",
+          "references": []
+        },
+        {
           "hash_name": "k95ifvjasj6y3indnbk0l5sqs7mrj7zy-libuv-1.53.0",
           "nar_hash": "sha256:00j8bbfc358yfsi3sc8zh02l5ggrr35p9kdhdj74k0yfvy4xah4j",
           "nar_size": 222456,
@@ -1229,17 +1226,6 @@
           ]
         },
         {
-          "hash_name": "s5m10yz53f8778k4mi1irdqzy8iaqri1-go-1.27.3",
-          "nar_hash": "sha256:137m59r6n5jbvxiwli754lsy9v04d9q7y0nab40cq7v89ipzdfml",
-          "nar_size": 234777256,
-          "references": [
-            "8zadk3vid4kvmk3xqv5hcqihd23nj2rw-iana-etc-20251215",
-            "i1pdjlwb27ki88zssg5q2h696v1r1m15-bash-5.3p20",
-            "jjv45y3bl1w4k929ad7v5z75h16gjpzc-mailcap-2.1.54",
-            "v7pl3md4rm2iprj2smf9892wmgj5sh7m-tzdata-2026e"
-          ]
-        },
-        {
           "hash_name": "svkkgla6ini4hg035ka7wb8idm301r1i-apple-sdk-14.4",
           "nar_hash": "sha256:13ig1b2kyy8754vrrgx744q9k4w3k56swflpfmilqkpl5iaavc6r",
           "nar_size": 344353672,
@@ -1434,6 +1420,40 @@
       ],
       "coherence": {
         "buildIdentities": {
+          "go": [
+            37,
+            31,
+            95,
+            112,
+            249,
+            235,
+            43,
+            15,
+            141,
+            133,
+            105,
+            209,
+            137,
+            99,
+            172,
+            181,
+            159,
+            77,
+            29,
+            31,
+            79,
+            40,
+            173,
+            13,
+            10,
+            43,
+            239,
+            160,
+            56,
+            100,
+            168,
+            234
+          ],
           "pnpm": [
             37,
             31,
@@ -1801,34 +1821,6 @@
             },
             {
               "constraint": {
-                "attr": "go_1_27",
-                "context": "profiles.dev",
-                "output": null,
-                "system": "aarch64-darwin",
-                "version": "1.27.3"
-              },
-              "package": {
-                "attr_path": "go_1_27",
-                "name": "go",
-                "origin": {
-                  "Channel": {
-                    "build": 350174920,
-                    "evaluation": 1830620,
-                    "release": "nixpkgs/nixpkgs-26.11pre1100667.674a2028661e/"
-                  }
-                },
-                "outputs": {
-                  "out": "/nix/store/s5m10yz53f8778k4mi1irdqzy8iaqri1-go-1.27.3"
-                },
-                "rev": "674a2028661e550a97400c1cc992b9cca9a668a1",
-                "store_paths": [
-                  "/nix/store/s5m10yz53f8778k4mi1irdqzy8iaqri1-go-1.27.3"
-                ],
-                "version": "1.27.3"
-              }
-            },
-            {
-              "constraint": {
                 "attr": "jq",
                 "context": "profiles.dev",
                 "output": null,
@@ -1952,7 +1944,7 @@
           }
         },
         "lockSourcePath": "enve.lock",
-        "projectSha256": "1879f228677073f34a2015be0150c307cbdf8d6740bdb66772b92ff496eb3ab2"
+        "projectSha256": "3cf588d9e390647383153830aba243672243bffacd5e1104eb670666d7a83007"
       },
       "environment": {
         "CGO_ENABLED": "0",
@@ -2129,19 +2121,47 @@
           "version": "4.10"
         },
         "go": {
-          "closure": "s5m10yz53f8778k4mi1irdqzy8iaqri1-go-1.27.3",
-          "outputs": [
-            "s5m10yz53f8778k4mi1irdqzy8iaqri1-go-1.27.3"
+          "buildIdentity": [
+            37,
+            31,
+            95,
+            112,
+            249,
+            235,
+            43,
+            15,
+            141,
+            133,
+            105,
+            209,
+            137,
+            99,
+            172,
+            181,
+            159,
+            77,
+            29,
+            31,
+            79,
+            40,
+            173,
+            13,
+            10,
+            43,
+            239,
+            160,
+            56,
+            100,
+            168,
+            234
           ],
-          "source": {
-            "attr": "go_1_27",
-            "build": 350174920,
-            "evaluation": 1830620,
-            "kind": "channel",
-            "release": "nixpkgs/nixpkgs-26.11pre1100667.674a2028661e/",
-            "rev": "674a2028661e550a97400c1cc992b9cca9a668a1"
-          },
-          "version": "1.27.3"
+          "buildInputs": [
+            "3w8402q1q8x1ayyshq5i3awx2yv6bqaw-bash-interactive-5.3p20-dev",
+            "913158w9ykwyzyhs2rgzr8rd45244qs6-coreutils-9.12",
+            "a8r42jvrfindh7hcbg535mab0kylnfr6-bash-interactive-5.3p20"
+          ],
+          "closure": "34g12yxxg9lwrymrinr9sq36sw6jff2l-go-1.27.5",
+          "version": "1.27.5"
         },
         "jq": {
           "closure": "vvp6grz676r5jvsry7sf7kxqb4lwdd62-jq-1.8.2-bin",
@@ -2213,8 +2233,8 @@
             "913158w9ykwyzyhs2rgzr8rd45244qs6-coreutils-9.12",
             "a8r42jvrfindh7hcbg535mab0kylnfr6-bash-interactive-5.3p20"
           ],
-          "closure": "6pxxygkbshrw5jyllp0wm3x5a4l3n0iv-pnpm-12.15.0",
-          "version": "12.15.0"
+          "closure": "k5ld117nmk0khrhjqvkyzc24s2d2dlz9-pnpm-12.29.0",
+          "version": "12.29.0"
         },
         "python3": {
           "closure": "0jb1qn7qnpbz8774mq5k2c1p84gp0x76-python3-3.14.8",
@@ -2250,8 +2270,8 @@
     },
     "aarch64-linux": {
       "binding": {
-        "environment_sha256": "4bce96b6759abdda6c3b45d5fc10ceddb5b290f6d9da85395ab85fae2834e545",
-        "inventory_sha256": "a6732b82c8162613db6909156ce9445c26da573e8210a588c7e7f0257c27fe7e",
+        "environment_sha256": "f07a07bd83e613bbaee4d944d759a45a7378bc8b8813ffcdc17be87c27a7f892",
+        "inventory_sha256": "fc39f65bb970c6d5dbf8bf93e2e6d784cdc3343343650fa365c74553331c630c",
         "profile": null,
         "version": 2
       },
@@ -2273,18 +2293,6 @@
             "05j3zngh62zmbqchsg11w3pvravhk1jz-hdrhistogram_c-0.11.10",
             "nhphqkv18x8fpf3flz0bsm1h554pawn7-glibc-2.44-57",
             "nw9zbfc171gdsali7fcgl6rayfy5ykkx-zlib-1.3.2"
-          ]
-        },
-        {
-          "hash_name": "0940szmkaskjshd3z0gp2m2kfxcnc424-go-1.27.3",
-          "nar_hash": "sha256:1jc3pwaw0x6llf9x5v7f9xd0hb4ban7z0hwx3f8pip9jvszq5mfz",
-          "nar_size": 233625928,
-          "references": [
-            "7kfrkscfmm8p09q9w392p86rxqji8cbf-mailcap-2.1.54",
-            "a9l8h2d532wk9zpyvl3qms0v5iwbjp67-iana-etc-20251215",
-            "ad9h5b41f7x4fvk22axfjvxykisyjc15-tzdata-2026e",
-            "czx7cscpnqqmc9nwmbpnv2zcvck64mmf-bash-5.3p20",
-            "nhphqkv18x8fpf3flz0bsm1h554pawn7-glibc-2.44-57"
           ]
         },
         {
@@ -2472,9 +2480,6 @@
           ]
         },
         {
-          "hash_name": "4vl895s5ynpq7vj9w4pdj1fir6fzrp1i-pnpm-12.15.0"
-        },
-        {
           "hash_name": "5wzih1n026j37403lyfwmidpa0xvl6al-openssl-3.5.9-dev",
           "nar_hash": "sha256:1xpzq5whcc83ri26qpmmk12wjdr3sz4k41yfwvlxkscfql4yv548",
           "nar_size": 2030576,
@@ -2595,14 +2600,6 @@
           ]
         },
         {
-          "hash_name": "a9l8h2d532wk9zpyvl3qms0v5iwbjp67-iana-etc-20251215",
-          "nar_hash": "sha256:17jqglc5y9840y7nm0pr5f0p5vz1sb3d3wwbwyfjn9m6cc4v9igv",
-          "nar_size": 571168,
-          "references": [
-            "a9l8h2d532wk9zpyvl3qms0v5iwbjp67-iana-etc-20251215"
-          ]
-        },
-        {
           "hash_name": "abk3idrifn9qvgmglbva1k6fc9f3px6x-perl5.42.3-LWP-MediaTypes-6.04",
           "nar_hash": "sha256:1sa6x6bdkhyq6rvx35p4pxiysw8lb2yjqq9ayhsz7gb8ai5a2grl",
           "nar_size": 60168,
@@ -2652,6 +2649,10 @@
             "ir2g9cnz59ab72ylgbnxr31k1vdnbm6c-readline-8.3p3",
             "nhphqkv18x8fpf3flz0bsm1h554pawn7-glibc-2.44-57"
           ]
+        },
+        {
+          "hash_name": "bvazfa5lc8mr9ms9yggiyi9y7cg8zz3b-pnpm-12.29.0",
+          "references": []
         },
         {
           "hash_name": "bwqiramw268bcd9a7bdii37ipjgdr0sp-perl5.42.3-Clone-0.46",
@@ -3310,6 +3311,10 @@
           "references": []
         },
         {
+          "hash_name": "ssr37d6a88342kk99jn9xwpwgzpl8h9n-go-1.27.5",
+          "references": []
+        },
+        {
           "hash_name": "v655z7ikx2xr1pi3vrag6r078aqqivqi-gdbm-1.26-lib",
           "nar_hash": "sha256:04qaz7jf12sw05ncnv2l84imrgx6rlcalfq3yzrp7kbckmr6kanb",
           "nar_size": 566328,
@@ -3538,6 +3543,40 @@
       ],
       "coherence": {
         "buildIdentities": {
+          "go": [
+            37,
+            31,
+            95,
+            112,
+            249,
+            235,
+            43,
+            15,
+            141,
+            133,
+            105,
+            209,
+            137,
+            99,
+            172,
+            181,
+            159,
+            77,
+            29,
+            31,
+            79,
+            40,
+            173,
+            13,
+            10,
+            43,
+            239,
+            160,
+            56,
+            100,
+            168,
+            234
+          ],
           "pnpm": [
             37,
             31,
@@ -3910,34 +3949,6 @@
             },
             {
               "constraint": {
-                "attr": "go_1_27",
-                "context": "profiles.dev",
-                "output": null,
-                "system": "aarch64-linux",
-                "version": "1.27.3"
-              },
-              "package": {
-                "attr_path": "go_1_27",
-                "name": "go",
-                "origin": {
-                  "Channel": {
-                    "build": 350174918,
-                    "evaluation": 1830620,
-                    "release": "nixpkgs/nixpkgs-26.11pre1100667.674a2028661e/"
-                  }
-                },
-                "outputs": {
-                  "out": "/nix/store/0940szmkaskjshd3z0gp2m2kfxcnc424-go-1.27.3"
-                },
-                "rev": "674a2028661e550a97400c1cc992b9cca9a668a1",
-                "store_paths": [
-                  "/nix/store/0940szmkaskjshd3z0gp2m2kfxcnc424-go-1.27.3"
-                ],
-                "version": "1.27.3"
-              }
-            },
-            {
-              "constraint": {
                 "attr": "jq",
                 "context": "profiles.dev",
                 "output": null,
@@ -4062,7 +4073,7 @@
           }
         },
         "lockSourcePath": "enve.lock",
-        "projectSha256": "1879f228677073f34a2015be0150c307cbdf8d6740bdb66772b92ff496eb3ab2"
+        "projectSha256": "3cf588d9e390647383153830aba243672243bffacd5e1104eb670666d7a83007"
       },
       "environment": {
         "CGO_ENABLED": "0",
@@ -4239,19 +4250,47 @@
           "version": "4.10"
         },
         "go": {
-          "closure": "0940szmkaskjshd3z0gp2m2kfxcnc424-go-1.27.3",
-          "outputs": [
-            "0940szmkaskjshd3z0gp2m2kfxcnc424-go-1.27.3"
+          "buildIdentity": [
+            37,
+            31,
+            95,
+            112,
+            249,
+            235,
+            43,
+            15,
+            141,
+            133,
+            105,
+            209,
+            137,
+            99,
+            172,
+            181,
+            159,
+            77,
+            29,
+            31,
+            79,
+            40,
+            173,
+            13,
+            10,
+            43,
+            239,
+            160,
+            56,
+            100,
+            168,
+            234
           ],
-          "source": {
-            "attr": "go_1_27",
-            "build": 350174918,
-            "evaluation": 1830620,
-            "kind": "channel",
-            "release": "nixpkgs/nixpkgs-26.11pre1100667.674a2028661e/",
-            "rev": "674a2028661e550a97400c1cc992b9cca9a668a1"
-          },
-          "version": "1.27.3"
+          "buildInputs": [
+            "brnhnyb8lq3sfkdsdq10i5w85b120imz-bash-interactive-5.3p20",
+            "m2ar7c5ylhgg8vp7dfdx9bhjfvki5xdg-coreutils-9.12",
+            "mp16h7rx5nghmbrim2xz8blqyp9bs3av-bash-interactive-5.3p20-dev"
+          ],
+          "closure": "ssr37d6a88342kk99jn9xwpwgzpl8h9n-go-1.27.5",
+          "version": "1.27.5"
         },
         "jq": {
           "closure": "16bc59xb22679a0mdzvlirr9n6i8ca8m-jq-1.8.2-bin",
@@ -4323,8 +4362,8 @@
             "m2ar7c5ylhgg8vp7dfdx9bhjfvki5xdg-coreutils-9.12",
             "mp16h7rx5nghmbrim2xz8blqyp9bs3av-bash-interactive-5.3p20-dev"
           ],
-          "closure": "4vl895s5ynpq7vj9w4pdj1fir6fzrp1i-pnpm-12.15.0",
-          "version": "12.15.0"
+          "closure": "bvazfa5lc8mr9ms9yggiyi9y7cg8zz3b-pnpm-12.29.0",
+          "version": "12.29.0"
         },
         "python3": {
           "closure": "lq2fsnmg0q3y0vlxn91w8s8wvj1m6fld-python3-3.14.8",
@@ -4360,8 +4399,8 @@
     },
     "x86_64-linux": {
       "binding": {
-        "environment_sha256": "4bce96b6759abdda6c3b45d5fc10ceddb5b290f6d9da85395ab85fae2834e545",
-        "inventory_sha256": "23a4f5a800cde55d6bca3600a64a6ca7a280de5d53f1bb67315e311456f57e08",
+        "environment_sha256": "f07a07bd83e613bbaee4d944d759a45a7378bc8b8813ffcdc17be87c27a7f892",
+        "inventory_sha256": "a8a73342178bf8da0ec768f250020c5ff7a1de16817b3e7062f836a503153669",
         "profile": null,
         "version": 2
       },
@@ -4416,18 +4455,6 @@
             "y3q0hfq2n0jj0nkr6qpxap3dpkvla3j3-perl5.42.3-IO-Compress-2.221",
             "y42liys36jfaqdw19v6sff4rr1d309id-perl5.42.3-IO-HTML-1.004",
             "yxczdrywz8cj9fgpkllfv383smz54pgp-perl5.42.3-Test-RequiresInternet-0.05"
-          ]
-        },
-        {
-          "hash_name": "1fng2iqlx5y8rqvhjp9203mymzyny6cz-go-1.27.3",
-          "nar_hash": "sha256:12a9bmpvm0mcf295v841i03zzbapgip39vahsywsv1xpc5ysq7hp",
-          "nar_size": 239090592,
-          "references": [
-            "fsrw69w5mx838p7xydbdvywhwl6wnbjw-tzdata-2026e",
-            "i68jrr4ixqmpb5dk5phddx7bnhlwqffs-mailcap-2.1.54",
-            "j1dffl1f3g8wphn77q69k4y4ccw36bzw-iana-etc-20251215",
-            "nnm9gdr70ihc6zc9298mzz8jpcgaciql-bash-5.3p20",
-            "pqyiidz5mi73wv5f91d48s9plcqyj5bz-glibc-2.44-57"
           ]
         },
         {
@@ -4813,9 +4840,6 @@
           ]
         },
         {
-          "hash_name": "9zrs57hrmqgk8d536xdw57r9cfhdh9kz-pnpm-12.15.0"
-        },
-        {
           "hash_name": "a76rmqrp6l3w6h9pppfwzb3s6dzi0y4g-zlib-1.3.2-dev",
           "nar_hash": "sha256:06dxl1al0lshvp66grmkgagy4xlf192cilga41ph2nx1wa7q9y1w",
           "nar_size": 122832,
@@ -5083,14 +5107,6 @@
           ]
         },
         {
-          "hash_name": "j1dffl1f3g8wphn77q69k4y4ccw36bzw-iana-etc-20251215",
-          "nar_hash": "sha256:14mw555k29qw6wasl5kas94bd59r2dxfaph05rpm1gvybspfvnxl",
-          "nar_size": 571168,
-          "references": [
-            "j1dffl1f3g8wphn77q69k4y4ccw36bzw-iana-etc-20251215"
-          ]
-        },
-        {
           "hash_name": "j9436i4mh2hlhnlqlk59fq5dc2sprs4i-readline-8.3p3",
           "nar_hash": "sha256:16k6mh1aycwccmyvw1nxdn7lsb7rfnskkhs432nf0061d756897n",
           "nar_size": 518744,
@@ -5106,6 +5122,10 @@
           "references": [
             "pqyiidz5mi73wv5f91d48s9plcqyj5bz-glibc-2.44-57"
           ]
+        },
+        {
+          "hash_name": "jshw826qvv399l05hf26x1dk39bzsk9p-go-1.27.5",
+          "references": []
         },
         {
           "hash_name": "jsvghrcvyikk422yvr17g52qxscn5qg5-perl5.42.3-IO-Socket-SSL-2.083",
@@ -5356,6 +5376,10 @@
             "pqyiidz5mi73wv5f91d48s9plcqyj5bz-glibc-2.44-57",
             "qnwk2r737q9yc6m1532aq52q7z12nqqx-hdrhistogram_c-0.11.10"
           ]
+        },
+        {
+          "hash_name": "qq2507xwnxg0ky0i99bzsr8d3nr8b803-pnpm-12.29.0",
+          "references": []
         },
         {
           "hash_name": "qwzgw6wlb5ghsy3ph0x1p9mvf3mxwms5-mpdecimal-4.0.1",
@@ -5648,6 +5672,40 @@
       ],
       "coherence": {
         "buildIdentities": {
+          "go": [
+            37,
+            31,
+            95,
+            112,
+            249,
+            235,
+            43,
+            15,
+            141,
+            133,
+            105,
+            209,
+            137,
+            99,
+            172,
+            181,
+            159,
+            77,
+            29,
+            31,
+            79,
+            40,
+            173,
+            13,
+            10,
+            43,
+            239,
+            160,
+            56,
+            100,
+            168,
+            234
+          ],
           "pnpm": [
             37,
             31,
@@ -6020,34 +6078,6 @@
             },
             {
               "constraint": {
-                "attr": "go_1_27",
-                "context": "profiles.dev",
-                "output": null,
-                "system": "x86_64-linux",
-                "version": "1.27.3"
-              },
-              "package": {
-                "attr_path": "go_1_27",
-                "name": "go",
-                "origin": {
-                  "Channel": {
-                    "build": 350174919,
-                    "evaluation": 1830620,
-                    "release": "nixpkgs/nixpkgs-26.11pre1100667.674a2028661e/"
-                  }
-                },
-                "outputs": {
-                  "out": "/nix/store/1fng2iqlx5y8rqvhjp9203mymzyny6cz-go-1.27.3"
-                },
-                "rev": "674a2028661e550a97400c1cc992b9cca9a668a1",
-                "store_paths": [
-                  "/nix/store/1fng2iqlx5y8rqvhjp9203mymzyny6cz-go-1.27.3"
-                ],
-                "version": "1.27.3"
-              }
-            },
-            {
-              "constraint": {
                 "attr": "jq",
                 "context": "profiles.dev",
                 "output": null,
@@ -6172,7 +6202,7 @@
           }
         },
         "lockSourcePath": "enve.lock",
-        "projectSha256": "1879f228677073f34a2015be0150c307cbdf8d6740bdb66772b92ff496eb3ab2"
+        "projectSha256": "3cf588d9e390647383153830aba243672243bffacd5e1104eb670666d7a83007"
       },
       "environment": {
         "CGO_ENABLED": "0",
@@ -6349,19 +6379,47 @@
           "version": "4.10"
         },
         "go": {
-          "closure": "1fng2iqlx5y8rqvhjp9203mymzyny6cz-go-1.27.3",
-          "outputs": [
-            "1fng2iqlx5y8rqvhjp9203mymzyny6cz-go-1.27.3"
+          "buildIdentity": [
+            37,
+            31,
+            95,
+            112,
+            249,
+            235,
+            43,
+            15,
+            141,
+            133,
+            105,
+            209,
+            137,
+            99,
+            172,
+            181,
+            159,
+            77,
+            29,
+            31,
+            79,
+            40,
+            173,
+            13,
+            10,
+            43,
+            239,
+            160,
+            56,
+            100,
+            168,
+            234
           ],
-          "source": {
-            "attr": "go_1_27",
-            "build": 350174919,
-            "evaluation": 1830620,
-            "kind": "channel",
-            "release": "nixpkgs/nixpkgs-26.11pre1100667.674a2028661e/",
-            "rev": "674a2028661e550a97400c1cc992b9cca9a668a1"
-          },
-          "version": "1.27.3"
+          "buildInputs": [
+            "cb987zkxvsv0490753ilrvn5yk7ylgxi-coreutils-9.12",
+            "hr8avz4gx4fbfrjjibn3vhf7cdikhc1y-bash-interactive-5.3p20-dev",
+            "kwyi4bq5s2qgwbhz6cs4gjy57c2zdxws-bash-interactive-5.3p20"
+          ],
+          "closure": "jshw826qvv399l05hf26x1dk39bzsk9p-go-1.27.5",
+          "version": "1.27.5"
         },
         "jq": {
           "closure": "9l0j15jg8634hkb6d4c9y95mpxl0nhrd-jq-1.8.2-bin",
@@ -6433,8 +6491,8 @@
             "hr8avz4gx4fbfrjjibn3vhf7cdikhc1y-bash-interactive-5.3p20-dev",
             "kwyi4bq5s2qgwbhz6cs4gjy57c2zdxws-bash-interactive-5.3p20"
           ],
-          "closure": "9zrs57hrmqgk8d536xdw57r9cfhdh9kz-pnpm-12.15.0",
-          "version": "12.15.0"
+          "closure": "qq2507xwnxg0ky0i99bzsr8d3nr8b803-pnpm-12.29.0",
+          "version": "12.29.0"
         },
         "python3": {
           "closure": "xahxrjs30p3mw0a42bqg9ikgkikskw8m-python3-3.14.8",

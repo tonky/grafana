@@ -17,8 +17,8 @@ import (
 	"github.com/stretchr/testify/require"
 	"gopkg.in/ini.v1"
 
-	appplugin "github.com/grafana/grafana-app-sdk/plugin"
 	"github.com/grafana/grafana-azure-sdk-go/v2/azsettings"
+	sdkauth "github.com/grafana/grafana-plugin-sdk-go/backend/auth"
 	"github.com/grafana/grafana/pkg/plugins"
 	"github.com/grafana/grafana/pkg/plugins/auth"
 	v3 "github.com/grafana/grafana/pkg/plugins/backendplugin/v3"
@@ -38,6 +38,8 @@ type fakeMarketplaceLicensing struct {
 	prepareErr   error
 	prepareCalls int
 	preparedWith string
+
+	validationKeys string
 }
 
 // newTestMarketplaceLicensing returns a fake marketplace environment with appURL.
@@ -55,6 +57,11 @@ func (e *fakeMarketplaceLicensing) LicenseToken(_ context.Context, pluginID stri
 	e.prepareCalls++
 	e.preparedWith = pluginID
 	return e.token, e.prepareErr
+}
+
+// ValidationKeys returns the configured validation keys.
+func (e *fakeMarketplaceLicensing) ValidationKeys() string {
+	return e.validationKeys
 }
 
 var _ marketplacelicensing.Licensing = (*fakeMarketplaceLicensing)(nil)
@@ -183,7 +190,7 @@ func TestPluginEnvVarsProvider_signingKeysEnvVars(t *testing.T) {
 	ctx := setOpenFeatureFlags(t, marketplaceLicensingOff)
 	jwks, err := v3.LocalSigningKeys()
 	require.NoError(t, err)
-	want := appplugin.EnvVarGrafanaJWKS + "=" + jwks
+	want := sdkauth.EnvVarGrafanaJWKS + "=" + jwks
 
 	envVars := func(localTokens bool) []string {
 		cfg := &PluginInstanceCfg{LocalPluginTokens: localTokens, Features: featuremgmt.WithFeatures()}
@@ -222,8 +229,8 @@ func TestPluginEnvVarsProvider_apiAccessEnvVars(t *testing.T) {
 
 	t.Run("passed to app plugins when Grafana signs tokens itself", func(t *testing.T) {
 		env := envVars(true, app(false))
-		assert.Contains(t, env, appplugin.EnvVarAPIAccessRouterURL+"=http://localhost:3000")
-		assert.Contains(t, env, appplugin.EnvVarAPIAccessTokenExchangeURL+"=http://localhost:3000"+pluginauth.TokenExchangePath)
+		assert.Contains(t, env, sdkauth.EnvVarAPIAccessRouterURL+"=http://localhost:3000")
+		assert.Contains(t, env, sdkauth.EnvVarAPIAccessTokenExchangeURL+"=http://localhost:3000"+pluginauth.TokenExchangePath)
 		pluginID, _, ok := v3.LookupLocalAccessPolicyToken(capToken(env))
 		require.True(t, ok)
 		assert.Equal(t, "example-app", pluginID)
@@ -232,8 +239,8 @@ func TestPluginEnvVarsProvider_apiAccessEnvVars(t *testing.T) {
 		cfg := &PluginInstanceCfg{LocalPluginTokens: true, LocalAPIURL: "http://127.0.0.1:3000", GrafanaAppURL: "https://grafana.example.com/", Features: featuremgmt.WithFeatures()}
 		provider := NewEnvVarsProvider(cfg, nil, &fakeSSOSettingsProvider{}, newTestMarketplaceLicensing(""))
 		env := provider.PluginEnvVars(ctx, app(false))
-		assert.Contains(t, env, appplugin.EnvVarAPIAccessRouterURL+"=http://127.0.0.1:3000")
-		assert.Contains(t, env, appplugin.EnvVarAPIAccessTokenExchangeURL+"=http://127.0.0.1:3000"+pluginauth.TokenExchangePath)
+		assert.Contains(t, env, sdkauth.EnvVarAPIAccessRouterURL+"=http://127.0.0.1:3000")
+		assert.Contains(t, env, sdkauth.EnvVarAPIAccessTokenExchangeURL+"=http://127.0.0.1:3000"+pluginauth.TokenExchangePath)
 	})
 	t.Run("does not fall back to the public URL", func(t *testing.T) {
 		cfg := &PluginInstanceCfg{LocalPluginTokens: true, GrafanaAppURL: "https://load-balancer.example.com/", Features: featuremgmt.WithFeatures()}
@@ -244,15 +251,40 @@ func TestPluginEnvVarsProvider_apiAccessEnvVars(t *testing.T) {
 		cfg := &PluginInstanceCfg{LocalPluginTokens: true, LocalAPIURL: "https://grafana.internal:8443/grafana/", Features: featuremgmt.WithFeatures()}
 		provider := NewEnvVarsProvider(cfg, nil, &fakeSSOSettingsProvider{}, newTestMarketplaceLicensing(""))
 		env := provider.PluginEnvVars(ctx, app(false))
-		require.Contains(t, env, appplugin.EnvVarAPIAccessRouterURL+"=https://grafana.internal:8443/grafana")
-		require.Contains(t, env, appplugin.EnvVarAPIAccessTokenExchangeURL+"=https://grafana.internal:8443/grafana"+pluginauth.TokenExchangePath)
+		require.Contains(t, env, sdkauth.EnvVarAPIAccessRouterURL+"=https://grafana.internal:8443/grafana")
+		require.Contains(t, env, sdkauth.EnvVarAPIAccessTokenExchangeURL+"=https://grafana.internal:8443/grafana"+pluginauth.TokenExchangePath)
 	})
 	t.Run("binds the started plugin's own manifest to its token", func(t *testing.T) {
-		pluginID, manifest, ok := v3.LookupLocalAccessPolicyToken(capToken(envVars(true, app(false))))
+		pluginID, manifests, ok := v3.LookupLocalAccessPolicyToken(capToken(envVars(true, app(false))))
 		require.True(t, ok)
 		require.Equal(t, "example-app", pluginID)
+		require.Len(t, manifests, 1)
+		manifest := manifests[0]
 		require.Equal(t, "example.ext.grafana.app", manifest.Group)
 		require.Equal(t, "dashboards", manifest.ExtraPermissions.AccessKinds[0].Resource)
+	})
+	t.Run("plugin.api.json supplies all groups and plugin access", func(t *testing.T) {
+		dir := t.TempDir()
+		raw := `{"apiVersion":"app.grafana.app/v1alpha1","kind":"PluginManifest","spec":{
+  "id":"example-app","server":true,
+  "access":{"kinds":[{"group":"folders.grafana.app","resource":"folders","actions":["get"]}]},
+  "apis":[{"group":"example.ext.grafana.app","versions":[{"name":"v1","served":true}]},
+  {"group":"example-app","versions":[{"name":"v1","served":true}],"kinds":{"Settings":{
+  "resource":"app","versions":{"v1":{"schemas":{"Settings":{"type":"object","properties":{"spec":{"type":"object"}}}},"health":{}}}}}}]}}`
+		require.NoError(t, os.WriteFile(filepath.Join(dir, "plugin.api.json"), []byte(raw), 0o600))
+		require.NoError(t, os.WriteFile(filepath.Join(dir, "app-sdk-manifest.json"), []byte(manifest), 0o600))
+		plugin := app(true)
+		plugin.FS = plugins.NewLocalFS(dir)
+		id, manifests, ok := v3.LookupLocalAccessPolicyToken(capToken(envVars(true, plugin)))
+		require.True(t, ok)
+		require.Equal(t, "example-app", id)
+		require.Len(t, manifests, 2)
+		require.Equal(t, "example.ext.grafana.app", manifests[0].Group)
+		policy := manifests[1]
+		require.Equal(t, id, policy.Group)
+		require.NotNil(t, policy.ExtraPermissions)
+		require.Len(t, policy.ExtraPermissions.AccessKinds, 1)
+		require.Equal(t, "folders", policy.ExtraPermissions.AccessKinds[0].Resource)
 	})
 	t.Run("not passed to app plugins without a manifest", func(t *testing.T) {
 		// A token on behalf of its caller would still carry the caller's org role.
@@ -286,7 +318,7 @@ func TestPluginEnvVarsProvider_apiAccessEnvVars(t *testing.T) {
 		t.Setenv("API_ACCESS_PASSWORD", "admin")
 		assert.NotEmpty(t, capToken(envVars(true, app(false))))
 	})
-	for _, name := range []string{appplugin.EnvVarAPIAccessRouterURL, "API_ACCESS_ROUTER_URL"} {
+	for _, name := range []string{sdkauth.EnvVarAPIAccessRouterURL, "API_ACCESS_ROUTER_URL"} {
 		t.Run("host API access takes precedence: "+name, func(t *testing.T) {
 			t.Setenv(name, "https://grafana.example.com")
 			assert.False(t, hasAPIAccess(envVars(true, app(false))), "the host environment is forwarded")
@@ -415,6 +447,18 @@ func TestPluginEnvVarsProvider_marketplaceLicensing(t *testing.T) {
 		require.Equal(t, "hmac:marketplace-environment", getEnvVar(envVars, "GF_MARKETPLACE_APP_URL"))
 		_, hasText := getEnvVarWithExists(envVars, "GF_MARKETPLACE_LICENSE_TEXT")
 		require.False(t, hasText)
+		_, hasValidationKeys := getEnvVarWithExists(envVars, "GF_MARKETPLACE_LICENSE_VALIDATION_KEY")
+		require.False(t, hasValidationKeys)
+	})
+
+	t.Run("passes validation keys with the license", func(t *testing.T) {
+		environment := newTestMarketplaceLicensing("hmac:marketplace-environment")
+		environment.token = "database-token"
+		environment.validationKeys = "validation-key-bundle"
+		envVars := newProvider(environment).PluginEnvVars(ctx, &plugins.Plugin{JSONData: plugins.JSONData{ID: "acme-widget"}})
+
+		require.Equal(t, "validation-key-bundle", getEnvVar(envVars, "GF_MARKETPLACE_LICENSE_VALIDATION_KEY"))
+		require.Equal(t, "database-token", getEnvVar(envVars, "GF_MARKETPLACE_LICENSE_TEXT"))
 	})
 
 	t.Run("nested plugin uses the parent's license", func(t *testing.T) {
@@ -532,6 +576,7 @@ func TestPluginEnvVarsProvider_marketplaceLicensing(t *testing.T) {
 			t.Run(tc.name, func(t *testing.T) {
 				ctx := setOpenFeatureFlags(t, tc.flags)
 				environment := newTestMarketplaceLicensing("hmac:marketplace-environment")
+				environment.validationKeys = "validation-key-bundle"
 				provider := NewEnvVarsProvider(&PluginInstanceCfg{
 					MarketplaceLicenseDirectory: tc.directory,
 				}, tc.license, &fakeSSOSettingsProvider{}, environment)
@@ -540,8 +585,10 @@ func TestPluginEnvVarsProvider_marketplaceLicensing(t *testing.T) {
 				require.Zero(t, environment.prepareCalls)
 				_, hasLicense := getEnvVarWithExists(envVars, "GF_MARKETPLACE_LICENSE_PATH")
 				_, hasAppURL := getEnvVarWithExists(envVars, "GF_MARKETPLACE_APP_URL")
+				_, hasValidationKeys := getEnvVarWithExists(envVars, "GF_MARKETPLACE_LICENSE_VALIDATION_KEY")
 				require.False(t, hasLicense)
 				require.False(t, hasAppURL)
+				require.False(t, hasValidationKeys)
 			})
 		}
 	})

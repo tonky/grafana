@@ -193,7 +193,8 @@ if [[ ${#excluded_rel[@]} -gt 0 ]]; then
 fi
 export JEST_PATHS="^${pattern}"
 args=(--ci "--filter=${GRAFANA_ROOT}/helpers/jest-filter.cjs")
-# Persistent Jest transform cache (FINDINGS#F-js-jest-transform-cache-keeps-reads: 100% eBPF-safe).
+# Persistent Jest transform cache. Its reuse hides from recordings what @swc/jest looks up beside
+# a source (`.swcrc` files, source maps): `jestTransformInputs` in .enact/components.cue covers them.
 # Priority: explicit ENACT_JEST_CACHE_DIR -> self-hosted /cache/repo/jest-cache -> .enact/state/jest-cache.
 jest_cache_dir=""
 if [[ "${ENACT_JEST_NO_PERSIST_CACHE:-0}" != "1" ]]; then
@@ -205,6 +206,27 @@ if [[ "${ENACT_JEST_NO_PERSIST_CACHE:-0}" != "1" ]]; then
         jest_cache_dir="${GRAFANA_ROOT}/.enact/state/jest-cache"
     fi
     mkdir -p "${jest_cache_dir}" 2>/dev/null || jest_cache_dir=""
+fi
+# Jest's cache key covers none of those files either, so a transform made before one was added,
+# edited or deleted would be reused. A checkout that has any gets a folder named by their paths
+# and content; one that has none keeps the shared folder. pkg/ holds only Go's fixtures.
+jest_transform_inputs() {
+    local file specs=(':(glob)**/.swcrc' ':(glob)**/*.map' ':(exclude)pkg')
+    local list=(git -C "${GRAFANA_ROOT}" -c "safe.directory=${GRAFANA_ROOT}" ls-files)
+    "${list[@]}" -s -- "${specs[@]}" || return 1
+    "${list[@]}" -mo --exclude-standard -- "${specs[@]}" | LC_ALL=C sort -u \
+        | while IFS= read -r file; do
+            printf '%s\t%s\n' "$(git hash-object "${GRAFANA_ROOT}/${file}" 2>/dev/null || echo deleted)" "${file}"
+        done
+}
+if [[ -n "${jest_cache_dir}" ]]; then
+    if ! transform_inputs="$(jest_transform_inputs)"; then
+        echo "jest.sh: warning: can't list .swcrc files and source maps; using a new Jest cache" >&2
+        jest_cache_dir="$(mktemp -d "${TMPDIR:-/tmp}/enact-jest-cache.XXXXXX")"
+    elif [[ -n "${transform_inputs}" ]]; then
+        jest_cache_dir="${jest_cache_dir}/inputs-$(git hash-object --stdin <<<"${transform_inputs}")"
+        mkdir -p "${jest_cache_dir}"
+    fi
 fi
 [[ -n "${jest_cache_dir}" ]] && args+=("--cacheDirectory=${jest_cache_dir}")
 # Narrow jest-haste-map to the single package directory when running a packages/* component
