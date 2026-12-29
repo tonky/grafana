@@ -589,7 +589,8 @@ pipeline: {
 			uses: [{protocol: "ipc", target: "base", title: "Uses apimachinery, apiserver & unified storage"}]
 			watch_paths:      backendSources
 			depends_on:       ["go-root", "base"]
-			workspace_scope:  include: backendTrees
+			// pkg/tests/compat reads the real CODEOWNERS. Not watched: that would run every browser test.
+			workspace_scope:  include: list.Concat([backendTrees, [".github/CODEOWNERS"]])
 			resources:        {cpus: 4, memory_mb: 5120}
 			shards:           8
 			recorder:         "trace"

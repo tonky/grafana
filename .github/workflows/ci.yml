@@ -103,6 +103,7 @@ env:
   COREPACK_ENABLE_DOWNLOAD_PROMPT: "0"
   ENACT_CACHE_PUBLIC_URL: https://grafana-cache.tonky.dev
   ENACT_CONE_0: |-
+    .github/CODEOWNERS
     Makefile
     apps
     conf
@@ -2871,6 +2872,7 @@ jobs:
           packages/grafana-data/src/types/featureToggles.gen.ts
           packages/grafana-runtime/src/internal/openFeature
           docs/sources/setup-grafana/configure-grafana/feature-toggles/index.md
+          .github/CODEOWNERS
           embed.go
           devenv/dev-dashboards
           devenv/dev-dashboards-without-uid
