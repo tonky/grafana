@@ -243,7 +243,7 @@ export function pluginMetaToPluginConfig(pluginMeta: PluginMeta): AppPluginConfi
     path: pluginMeta.baseUrl,
     preload: true,
     version: pluginMeta.info.version,
-    angular: { detected: false, hideDeprecation: false },
+    angular: pluginMeta.angular ?? { detected: false, hideDeprecation: false },
     loadingStrategy: PluginLoadingStrategy.script,
     dependencies: {
       plugins: [],
