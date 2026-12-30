@@ -21,6 +21,7 @@ from __future__ import annotations
 import argparse
 import collections
 import dataclasses
+import hashlib
 import json
 import os
 import posixpath
@@ -35,7 +36,33 @@ SPEC_SUFFIX = ".spec.ts"
 DEFAULT_CAP = 20
 DEFAULT_FULL_LABEL = "enact:full"
 DEFAULT_SPEC_ORDER_REL = ".enact/e2e/spec_order.json"
+DEFAULT_TRACE_MAP_REL = ".enact/e2e/trace_map.json"
 DEFAULT_ROSTER_REL = ".enact/state/e2e-cap-roster.json"
+
+# Pinned (spec -> sha256) skip list for specs skipped unconditionally by Grafana
+# itself (see Board 302 `302-opus-skip-list-pinned`). Excluded ONLY from
+# discretionary queues and shared top-up while the file SHA-256 matches HEAD.
+# Direct edits and `enact:full` still select them; upstream edits re-admit them.
+DEFAULT_PINNED_SKIP_SPECS: dict[str, str] = {
+    "e2e-playwright/various-suite/frontend-sandbox-app.spec.ts": (
+        "5abede53ac399d47b7f817e1c47058542929a45186e81bed694cb8b95c69de3a"
+    ),
+    "e2e-playwright/various-suite/frontend-sandbox-datasource.spec.ts": (
+        "7b5da1a068ee9f5a29cd615b73434e92661ba28c9f55d2245bf038b6356116b6"
+    ),
+    "e2e-playwright/dashboard-cujs/dashboard-view.spec.ts": (
+        "7e1bf375cff307167aa2f997416ad284c10af737278c48cda85288593b8b7822"
+    ),
+}
+
+# Specs with partial trace recordings: may count as a known loader, NEVER evicted.
+PARTIAL_TRACE_SPECS: frozenset[str] = frozenset(
+    {
+        "e2e-playwright/panels-suite/table-nested.spec.ts",
+        "e2e-playwright/unauthenticated/login.spec.ts",
+        "e2e-playwright/various-suite/verify-i18n.spec.ts",
+    }
+)
 
 SETUP_SPEC_RE = re.compile(
     r"^e2e-playwright/dashboard-cujs/global-(?:setup|teardown)\.spec\.ts$"
@@ -102,8 +129,9 @@ FULL_BYPASS_RULES: tuple[tuple[str, tuple[str, ...]], ...] = (
     ),
 )
 
-# Files under `.enact/**` that only reorder discretionary specs and must not force full suite.
-FULL_BYPASS_EXEMPT = frozenset({DEFAULT_SPEC_ORDER_REL})
+# Files under `.enact/**` that only reorder discretionary specs or carry shadow
+# trace metadata and must not force full suite.
+FULL_BYPASS_EXEMPT = frozenset({DEFAULT_SPEC_ORDER_REL, DEFAULT_TRACE_MAP_REL})
 
 LOCKFILE_EXACT = frozenset(
     {"package.json", "pnpm-lock.yaml", "pnpm-workspace.yaml", ".npmrc"}
@@ -192,6 +220,45 @@ class Classification:
 
 
 @dataclasses.dataclass(frozen=True)
+class TraceMap:
+    frontend_build_key: str
+    specs: tuple[str, ...]
+    complete_specs: frozenset[str]
+    partial_specs: frozenset[str]
+    none_specs: frozenset[str]
+    file_to_loaders: dict[str, frozenset[str]]
+    no_loader_files: frozenset[str]
+    durations_s: dict[str, float]
+
+    def spec_state(self, spec: str) -> str:
+        if spec in self.complete_specs:
+            return "complete"
+        if spec in self.partial_specs:
+            return "partial"
+        return "none"
+
+
+@dataclasses.dataclass(frozen=True)
+class ShadowComparison:
+    today_discretionary: list[str]
+    rule_b_discretionary: list[str]
+    today_est_s: float
+    rule_b_est_s: float
+    today_missing_dur: int
+    rule_b_missing_dur: int
+    added: list[str]
+    displaced: list[str]
+    gained_files: list[str]
+    lost_files: list[str]
+    no_traced_loader_files: list[str]
+    no_safe_swap_count: int
+    loadable_file_count: int
+    baseline_covered_count: int
+    rule_b_covered_count: int
+    changed: bool
+
+
+@dataclasses.dataclass(frozen=True)
 class SelectionResult:
     event: EventDecision
     head_sha: str
@@ -202,6 +269,8 @@ class SelectionResult:
     omitted: list[str]
     bypass_reasons: list[str]
     notes: list[str]
+    skipped_by_grafana: list[str] = dataclasses.field(default_factory=list)
+    shadow: ShadowComparison | None = None
 
 
 def normalize_path(raw: str) -> str:
@@ -1067,6 +1136,270 @@ def load_spec_order(path: Path) -> list[str]:
     return [normalize_path(x) for x in data if normalize_path(x)]
 
 
+def load_trace_map(path: Path) -> TraceMap | None:
+    """Load compact spec->source trace map for Rule B shadow comparison.
+
+    Missing or corrupt files return None so default selection is never blocked.
+    """
+    if not path.is_file():
+        return None
+    try:
+        raw = json.loads(path.read_text(encoding="utf-8"))
+        if not isinstance(raw, dict):
+            return None
+        specs_raw = raw.get("specs")
+        groups_raw = raw.get("groups")
+        if not isinstance(specs_raw, list) or not isinstance(groups_raw, list):
+            return None
+
+        specs = tuple(str(s) for s in specs_raw)
+        partial_raw = raw.get("partial_specs")
+        if partial_raw is None:
+            raise TypeError("partial_specs must be a list")
+        partial_specs = frozenset(str(s) for s in partial_raw)
+        none_raw = raw.get("none_specs", ())
+        if not isinstance(none_raw, list):
+            raise TypeError("none_specs must be a list")
+        none_specs = frozenset(str(s) for s in none_raw)
+        complete_specs = frozenset(s for s in specs if s not in partial_specs)
+
+        file_to_loaders: dict[str, frozenset[str]] = {}
+        for entry in groups_raw:
+            if not isinstance(entry, list) or len(entry) != 2:
+                continue
+            hex_mask, files = entry
+            if not isinstance(hex_mask, str) or not isinstance(files, list):
+                continue
+            try:
+                mask = int(hex_mask, 16)
+            except ValueError:
+                continue
+            loaders = frozenset(
+                specs[i] for i in range(len(specs)) if (mask & (1 << i)) != 0
+            )
+            if not loaders:
+                continue
+            for fpath in files:
+                if isinstance(fpath, str):
+                    file_to_loaders[fpath] = loaders
+
+        no_loader_raw = raw.get("no_loader_files", ())
+        if not isinstance(no_loader_raw, list):
+            raise TypeError("no_loader_files must be a list")
+        no_loader_files = frozenset(
+            str(p) for p in no_loader_raw if isinstance(p, str)
+        )
+        durations_raw = raw.get("durations_s", {})
+        if not isinstance(durations_raw, dict):
+            raise TypeError("durations_s must be an object")
+        durations_s = {
+            str(k): float(v)
+            for k, v in durations_raw.items()
+            if isinstance(k, str) and isinstance(v, (int, float))
+        }
+        return TraceMap(
+            frontend_build_key=str(raw.get("frontend_build_key") or ""),
+            specs=specs,
+            complete_specs=complete_specs,
+            partial_specs=partial_specs,
+            none_specs=none_specs,
+            file_to_loaders=file_to_loaders,
+            no_loader_files=no_loader_files,
+            durations_s=durations_s,
+        )
+    except Exception as exc:
+        sys.stderr.write(
+            f"select_e2e_specs.py: warning: shadow trace map ignored ({path}): {exc}\n"
+        )
+        return None
+
+
+def resolve_active_pinned_skips(
+    repo_root: Path,
+    head_sha: str,
+    head_test_tree: dict[str, str],
+    pinned_skips: dict[str, str] | None,
+) -> frozenset[str]:
+    """Return pinned specs whose exact file SHA-256 at HEAD matches."""
+    if not pinned_skips:
+        return frozenset()
+    active: set[str] = set()
+    env = {**os.environ, "GIT_NO_LAZY_FETCH": "1"}
+    for spec, expected_sha256 in pinned_skips.items():
+        oid = head_test_tree.get(spec)
+        if not oid:
+            continue
+        proc = subprocess.run(
+            ["git", "-C", str(repo_root), "cat-file", "blob", oid],
+            capture_output=True,
+            env=env,
+        )
+        if proc.returncode != 0:
+            sys.stderr.write(
+                f"select_e2e_specs.py: note: pinned skip blob absent locally for {spec}; keeping eligible\n"
+            )
+            continue
+        actual = hashlib.sha256(proc.stdout).hexdigest()
+        if actual == expected_sha256:
+            active.add(spec)
+    return frozenset(active)
+
+
+def _estimate_duration_s(specs: Iterable[str], durations_s: dict[str, float]) -> tuple[float, int]:
+    total = 0.0
+    missing = 0
+    for s in specs:
+        d = durations_s.get(s)
+        if d is None:
+            missing += 1
+        else:
+            total += d
+    return round(total, 1), missing
+
+
+def _greedy_cover_candidates(
+    uncovered_sets: list[set[str]],
+    max_add: int,
+    rank: dict[str, int],
+) -> list[str]:
+    remaining = [s for s in uncovered_sets if s]
+    chosen: list[str] = []
+    while remaining and len(chosen) < max_add:
+        universe = set().union(*remaining)
+        if not universe:
+            break
+        best = max(
+            universe,
+            key=lambda q: (
+                sum(1 for s in remaining if q in s),
+                -rank.get(q, 9999),
+                q,
+            ),
+        )
+        chosen.append(best)
+        remaining = [s for s in remaining if best not in s]
+    return chosen
+
+
+def compute_rule_b_shadow(
+    changed_files: set[str],
+    mandatory: list[str],
+    discretionary: list[str],
+    omitted: list[str],
+    eligible_specs: set[str],
+    trace_map: TraceMap,
+    *,
+    cap: int = DEFAULT_CAP,
+    max_add: int = 5,
+    pinned_skips: frozenset[str] = frozenset(),
+) -> ShadowComparison | None:
+    """Compute Board 302 Step 4 Rule B shadow list without altering selection.
+
+    Trace states:
+    - `complete`: may be added and may be evicted if removal loses no known file.
+    - `partial`: may count as a known loader, NEVER evicted, never added.
+    - `none`: unknown, NEVER evicted, never added.
+    """
+    frontend_changed = sorted(
+        p
+        for p in changed_files
+        if p.startswith(("public/app/", "packages/"))
+        and re.search(r"\.[tj]sx?$", p)
+        and not is_ignored(p)
+    )
+    no_traced_loader = sorted(
+        p for p in frontend_changed if p in trace_map.no_loader_files
+    )
+    loadable: dict[str, frozenset[str]] = {}
+    for p in frontend_changed:
+        loaders = trace_map.file_to_loaders.get(p)
+        if not loaders:
+            continue
+        eligible_loaders = loaders & eligible_specs
+        if eligible_loaders:
+            loadable[p] = eligible_loaders
+
+    if not loadable and not no_traced_loader:
+        return None
+
+    man_set = set(mandatory)
+    cur = list(discretionary)
+    base_list = list(discretionary)
+
+    # Order for tie-breaking mirrors replay swap.py: today's picks first, then omitted.
+    order = base_list + [o for o in omitted if o not in base_list]
+    rank = {q: i for i, q in enumerate(order)}
+
+    # Only `complete`-traced eligible non-pinned specs are candidates to add.
+    addable_pool = (
+        eligible_specs & trace_map.complete_specs
+    ) - man_set - pinned_skips
+
+    def covered_files(picks: Iterable[str]) -> set[str]:
+        active = man_set | set(picks)
+        return {p for p, loaders in loadable.items() if loaders & active}
+
+    base_cov = covered_files(base_list)
+    uncovered_sets = [
+        set(loaders & addable_pool)
+        for p, loaders in loadable.items()
+        if p not in base_cov
+    ]
+    candidates = [
+        q
+        for q in _greedy_cover_candidates(uncovered_sets, max_add, rank)
+        if q not in base_list
+    ]
+
+    added: list[str] = []
+    displaced: list[str] = []
+    no_safe_swap = 0
+
+    for q in candidates:
+        if len(cur) >= cap:
+            keep = covered_files(cur + [q])
+            victim = next(
+                (
+                    d
+                    for d in reversed(cur)
+                    if d not in added
+                    and d in trace_map.complete_specs
+                    and covered_files([c for c in cur if c != d] + [q]) == keep
+                ),
+                None,
+            )
+            if victim is None:
+                no_safe_swap += 1
+                continue
+            cur.remove(victim)
+            displaced.append(victim)
+        cur.append(q)
+        added.append(q)
+
+    rule_b_cov = covered_files(cur)
+    today_est_s, today_missing = _estimate_duration_s(base_list, trace_map.durations_s)
+    rule_b_est_s, rule_b_missing = _estimate_duration_s(cur, trace_map.durations_s)
+
+    return ShadowComparison(
+        today_discretionary=base_list,
+        rule_b_discretionary=cur,
+        today_est_s=today_est_s,
+        rule_b_est_s=rule_b_est_s,
+        today_missing_dur=today_missing,
+        rule_b_missing_dur=rule_b_missing,
+        added=added,
+        displaced=displaced,
+        gained_files=sorted(rule_b_cov - base_cov),
+        lost_files=sorted(base_cov - rule_b_cov),
+        no_traced_loader_files=no_traced_loader,
+        no_safe_swap_count=no_safe_swap,
+        loadable_file_count=len(loadable),
+        baseline_covered_count=len(base_cov),
+        rule_b_covered_count=len(rule_b_cov),
+        changed=set(cur) != set(base_list),
+    )
+
+
 def has_unmatched_product_file(changed_files: set[str], areas: list[dict]) -> bool:
     """Return True if any non-ignored file outside `e2e-playwright/` matches no area."""
     for path in sorted(changed_files):
@@ -1086,10 +1419,15 @@ def pick_discretionary(
     *,
     capped: bool,
     cap: int = DEFAULT_CAP,
+    pinned_skips: frozenset[str] = frozenset(),
 ) -> list[str]:
-    """Round-robin across matched `e2eAreas`; top up from `spec_order` only for shared code."""
+    """Round-robin across matched `e2eAreas`; top up from `spec_order` only for shared code.
+
+    `pinned_skips` are excluded ONLY from discretionary queues and shared top-up.
+    """
     rank = {spec: idx for idx, spec in enumerate(spec_order)}
     default_rank = len(spec_order)
+    discretionary_pool = eligible_specs - must_run - pinned_skips
 
     matched_suites: list[str] = []
     unmatched_product = has_unmatched_product_file(changed_files, areas)
@@ -1106,7 +1444,7 @@ def pick_discretionary(
 
     if not capped and unmatched_product:
         return sorted(
-            eligible_specs - must_run,
+            discretionary_pool,
             key=lambda s: (rank.get(s, default_rank), s),
         )
 
@@ -1115,8 +1453,8 @@ def pick_discretionary(
         prefix = f"{TEST_ROOT}{suite}/"
         suite_specs = [
             s
-            for s in eligible_specs
-            if s.startswith(prefix) and s not in must_run
+            for s in discretionary_pool
+            if s.startswith(prefix)
         ]
         suite_specs.sort(key=lambda s: (rank.get(s, default_rank), s))
         if suite_specs:
@@ -1143,10 +1481,15 @@ def pick_discretionary(
         for spec in spec_order:
             if len(picked) >= cap:
                 break
-            if spec in eligible_specs and spec not in must_run and spec not in seen:
+            if spec in discretionary_pool and spec not in seen:
                 picked.append(spec)
                 seen.add(spec)
     return picked
+
+
+def _fmt_est_time(est_s: float, missing: int) -> str:
+    suffix = f" ({missing} without timing)" if missing else ""
+    return f"{est_s:.1f}s{suffix}"
 
 
 def format_step_summary(result: SelectionResult) -> str:
@@ -1161,6 +1504,10 @@ def format_step_summary(result: SelectionResult) -> str:
         f"({len(result.mandatory)} mandatory, {len(result.discretionary)} discretionary)",
         f"- **Omitted:** {len(result.omitted)} spec(s)",
     ]
+    if result.skipped_by_grafana:
+        lines.append(
+            f"- **Skipped by Grafana:** {len(result.skipped_by_grafana)} spec(s)"
+        )
     if result.bypass_reasons:
         lines.append(f"- **Bypass reason:** {'; '.join(result.bypass_reasons)}")
     if result.notes:
@@ -1176,9 +1523,62 @@ def format_step_summary(result: SelectionResult) -> str:
         for s in result.discretionary:
             lines.append(f"- `{s}`")
         lines.append("\n</details>\n")
+    if result.skipped_by_grafana:
+        lines.append(
+            f"<details><summary>Skipped by Grafana ({len(result.skipped_by_grafana)})</summary>\n"
+        )
+        for s in result.skipped_by_grafana:
+            lines.append(f"- `{s}` (skipped by Grafana; pinned hash matched)")
+        lines.append("\n</details>\n")
     if result.omitted:
         lines.append(f"<details><summary>Omitted specs ({len(result.omitted)})</summary>\n")
         for s in result.omitted:
+            lines.append(f"- `{s}`")
+        lines.append("\n</details>\n")
+    if result.shadow is not None:
+        sh = result.shadow
+        lines.append("#### Step 4 Rule B Shadow Comparison (default selection unchanged)")
+        lines.append("")
+        lines.append(
+            f"- **Today's discretionary:** {len(sh.today_discretionary)} spec(s), "
+            f"est. test time {_fmt_est_time(sh.today_est_s, sh.today_missing_dur)}"
+        )
+        lines.append(
+            f"- **Rule B discretionary:** {len(sh.rule_b_discretionary)} spec(s), "
+            f"est. test time {_fmt_est_time(sh.rule_b_est_s, sh.rule_b_missing_dur)}"
+        )
+        lines.append(
+            f"- **Loadable on-demand files covered:** "
+            f"{sh.baseline_covered_count} -> {sh.rule_b_covered_count} of {sh.loadable_file_count}"
+        )
+        if sh.added:
+            lines.append("- **Added by Rule B:** " + ", ".join(f"`{s}`" for s in sh.added))
+        if sh.displaced:
+            lines.append("- **Displaced by Rule B:** " + ", ".join(f"`{s}`" for s in sh.displaced))
+        if sh.gained_files:
+            lines.append("- **Newly covered files:** " + ", ".join(f"`{p}`" for p in sh.gained_files))
+        if sh.lost_files:
+            lines.append("- **Lost files:** " + ", ".join(f"`{p}`" for p in sh.lost_files))
+        if sh.no_safe_swap_count:
+            lines.append(
+                f"- **Candidates skipped (no safe eviction):** {sh.no_safe_swap_count}"
+            )
+        if sh.no_traced_loader_files:
+            lines.append(
+                "- **Changed files (no traced browser test loads these files):** "
+                + ", ".join(f"`{p}`" for p in sh.no_traced_loader_files)
+            )
+        lines.append("")
+        lines.append(
+            f"<details><summary>Shadow lists: today ({len(sh.today_discretionary)}) vs "
+            f"Rule B ({len(sh.rule_b_discretionary)})</summary>\n"
+        )
+        lines.append("**Today:**")
+        for s in sh.today_discretionary:
+            lines.append(f"- `{s}`")
+        lines.append("")
+        lines.append("**Rule B:**")
+        for s in sh.rule_b_discretionary:
             lines.append(f"- `{s}`")
         lines.append("\n</details>\n")
     return "\n".join(lines) + "\n"
@@ -1191,7 +1591,7 @@ def format_roster_json(
     environ = os.environ if env is None else env
     run_id = (environ.get("GITHUB_RUN_ID") or "").strip() or None
     run_attempt = (environ.get("GITHUB_RUN_ATTEMPT") or "").strip() or None
-    return {
+    out = {
         "event_name": result.event.event_name,
         "event_action": result.event.action,
         "pr_number": result.event.pr_number,
@@ -1206,8 +1606,27 @@ def format_roster_json(
         "mandatory": sorted(result.mandatory),
         "discretionary": sorted(result.discretionary),
         "selected": sorted(result.selected),
+        "skipped_by_grafana": sorted(result.skipped_by_grafana),
         "omitted": sorted(result.omitted),
     }
+    if result.shadow is not None:
+        sh = result.shadow
+        out["shadow"] = {
+            "today_discretionary": sh.today_discretionary,
+            "rule_b_discretionary": sh.rule_b_discretionary,
+            "today_est_s": sh.today_est_s,
+            "rule_b_est_s": sh.rule_b_est_s,
+            "added": sh.added,
+            "displaced": sh.displaced,
+            "gained_files": sh.gained_files,
+            "lost_files": sh.lost_files,
+            "no_traced_loader_files": sh.no_traced_loader_files,
+            "loadable_file_count": sh.loadable_file_count,
+            "baseline_covered_count": sh.baseline_covered_count,
+            "rule_b_covered_count": sh.rule_b_covered_count,
+            "changed": sh.changed,
+        }
+    return out
 
 
 def write_roster_json(
@@ -1239,10 +1658,22 @@ def format_stderr_summary(result: SelectionResult) -> str:
     omitted_part = f"omitted={len(result.omitted)}"
     if is_capped and result.event.event_name == "local" and result.omitted:
         omitted_part += " (set ENACT_E2E_FULL=1 for full suite)"
+    skipped_part = (
+        f" skipped_by_grafana={len(result.skipped_by_grafana)}"
+        if result.skipped_by_grafana
+        else ""
+    )
+    shadow_part = ""
+    if result.shadow is not None:
+        sh = result.shadow
+        shadow_part = (
+            f" shadow_rule_b_changed={sh.changed}"
+            f" (+{len(sh.added)}/-{len(sh.displaced)})"
+        )
     return (
         f"[e2e-select] selected={len(result.selected)} "
         f"(mandatory={len(result.mandatory)}, discretionary={len(result.discretionary)}) "
-        f"{omitted_part} capped={is_capped}\n"
+        f"{omitted_part}{skipped_part} capped={is_capped}{shadow_part}\n"
     )
 
 
@@ -1270,12 +1701,15 @@ def select_specs(
     spec_order: list[str],
     cap: int = DEFAULT_CAP,
     not_run: frozenset[str] = DEFAULT_NOT_RUN,
+    pinned_skips: dict[str, str] | None = None,
+    trace_map: TraceMap | None = None,
     env: dict[str, str] | None = None,
     product_consumer_fn: Callable[
         [GitTreeReader, set[str], set[str] | None],
         tuple[dict[str, set[str]], list[tuple[str, str]]],
     ] = find_product_file_consumers,
 ) -> SelectionResult:
+    effective_pinned = DEFAULT_PINNED_SKIP_SPECS if pinned_skips is None else pinned_skips
     event = read_event_decision(env=env)
     head_sha = git_rev_parse(repo_root, head_ref)
     base_sha = git_rev_parse(repo_root, base_ref) if base_ref.strip() else ""
@@ -1348,6 +1782,9 @@ def select_specs(
             notes=classification.notes,
         )
 
+    active_skips = resolve_active_pinned_skips(
+        repo_root, head_sha, head_test_tree, effective_pinned
+    )
     mandatory = sorted(classification.must_run & eligible_specs)
     discretionary = pick_discretionary(
         changed_files,
@@ -1357,9 +1794,31 @@ def select_specs(
         set(mandatory),
         capped=event.capped,
         cap=cap,
+        pinned_skips=active_skips,
     )
-    selected = sorted(set(mandatory) | set(discretionary))
-    omitted = sorted(eligible_specs - set(selected))
+    selected_set = set(mandatory) | set(discretionary)
+    selected = sorted(selected_set)
+    skipped_by_grafana = sorted((active_skips & eligible_specs) - selected_set)
+    omitted = sorted(eligible_specs - selected_set - set(skipped_by_grafana))
+
+    shadow: ShadowComparison | None = None
+    if trace_map is not None and event.capped:
+        try:
+            shadow = compute_rule_b_shadow(
+                changed_files,
+                mandatory,
+                discretionary,
+                omitted,
+                eligible_specs,
+                trace_map,
+                cap=cap,
+                pinned_skips=active_skips,
+            )
+        except Exception as exc:
+            sys.stderr.write(
+                f"select_e2e_specs.py: warning: shadow trace map ignored: {exc}\n"
+            )
+            shadow = None
 
     return SelectionResult(
         event=event,
@@ -1371,6 +1830,8 @@ def select_specs(
         omitted=omitted,
         bypass_reasons=[],
         notes=classification.notes,
+        skipped_by_grafana=skipped_by_grafana,
+        shadow=shadow,
     )
 
 
@@ -1393,6 +1854,7 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--head", default="HEAD", help="Git head ref/SHA")
     parser.add_argument("--areas-json", default="", help="JSON array of {match, suites}")
     parser.add_argument("--spec-order", default="", help="Path to spec_order.json")
+    parser.add_argument("--trace-map", default="", help="Path to trace_map.json (shadow)")
     parser.add_argument("--cap", type=int, default=DEFAULT_CAP, help="Discretionary spec cap")
     parser.add_argument("changed_files", nargs="*", help="Changed paths ({changed_files})")
     args = parser.parse_args(argv)
@@ -1407,10 +1869,22 @@ def main(argv: list[str] | None = None) -> int:
         if args.spec_order
         else repo_root / DEFAULT_SPEC_ORDER_REL
     )
+    trace_map_path = (
+        Path(args.trace_map)
+        if args.trace_map
+        else repo_root / DEFAULT_TRACE_MAP_REL
+    )
 
     try:
         areas = parse_areas_arg(args.areas_json)
         spec_order = load_spec_order(spec_order_path)
+        try:
+            trace_map = load_trace_map(trace_map_path)
+        except Exception as exc:
+            sys.stderr.write(
+                f"select_e2e_specs.py: warning: shadow trace map ignored ({trace_map_path}): {exc}\n"
+            )
+            trace_map = None
         result = select_specs(
             repo_root,
             args.changed_files,
@@ -1419,6 +1893,7 @@ def main(argv: list[str] | None = None) -> int:
             areas=areas,
             spec_order=spec_order,
             cap=args.cap,
+            trace_map=trace_map,
         )
     except Exception as exc:
         sys.stderr.write(f"select_e2e_specs.py: fail-closed -> full suite: {exc}\n")
