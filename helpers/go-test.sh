@@ -441,8 +441,11 @@ case "${suite}" in
             run_integration_with_flake_retry "" "-p=${sqlite_p}"
             exit $?
         fi
-        # Compile first, as upstream does, so the turn at the database is the tests' alone.
-        go test -vet=off -run='^$' "${packages[@]}" >/dev/null
+        # Compile first, as upstream does, so the turn at the database is the tests' alone, and
+        # a package that doesn't compile fails the shard before it takes the server. Compile
+        # only: `go test -run='^$'` also linked every test binary and threw it away (go caches
+        # no linked test binary), so each package was linked here and again by its worker.
+        go list -export -test "${packages[@]}" >/dev/null
         # One lock per database server (its port), host-wide. /tmp, not TMPDIR: callers export
         # different ones. The kernel releases a flock with its holder, however it dies: a killed
         # Linux job is SIGKILLed (bwrap's --die-with-parent), so no cleanup trap runs, and a

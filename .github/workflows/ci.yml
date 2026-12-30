@@ -1462,6 +1462,7 @@ jobs:
         .dockerignore
         .editorconfig
         .enact
+        .enact/e2e
         .enact/env/e2e
         .enact/env/go
         .enact/env/js

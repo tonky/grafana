@@ -1,6 +1,7 @@
 package enact
 
 import (
+	"encoding/json"
 	"list"
 	"strings"
 )
@@ -35,7 +36,7 @@ let backendTrees = [
 let goRules = {
 	_suite: string
 	out: [
-		{match: ["**/*.go", "**/go.mod", "**/go.sum", "pkg/**", "apps/**"], command: "helpers/go-packages.sh \(_suite) {changed_files}"},
+		{match: ["**/*.go", "**/go.mod", "**/go.sum", "pkg/**", "apps/**", "conf/*.ini", "public/views/*.html"], command: "helpers/go-packages.sh \(_suite) {changed_files}"},
 		{match: ["**/*.md", "**/.golangci.yml", "**/.mockery.yaml", "**/.mockery.yml"], action: "ignore"},
 	]
 }
@@ -153,17 +154,6 @@ let jestScope = {
 			{match: ["{packages,public}/**/*.{ts,tsx,js,jsx,mjs,cjs,json}"], engine: "reach"},
 			jestIgnore,
 		]
-	}
-}
-
-// An e2e feature area: its paths select its playwright.config.ts suites' specs, as git
-// lists them (on a sparse checkout too), the overlay's untracked specs included.
-let e2eSuites = {
-	match: [...string]
-	_suites: [...string]
-	out: {
-		"match": match
-		command: "git ls-files --cached --others --exclude-standard -- " + strings.Join([for suite in _suites {"'e2e-playwright/\(suite)/*.spec.ts'"}], " ")
 	}
 }
 
@@ -924,7 +914,7 @@ pipeline: {
 		e2e: {
 			title: "End-to-end tests (Playwright)", kind: "verification", domain: "verification", root: "e2e-playwright"
 			environment_file: ".enact/env/e2e/enve.cue"
-			watch_paths: [".enact/env/e2e/**", "e2e-playwright/**", "playwright.config.ts", "playwright.storybook.config.ts", "helpers/playwright.sh", "helpers/playwright-enact.config.ts", "helpers/e2e-build.sh", "helpers/e2e-build-cover.sh", "helpers/e2e-build-plugins.sh", "helpers/e2e-cover-shadow.sh", "helpers/e2e-cover-shadow.py", "helpers/e2e-cover-select.sh"]
+			watch_paths: [".enact/env/e2e/**", ".enact/e2e/**", "e2e-playwright/**", "playwright.config.ts", "playwright.storybook.config.ts", "helpers/playwright.sh", "helpers/playwright-enact.config.ts", "helpers/e2e-build.sh", "helpers/e2e-build-cover.sh", "helpers/e2e-build-plugins.sh", "helpers/e2e-cover-shadow.sh", "helpers/e2e-cover-shadow.py", "helpers/e2e-cover-select.sh"]
 			depends_on:  ["backend", "frontend", "@grafana-plugins/grafana-testdata-datasource", "@grafana-plugins/graphite"]
 			resources:   {cpus: 4, memory_mb: 4608}
 			shards:      20
@@ -975,21 +965,39 @@ pipeline: {
 					tests:  ["e2e-playwright/dashboard-cujs/global-setup.spec.ts", "e2e-playwright/dashboard-cujs/global-teardown.spec.ts"]
 					reason: "Project lifecycle setup/teardown specs for dashboard-cujs: global-setup.spec.ts runs automatically via Playwright dependencies: ['dashboard-cujs-setup'] whenever any dashboard-cujs spec runs, while scheduling global-teardown.spec.ts as a standalone target triggers dependencies: ['dashboard-cujs'] and re-runs all 34 dashboard-cujs tests (4.1m duplicate work) inside its shard; each shard tears down its own ephemeral grafana-server"
 				}]
-				// A change whose every file lies in a feature area runs that area's suites
-				// (impl/08); any other file, shared server plumbing included, keeps the suite
-				// whole (`fallback: "all"`).
-				rules: list.Concat([[
-					{match: ["e2e-playwright/**/*.ts"], engine: "typescript"},
-					jestIgnore, buildIgnore,
+				// Keep ignore rules ABOVE the argv rule so deleted unit tests / docs / assets
+				// never hit `Verdict::Unmapped(Deleted)` before the selector runs (295-agy-engine-seams).
+				// Do NOT ignore image fixtures (png/jpg/gif/svg/webm) under `e2e-playwright/**` so
+				// they reach `select_e2e_specs.py`.
+				// The single `match: ["**"]` argv rule replaces the TS, area, harness, and Go rules
+				// (enact merges rule results and `full_component` wins). No `authoritative_empty`.
+				rules: [
+					{
+						match: [
+							"**/*.{md,mdx,scss,css}",
+							"{apps,packages,public,scripts}/**/*.{svg,png,jpg,gif}",
+							"public/app/**/*.{html,txt}",
+							"public/{boot,fonts,img,maps,sass}/**",
+							"public/robots.txt",
+							"{eslint.config.js,eslint-suppressions.json,.oxfmtrc.json,stylelint.config.js,knip.config.ts,.madgerc,.levignore.js}",
+						]
+						action: "ignore"
+					},
+					buildIgnore,
 					// Go and jest tests and stories build into no server or bundle a spec runs against.
 					{match: ["**/*_test.go", "**/*.test.{ts,tsx,js,jsx}", "**/*.stories.{ts,tsx}"], action: "ignore"},
-					// The harness every spec runs under.
-					{match: ["playwright.config.ts", "helpers/playwright.sh", "helpers/playwright-enact.config.ts", "helpers/e2e-build.sh", "helpers/e2e-build-plugins.sh", "helpers/e2e-cover-select.sh", "e2e-playwright/fixtures/**"], action: "full_component"},
-				], [for area in e2eAreas {(e2eSuites & area).out}], [
-					// Non-test Go changes run the whole browser suite (`e2e-cover` Go-coverage
-					// selection dropped: only 8/25 prunable Go commits stayed inside function bodies).
-					{match: ["pkg/**/*.go", "apps/**/*.go"], action: "full_component"},
-				]])
+					{
+						match: ["**"]
+						argv: [
+							"python3",
+							".enact/e2e/select_e2e_specs.py",
+							"--base={diff_base}",
+							"--areas-json=" + json.Marshal([for area in e2eAreas {match: area.match, suites: area._suites}]),
+							"--",
+							"{changed_files}",
+						]
+					},
+				]
 			}
 		}
 
