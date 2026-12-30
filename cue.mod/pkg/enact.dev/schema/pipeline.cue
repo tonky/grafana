@@ -573,6 +573,11 @@ package schema
 	// Whether `indexed_packs` covers the pnpm store; unset follows `indexed_packs`. Set `false`
 	// where a plain registry install is faster than restoring the store.
 	indexed_pnpm?: bool
+	// Whether task and target result lookups probe direct primary `<prefix>/<key>.json`
+	// entries (`true` when unset). `false` skips direct primary result GETs across planning
+	// and shards while preserving tree-matched `pr-receipts/<tree>/<key>.json` promotion,
+	// PR-bucket reads, built-output probes, reach-map reads, and remote writes.
+	primary_result_reads?: bool
 	// Opt-in v2 bucketed `node_modules` pack (`enact ci indexed-pack node-modules-*`).
 	// When true (with `indexed_packs: true`), Node jobs restore materialized `node_modules`
 	// directly inside `enact ci deps install node` instead of restoring the v1 pnpm store.
