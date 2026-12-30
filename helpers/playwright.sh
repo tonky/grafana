@@ -700,6 +700,13 @@ spec_case_count_static() {
 # Use `playwright test --list` (<1s, no browser launch) so dynamically generated suites
 # (e.g. `.forEach` loops like 52-case accessibility.spec.ts, board 103) report exact case
 # counts; fall back to static awk count if listing fails.
+if [[ "${GRAFANA_E2E_REVERSE_TARGETS:-0}" == "1" && ${#targets[@]} -gt 1 ]]; then
+    _rev=()
+    for ((_ri=${#targets[@]}-1; _ri>=0; _ri--)); do _rev+=("${targets[$_ri]}"); done
+    targets=("${_rev[@]}")
+    log_phase reverse_targets done "count=${#targets[@]} reverse_targets=1"
+fi
+
 pw_list_file=""
 if [[ "${all_unauthenticated}" -eq 0 && "${batch_size}" -gt 0 && "${max_cases}" -gt 0 && ${#targets[@]} -gt 1 ]]; then
     pw_list_candidate="${work}/playwright-list.txt"
