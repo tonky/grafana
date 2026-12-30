@@ -43,6 +43,7 @@ let playwrightTestApi = null;
 let currentTestInfoFn = null;
 let testInfoSource = 'none';
 let lazyLookupAttempted = false;
+let diagNotes = [];
 let loadedSpecFromRequire = null;
 let lastKnownTestInfo = null;
 let activeRecord = null;
@@ -83,8 +84,43 @@ function tryCaptureTestApi(exported, hint) {
   return false;
 }
 
+function scanRequireCache() {
+  try {
+    const cache = require.cache || Module._cache || {};
+    const keys = Object.keys(cache);
+    for (const k of keys) {
+      if (!/playwright/i.test(k)) continue;
+      const mod = cache[k];
+      const exp = mod && mod.exports;
+      if (!exp || (typeof exp !== 'object' && typeof exp !== 'function')) continue;
+      if (typeof exp.currentTestInfo === 'function') {
+        currentTestInfoFn = exp.currentTestInfo;
+        testInfoSource = `currentTestInfo:cache:${path.basename(k)}`;
+        return true;
+      }
+      if (exp.test && typeof exp.test.info === 'function') {
+        playwrightTestApi = exp.test;
+        testInfoSource = `test.info:cache:${path.basename(k)}`;
+        return true;
+      }
+      if (typeof exp.info === 'function' && exp.expect) {
+        playwrightTestApi = exp;
+        testInfoSource = `exported.info:cache:${path.basename(k)}`;
+        return true;
+      }
+    }
+    const pwKeys = keys.filter((k) => /playwright/i.test(k)).map((k) => path.basename(k));
+    diagNotes.push(`cache_pw=${pwKeys.slice(0, 12).join(',')}`);
+  } catch (err) {
+    diagNotes.push(`cache_err=${err && err.message}`);
+  }
+  return false;
+}
+
 function lazyLookupTestApi() {
-  if (lazyLookupAttempted || playwrightTestApi || currentTestInfoFn) return;
+  if (playwrightTestApi || currentTestInfoFn) return;
+  if (scanRequireCache()) return;
+  if (lazyLookupAttempted) return;
   lazyLookupAttempted = true;
   try {
     const req = Module.createRequire(path.join(repoRoot, 'package.json'));
@@ -93,28 +129,14 @@ function lazyLookupTestApi() {
       try {
         const mod = req(id);
         if (tryCaptureTestApi(mod, `lazy:${id}`)) return;
-      } catch (_) {
-        // Try next candidate.
+        const keys = mod && typeof mod === 'object' ? Object.keys(mod).slice(0, 10).join(',') : typeof mod;
+        diagNotes.push(`mod_${id}_keys=${keys}`);
+      } catch (err) {
+        diagNotes.push(`req_${id}_err=${err && err.code || err && err.message}`);
       }
     }
-    // Check Playwright internal globals module (used directly by workerMain).
-    for (const base of ['@playwright/test', 'playwright/test']) {
-      try {
-        const resolved = req.resolve(base);
-        const dir = path.dirname(resolved);
-        for (const rel of ['../playwright/lib/common/globals.js', './lib/common/globals.js']) {
-          const globalsPath = path.resolve(dir, rel);
-          if (fs.existsSync(globalsPath)) {
-            const g = req(globalsPath);
-            if (tryCaptureTestApi(g, 'lazy:globals')) return;
-          }
-        }
-      } catch (_) {
-        // Ignore.
-      }
-    }
-  } catch (_) {
-    // Ignore.
+  } catch (err) {
+    diagNotes.push(`createReq_err=${err && err.message}`);
   }
 }
 
@@ -527,6 +549,7 @@ function serializeRecord(rec) {
     pid: process.pid,
     worker: rec.worker,
     test_info_source: testInfoSource,
+    ...(testInfoSource === 'none' && diagNotes.length > 0 ? { diag: diagNotes.slice(0, 4) } : {}),
     project: rec.project,
     phase: rec.phase,
     spec: rec.spec,
@@ -591,12 +614,12 @@ Module._load = function wrappedLoad(request, parent, isMain) {
   const exported = origLoad.apply(this, arguments);
   try {
     if (exported && typeof exported === 'object' && typeof request === 'string') {
-      if (isPlaywrightBrowserModule(request)) {
+      if (isPlaywrightBrowserModule(request) && exported && typeof exported === 'object') {
         if (exported.chromium) wrapBrowserType(exported.chromium);
         if (exported.firefox) wrapBrowserType(exported.firefox);
         if (exported.webkit) wrapBrowserType(exported.webkit);
       }
-      if (!playwrightTestApi && !currentTestInfoFn && (isPlaywrightBrowserModule(request) || PLAYWRIGHT_TEST_RE.test(request))) {
+      if (!playwrightTestApi && !currentTestInfoFn && (typeof request === 'string' && /playwright/i.test(request))) {
         tryCaptureTestApi(exported, `load:${path.basename(request)}`);
       }
     }
