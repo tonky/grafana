@@ -139,7 +139,10 @@ if [[ "${whole}" -eq 1 ]]; then
         exit 1
     fi
     rc=0
-    xargs -0 pnpm exec oxfmt --check --no-error-on-unmatched-pattern <"${list}" || rc=1
+    if ! xargs -0 pnpm exec oxfmt --check --no-error-on-unmatched-pattern <"${list}"; then
+        [[ -n "${CI:-}" ]] && exit 1
+        rc=1
+    fi
     pnpm exec eslint . || rc=1
     [[ "${rc}" -eq 0 ]] && echo "✅ whole tree: ${count} tracked file(s) formatted, everything linted"
     exit "${rc}"
