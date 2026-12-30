@@ -288,21 +288,39 @@ log_phase install_check done "prepared=${ENACT_PREPARED:-none} modules_yaml=${mo
 # the config has to. An environment variable, because Playwright's workers load the config
 # again without the command line.
 run_playwright_cmd() {
-    local arg specs=""
+    local arg specs="" is_list=0
     for arg in "$@"; do
         if [[ "${arg}" == e2e-playwright/* ]]; then
             specs+="${arg}"$'\n'
+        elif [[ "${arg}" == "--list" ]]; then
+            is_list=1
         fi
     done
     local -x ENACT_PLAYWRIGHT_SPECS="${specs}"
+    local node_opts="${NODE_OPTIONS:+$NODE_OPTIONS }-C @grafana-app/source"
+    local -a trace_env=()
+    if [[ "${GRAFANA_E2E_TRACE_SCRIPTS:-0}" == "1" && "${is_list}" -eq 0 ]]; then
+        local hook_path="${PWD}/helpers/trace-scripts-hook.cjs"
+        if [[ -f "${hook_path}" ]]; then
+            local trace_dir=".enact/state/diagnostics/grafana-e2e/script-trace/results"
+            mkdir -p "${trace_dir}"
+            node_opts="--require ${hook_path} ${node_opts}"
+            trace_env=(
+                "GRAFANA_E2E_TRACE_SCRIPTS_OUT=${PWD}/${trace_dir}/shard-${shard_index}-b${trace_batch_tag:-0}.jsonl"
+                "GRAFANA_E2E_TRACE_REPO_ROOT=${PWD}"
+            )
+        fi
+    fi
     if [[ "${playwright_mode}" == "direct" ]]; then
         # Use the staged root Playwright binary directly so pnpm never triggers a
         # redundant workspace install when node_modules is already linked.
         PATH="${PWD}/node_modules/.bin:${PATH}" \
-            NODE_OPTIONS="${NODE_OPTIONS:+$NODE_OPTIONS }-C @grafana-app/source" \
+            NODE_OPTIONS="${node_opts}" \
+            env ${trace_env[@]+"${trace_env[@]}"} \
             ./node_modules/.bin/playwright "$@"
     else
-        NODE_OPTIONS="${NODE_OPTIONS:+$NODE_OPTIONS }-C @grafana-app/source" \
+        NODE_OPTIONS="${node_opts}" \
+            env ${trace_env[@]+"${trace_env[@]}"} \
             pnpm exec playwright "$@"
     fi
 }
@@ -745,6 +763,7 @@ fi
 
 pw_start="$(date +%s)"
 log_phase playwright_test start "mode=${playwright_mode} shard=${shard_index}/${shard_total} targets=${#targets[@]} batches=${batch_count} auth_refreshes=${batch_count} max_cases=${max_cases} workers=${pw_workers:-config} reserved_cpus=${pw_reserved_cpus:-none} live_cpus=${pw_live_cpus} effective_cpus=${pw_effective_cpus}"
+trace_batch_tag=0
 pw_rc=0
 if [[ "${batch_count}" -eq 1 ]]; then
     args=("${base_args[@]}" "--output=${work}/results")
@@ -755,6 +774,7 @@ if [[ "${batch_count}" -eq 1 ]]; then
 else
     for ((b = 0; b < batch_count; b++)); do
         batch_idx=$((b + 1))
+        trace_batch_tag="${batch_idx}"
         # Restart the managed grafana-server with a fresh RUNDIR before each subsequent
         # batch so dashboards/folders created by earlier batches (e.g. dashboard-new-layouts)
         # cannot leak into later suites (e.g. dashboards-suite/dashboard-restore-v1).
@@ -791,6 +811,24 @@ else
     done
 fi
 pw_end="$(date +%s)"
+if [[ "${GRAFANA_E2E_TRACE_SCRIPTS:-0}" == "1" ]]; then
+    trace_dir=".enact/state/diagnostics/grafana-e2e/script-trace/results"
+    merged_trace="${trace_dir}/shard-${shard_index}-scripts.jsonl"
+    rm -f "${merged_trace}"
+    shopt -s nullglob
+    trace_parts=("${trace_dir}/shard-${shard_index}-b"*.w*.jsonl)
+    shopt -u nullglob
+    if [[ ${#trace_parts[@]} -gt 0 ]]; then
+        cat "${trace_parts[@]}" > "${merged_trace}"
+        rm -f "${trace_parts[@]}"
+        log_phase script_trace done "shard=${shard_index} records=$(wc -l < "${merged_trace}" | tr -d ' ') file=${merged_trace}"
+        while IFS= read -r tline; do
+            echo "[script-trace] ${tline}"
+        done < "${merged_trace}"
+    else
+        log_phase script_trace empty "shard=${shard_index} reason=no_worker_jsonl"
+    fi
+fi
 if [[ "${pw_rc}" -eq 0 && "${owed_rc}" -ne 0 ]]; then
     pw_rc="${owed_rc}"
 fi
