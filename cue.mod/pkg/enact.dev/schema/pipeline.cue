@@ -40,6 +40,9 @@ package schema
 	// Minimum shard count when cost-model-driven dynamic shard sizing collapses subcritical
 	// whole-suite or selected-target shards below `shards`/`max_shards` (`1 <= min_shards <= shards`).
 	min_shards?:  int & >0
+	// Optional cap (seconds) on execution-only predicted test work (`predicted_exec_sec`)
+	// per merged shard during subcritical or queue-driven shard collapse. Unset by default.
+	max_shard_work_sec?: number & >0
 	// Targets a shard keeps together, one runner process per group.
 	shard_groups?: #ShardGroups
 	// How a recording run gets footprints of the job's tests.
@@ -861,6 +864,17 @@ package schema
 	global_files?: [...string] | string
 	// Command printing targets for the matching files ({changed_files})
 	command?: string
+	// Direct argv invocation printing targets for the matching files, without a shell.
+	// Mutually exclusive with `command`; required for `authoritative_empty: true`.
+	// A standalone `"{changed_files}"` element in `argv[1..]` is spliced as individual arguments.
+	argv?: [string, ...string]
+	// Opt-in: when this `argv` rule returns no targets (`[]`), its empty answer is
+	// treated as authoritative instead of falling through to the reach map. Requires
+	// `argv` (not shell `command`) with a standalone `"{changed_files}"` element in
+	// `argv[1..]`, `fallback: "none"`, and neither a job `recorder` nor `footprints_from`.
+	// Note: `supplied` holds non-deleted paths only, so any deleted file runs the suite
+	// whole (safe side for now).
+	authoritative_empty?: bool | *false
 	// Rules see the component's own changed files and its dependencies'.
 	// "ignore" says the matching files reach no test; it is decisive, so no other rule
 	// (full_component included) sees them. "full_component" runs the whole suite when a
