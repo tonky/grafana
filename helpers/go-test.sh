@@ -441,6 +441,7 @@ case "${suite}" in
             run_integration_with_flake_retry "" "-p=${sqlite_p}"
             exit $?
         fi
+        t_compile="$(date +%s)"
         # Compile first, as upstream does, so the turn at the database is the tests' alone.
         go test -vet=off -run='^$' "${packages[@]}" >/dev/null
         # One lock per database server (its port), host-wide. /tmp, not TMPDIR: callers export
@@ -456,7 +457,10 @@ case "${suite}" in
             *) port="" ;;
         esac
         exec 9>>"${locks}/${db}-tests-${port}.flock"
+        t_wait="$(date +%s)"
         flock 9
+        t_held="$(date +%s)"
+        echo "go-test.sh: ${db} compile=$((t_wait - t_compile))s lock_wait=$((t_held - t_wait))s lock_acquired=${t_held}" >&2
         # Held by this script alone: a process the tests leave running doesn't keep it.
         # Run DB-aware parallel streams (2w on 2c, 4w PG / 3w MySQL on 4c+) against isolated
         # per-worker databases using a dynamic flock work queue ordered heaviest-first (LPT).
