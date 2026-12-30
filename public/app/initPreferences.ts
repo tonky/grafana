@@ -1,5 +1,4 @@
 import type { Preferences } from '@grafana/api-clients/rtkq/preferences/v1';
-import { getThemeById } from '@grafana/data';
 
 export const initPreferences = async (): Promise<Preferences | undefined> => {
   const preferences = await fetchMergedPreferences();
@@ -58,10 +57,13 @@ export async function fetchMergedPreferences(): Promise<Preferences | undefined>
 }
 
 // Mirrors the DOM theme application from the inline boot script in index.html,
-// but using the merged-preferences value. Updates the <body> class
+// but using the merged-preferences value. Updates lightTheme, the <body> class,
 // and the theme stylesheet <link href>.
 function applyTheme(theme: string) {
-  const isLightTheme = getThemeById(theme).isLight;
+  const isLightTheme =
+    theme === 'system' ? !window.matchMedia('(prefers-color-scheme: dark)').matches : theme === 'light';
+
+  window.grafanaBootData.user.lightTheme = isLightTheme;
 
   document.body.classList.remove('theme-light', 'theme-dark');
   document.body.classList.add(isLightTheme ? 'theme-light' : 'theme-dark');
