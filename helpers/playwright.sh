@@ -825,6 +825,36 @@ if [[ "${GRAFANA_E2E_TRACE_SCRIPTS:-0}" == "1" ]]; then
         while IFS= read -r tline; do
             echo "[script-trace] ${tline}"
         done < "${merged_trace}"
+        # Fail-closed guard: any passed browser test with unknown attribution or missing spec path fails the trial.
+        if ! node -e '
+            const fs = require("fs");
+            const file = process.argv[1];
+            const bad = [];
+            for (const line of fs.readFileSync(file, "utf8").split(/\r?\n/)) {
+                if (!line.trim()) continue;
+                const r = JSON.parse(line);
+                if (r.status === "passed" && r.script_count > 0) {
+                    const missing = [];
+                    if (!r.project || r.project === "unknown") missing.push("project");
+                    if (!r.spec || r.spec === "unknown" || !fs.existsSync(r.spec)) missing.push("spec");
+                    if (!r.phase || r.phase === "unknown" || r.phase === "unattributed") missing.push("phase");
+                    if (!r.status || r.status === "unknown") missing.push("status");
+                    if (!r.title) missing.push("title");
+                    if (missing.length > 0) {
+                        bad.push({ spec: r.spec, title: r.title, missing });
+                    }
+                }
+            }
+            if (bad.length > 0) {
+                console.error("[script-trace] fail-closed attribution check failed:", JSON.stringify(bad));
+                process.exit(1);
+            }
+        ' "${merged_trace}"; then
+            log_phase script_trace attribution_failed "shard=${shard_index} file=${merged_trace}"
+            if [[ "${pw_rc}" -eq 0 ]]; then
+                pw_rc=1
+            fi
+        fi
     else
         log_phase script_trace empty "shard=${shard_index} reason=no_worker_jsonl"
     fi
