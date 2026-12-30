@@ -457,8 +457,8 @@ package schema
 	}
 }
 
-// Opt-in smoke selection budget for pull_request runs. Absent (the default),
-// enact performs full selection with zero change to behavior or emitted workflows.
+// Opt-in smoke selection budget for pull_request runs and `enact run --smoke`. Absent
+// (the default), enact performs full selection with zero change to behavior or emitted workflows.
 #SmokeBudgetConfig: {
 	max_total_suites?:       int & >0 | *10
 	suite_budget_sec?:       number & >0 | *150
