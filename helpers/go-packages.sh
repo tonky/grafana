@@ -13,6 +13,9 @@
 #                whose tests start a Gitea server in Docker (provisioning's git-sync packages:
 #                nanogit's gittest, through testcontainers, shared by every test of the
 #                package). Nothing here runs containers; they are named on stderr.
+# `conf/*.ini` and `public/views/*.html` belong to no package: tests read them through the
+# configuration (`setting.NewCfgFromArgs`, `Load(CommandLineArgs{...})`) or by path. Their
+# readers are the packages whose sources say so, with everything that builds from them.
 # With no file, prints every package of the suite. A file under a testdata tree belongs to
 # the package holding the tree; a module's go.mod or go.sum to every package of the module;
 # any other file to the nearest package above it, as if its code changed (it embeds the
@@ -43,6 +46,8 @@ foreign="$(go_foreign_modules)"
 seeds=""
 test_seeds=""
 module_seeds=""
+reads_config=0
+reads_views=0
 while IFS= read -r file; do
     case "${file}" in
         *_test.go)
@@ -56,6 +61,9 @@ while IFS= read -r file; do
         */testdata/*) kind=test ;;
         *.go) kind=code ;;
         go.mod | go.sum | */go.mod | */go.sum) kind=module ;;
+        # The configuration sets the static root, so its readers can render the views too.
+        conf/*.ini) reads_config=1; continue ;;
+        public/views/*.html) reads_views=1; continue ;;
         # Documentation and lint or mock configuration: no build or test reads them.
         *.md | */.golangci.yml | */.mockery.yaml | */.mockery.yml) continue ;;
         *) kind=asset ;;
@@ -77,7 +85,7 @@ while IFS= read -r file; do
         module) module_seeds+=" ${pkg}" ;;
     esac
 done < <(repo_paths "$@")
-[[ $# -eq 0 || -n "${seeds}${test_seeds}${module_seeds}" ]] || exit 0
+[[ $# -eq 0 || -n "${seeds}${test_seeds}${module_seeds}" || "${reads_config}${reads_views}" != 00 ]] || exit 0
 
 go_discovery_prune_args
 prune=(-name testdata -o -name node_modules -o -name '.?*' -o -name '_*')
@@ -91,10 +99,18 @@ tree_find \( "${prune[@]}" \) -prune -o -type f -name '*.go' -print \
     | sed 's|^\./||' \
     | awk -v module="${module}" -v seeds="${seeds}" -v all="$(( $# == 0 ))" \
         -v test_seeds="${test_seeds}" -v module_seeds="${module_seeds}" -v suite="${suite}" \
-        -v base_modules="${base_modules}" '
+        -v base_modules="${base_modules}" -v reads_config="${reads_config}" -v reads_views="${reads_views}" '
     function package_of(path,    dir) {
         dir = path; sub(/\/[^\/]*$/, "", dir)
         return (dir == path) ? module : module "/" dir
+    }
+    # Whether a line of code reads a changed configuration or view file. pkg/setting itself
+    # opens the file its caller names, so its callers are the readers.
+    function reads_data(path, test, line) {
+        if (line ~ /^[ \t]*\/\//) return 0
+        if (line ~ /(defaults|sample)\.ini/) return test || path !~ /^pkg\/setting\//
+        if (line ~ /CommandLineArgs\{|NewCfgFromArgs\(/) return test || path !~ /^pkg\/setting\//
+        return reads_views && line ~ /public\/views|"public", "views"|\.\.\/public\/?"/
     }
     # Reads one file: its package, the module packages its imports name, and whether it
     # declares an integration test or starts a Gitea container.
@@ -114,7 +130,7 @@ tree_find \( "${prune[@]}" \) -prune -o -type f -name '*.go' -print \
                     # Declarations follow the imports.
                     if (line ~ /^(func|type|var|const)[ \t(]/) {
                         imports_done = 1
-                        if (!test || suite != "integration") break
+                        if ((!test || suite != "integration") && !reads_config && !reads_views) break
                     } else continue
                 }
                 if (!imports_done) {
@@ -127,6 +143,11 @@ tree_find \( "${prune[@]}" \) -prune -o -type f -name '*.go' -print \
                     continue
                 }
             }
+            if ((reads_config || reads_views) && reads_data(path, test, line)) {
+                if (test) test_readers[pkg] = 1
+                else if (!(pkg in readers)) readers[pkg] = 1
+            }
+            if (!test) continue
             if (line ~ /^func TestIntegration/) integration[pkg] = 1
             if (line ~ /NewSharedGitEnv|RunGrafanaWithGitServer|gittest\./) docker[pkg] = 1
         }
@@ -165,6 +186,8 @@ tree_find \( "${prune[@]}" \) -prune -o -type f -name '*.go' -print \
             exit
         }
         # Packages built from a changed one (or changed themselves)...
+        for (pkg in readers) seeds = seeds " " pkg
+        for (pkg in test_readers) test_seeds = test_seeds " " pkg
         n = split(seeds, queue, " "); head = 1
         for (i = 1; i <= n; i++) if (queue[i] != "") built[queue[i]] = 1
         m = split(module_seeds, mods, " ")
