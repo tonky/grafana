@@ -880,6 +880,10 @@ package schema
 	// Note: `supplied` holds non-deleted paths only, so any deleted file runs the suite
 	// whole (safe side for now).
 	authoritative_empty?: bool | *false
+	// Opt-in for `command`/`argv` rules whose selector classifies deleted paths itself
+	// (e.g. via `git diff --name-only --no-renames {diff_base}...HEAD`). Default `false`:
+	// deleted non-doc files return `Unmapped(Deleted)` and keep the whole suite.
+	handles_deleted?: bool | *false
 	// Rules see the component's own changed files and its dependencies'.
 	// "ignore" says the matching files reach no test; it is decisive, so no other rule
 	// (full_component included) sees them. "full_component" runs the whole suite when a
