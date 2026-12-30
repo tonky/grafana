@@ -163,7 +163,7 @@ detect_effective_cpus() {
 }
 
 # Per-DB-worker GOMAXPROCS = max(1, cpus / db_workers).
-# Applied strictly inside DB test-execution worker subshells so line 428 pre-compile/link
+# Applied strictly inside DB test-execution worker subshells so the pre-compile
 # keeps full container CPUs while concurrent DB workers never oversubscribe the host.
 detect_worker_gomaxprocs() {
     local workers="${1:-1}" cpus gmp

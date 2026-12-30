@@ -674,7 +674,7 @@ pipeline: {
 				// - postgres/mysql run 4c (4w x GMP=1 / 3w x GMP=1) at 6 shards each (12 x 4c = 48c on ~36c dedicated fleet, cutting 2 queue waves vs 12 shards).
 				// - postgres & mysql both use 7168M (c4m8g): postgres dropped memory.max events 99x (117k -> 1,236) on c4m8g, while mysql hit 101k on c4m7g; sqlite stays 4c / 7168M + 16 shards.
 				resources:       {cpus: 4, memory_mb: 7168}
-				shards:          [if db == "sqlite" {16}, 6][0]
+				shards:          [if db == "sqlite" {16}, if db == "mysql" {1}, 6][0] // measurement: one MySQL shard
 				if db == "sqlite" {
 					max_shards:       16
 					recorder:         "trace"
