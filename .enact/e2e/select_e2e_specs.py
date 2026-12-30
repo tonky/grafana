@@ -102,6 +102,9 @@ FULL_BYPASS_RULES: tuple[tuple[str, tuple[str, ...]], ...] = (
     ),
 )
 
+# Files under `.enact/**` that only reorder discretionary specs and must not force full suite.
+FULL_BYPASS_EXEMPT = frozenset({DEFAULT_SPEC_ORDER_REL})
+
 LOCKFILE_EXACT = frozenset(
     {"package.json", "pnpm-lock.yaml", "pnpm-workspace.yaml", ".npmrc"}
 )
@@ -439,7 +442,33 @@ def read_event_decision(
 ) -> EventDecision:
     environ = os.environ if env is None else env
     event_name = (environ.get("GITHUB_EVENT_NAME") or "").strip()
+    env_full = (environ.get("ENACT_E2E_FULL") or "").strip() == "1"
+    env_local_cap = (environ.get("ENACT_E2E_LOCAL_CAP") or "").strip() == "1"
+    in_ci = bool(
+        (environ.get("CI") or "").strip()
+        or (environ.get("GITHUB_ACTIONS") or "").strip()
+    )
     if event_name != "pull_request":
+        if env_full:
+            return EventDecision(
+                event_name=event_name or "local",
+                action=event_name or "local",
+                pr_number=None,
+                pr_head_sha=None,
+                capped=False,
+                force_full=True,
+                label_decision="ENACT_E2E_FULL=1 -> full suite",
+            )
+        if not event_name and env_local_cap and not in_ci:
+            return EventDecision(
+                event_name="local",
+                action="local",
+                pr_number=None,
+                pr_head_sha=None,
+                capped=True,
+                force_full=False,
+                label_decision="ENACT_E2E_LOCAL_CAP=1 -> capped discretionary",
+            )
         return EventDecision(
             event_name=event_name or "non-pr",
             action=event_name or "non-pr",
@@ -493,6 +522,16 @@ def read_event_decision(
         for lbl in labels
         if isinstance(lbl, dict) and lbl.get("name") is not None
     }
+    if env_full:
+        return EventDecision(
+            event_name=event_name,
+            action=action,
+            pr_number=pr_number,
+            pr_head_sha=pr_head_sha,
+            capped=True,
+            force_full=True,
+            label_decision="ENACT_E2E_FULL=1 -> full suite",
+        )
     if full_label in label_names:
         return EventDecision(
             event_name=event_name,
@@ -628,7 +667,7 @@ def _check_full_bypasses(
 ) -> list[str]:
     reasons: list[str] = []
     for path in sorted(changed_files):
-        if is_ignored(path):
+        if is_ignored(path) or path in FULL_BYPASS_EXEMPT:
             continue
         for reason, patterns in FULL_BYPASS_RULES:
             if matches_any(patterns, path):
@@ -1191,6 +1230,22 @@ def write_roster_json(
         )
 
 
+def format_stderr_summary(result: SelectionResult) -> str:
+    is_capped = (
+        result.event.capped
+        and not result.event.force_full
+        and not result.bypass_reasons
+    )
+    omitted_part = f"omitted={len(result.omitted)}"
+    if is_capped and result.event.event_name == "local" and result.omitted:
+        omitted_part += " (set ENACT_E2E_FULL=1 for full suite)"
+    return (
+        f"[e2e-select] selected={len(result.selected)} "
+        f"(mandatory={len(result.mandatory)}, discretionary={len(result.discretionary)}) "
+        f"{omitted_part} capped={is_capped}\n"
+    )
+
+
 def write_step_summary(result: SelectionResult, env: dict[str, str] | None = None) -> None:
     environ = os.environ if env is None else env
     summary_path = (environ.get("GITHUB_STEP_SUMMARY") or "").strip()
@@ -1371,6 +1426,7 @@ def main(argv: list[str] | None = None) -> int:
 
     write_step_summary(result)
     write_roster_json(result, repo_root)
+    sys.stderr.write(format_stderr_summary(result))
     sys.stdout.write(json.dumps({"status": "selected", "targets": result.selected}) + "\n")
     return 0
 

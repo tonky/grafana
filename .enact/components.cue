@@ -984,8 +984,8 @@ pipeline: {
 						action: "ignore"
 					},
 					buildIgnore,
-					// Go and jest tests and stories build into no server or bundle a spec runs against.
-					{match: ["**/*_test.go", "**/*.test.{ts,tsx,js,jsx}", "**/*.stories.{ts,tsx}"], action: "ignore"},
+					// Go and jest tests, stories, and Go-only test helpers build into no server or bundle a spec runs against.
+					{match: ["**/*_test.go", "**/*.test.{ts,tsx,js,jsx}", "**/*.stories.{ts,tsx}", "helpers/go-test.sh", "helpers/go-packages.sh"], action: "ignore"},
 					{
 						match: ["**"]
 						argv: [

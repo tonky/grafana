@@ -58,7 +58,7 @@ jobs:
           set -euo pipefail
           mkdir -p "$RUNNER_TEMP/nightly-audit"
           python3 - "$RUNNER_TEMP/nightly-audit/pruned-ledger.json" "$LOOKBACK_HOURS" "$GITHUB_REPOSITORY" <<'PY'
-          import datetime, json, os, subprocess, sys, urllib.request
+          import datetime, json, os, subprocess, sys
 
           out_path, hours_s, repo = sys.argv[1:4]
           hours = max(1, int(hours_s))
@@ -66,7 +66,10 @@ jobs:
 
           # Inspect live R2 pointer + freshness.
           ptr_url = os.environ["ENACT_CACHE_PUBLIC_URL"].rstrip("/") + "/e2e-cover/v1/pointers/enact.json"
-          ptr = json.loads(urllib.request.urlopen(ptr_url, timeout=15).read().decode("utf-8"))
+          ptr = json.loads(subprocess.check_output(
+              ["curl", "-fsSL", "--retry", "3", "--max-time", "15", ptr_url],
+              text=True,
+          ))
 
           # Fetch recently merged PRs targeting enact.
           raw_prs = subprocess.check_output(
@@ -143,7 +146,7 @@ jobs:
           gh workflow run ci.yml -R "${GITHUB_REPOSITORY}" --ref enact -f warm_reach=false
           sleep 8
           dispatched_json=$(gh api "repos/${GITHUB_REPOSITORY}/actions/workflows/ci.yml/runs?event=workflow_dispatch&branch=enact&per_page=5" \
-            --jq --arg ts "$before_ts" '[.workflow_runs[] | select(.created_at >= $ts)] | first // empty')
+            | jq --arg ts "$before_ts" '[.workflow_runs[] | select(.created_at >= $ts)] | first // empty')
           run_id=$(printf '%s' "$dispatched_json" | jq -r '.id // empty')
           run_url=$(printf '%s' "$dispatched_json" | jq -r '.html_url // empty')
           python3 - "$RUNNER_TEMP/nightly-audit/pruned-ledger.json" "${run_id}" "${run_url}" <<'PY'
