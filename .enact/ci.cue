@@ -110,6 +110,8 @@ pipeline: schema.#Pipeline & {
 			public_key: "enve-r2-1:ckHPTeWVef6mba+1AwWHjKYCsUWKPfP9IXPm5YXNoHg="
 			repo:       "tonky/grafana"
 			branch:     "enact"
+			// Skip direct primary R2 result probes (Board 326: 736/736 misses on Grafana baseline).
+			primary_result_reads: false
 			// Unified indexed streaming pack cache (Go, pnpm) replacing legacy go_cacheprog*/go_mod_pack.
 			indexed_packs: true
 			// Hosted jobs installed from the registry in 11-13 s; restoring the pack took 15 s (one run).
