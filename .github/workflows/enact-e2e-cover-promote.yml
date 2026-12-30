@@ -50,8 +50,8 @@ jobs:
     runs-on: ubuntu-26.04
     timeout-minutes: 15
     env:
-      ENACT_BIN_TAG: v0.1.0-dev.93
-      ENACT_BIN_SHA256: 5c41f09fc1f05eb41b9b91d1c9efab98612a144a988c8934e1c8bba2d7b35788
+      ENACT_BIN_TAG: v0.1.0-dev.94
+      ENACT_BIN_SHA256: a5004e0faaf53cfefc422aeabc39b9b61de3d443d39b1093da9b66cede651280
       MODE: ${{ github.event_name == 'workflow_dispatch' && inputs.mode || 'promote' }}
       TARGET_SHA: ${{ inputs.merge_sha || github.sha }}
       SEED_ASSET_URL: ${{ inputs.seed_asset_url || '' }}
