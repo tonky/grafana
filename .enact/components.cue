@@ -939,7 +939,7 @@ pipeline: {
 					}
 					tasks: [{command: "../helpers/e2e-build-plugins.sh", timeout: "20m"}]
 				}
-				test: {technology: "typescript", worker: "github", needs: ["backend:build-cover", "frontend:build", "build-catalog-plugins"], pr_pass_reuse: true, tasks: [{command: "../helpers/playwright.sh {shard_index} {shard_total} {relative_targets}", timeout: "45m"}]}
+				test: {technology: "typescript", worker: "github", needs: ["backend:build-cover", "frontend:build", "build-catalog-plugins"], pr_pass_reuse: true, tasks: [{command: "env GRAFANA_E2E_TRACE_SCRIPTS=1 GRAFANA_E2E_REVERSE_TARGETS=0 ../helpers/playwright.sh {shard_index} {shard_total} {relative_targets}", timeout: "45m"}]}
 			}
 			workspace_scope: {
 				include:              ["e2e-playwright", "playwright.config.ts", "playwright.storybook.config.ts", "conf", "devenv", "emails", "public", "packages", "scripts", "pkg", "apps", "kinds", "embed.go", "Makefile", "go.mod", "go.sum", "go.work", "go.work.sum"]
