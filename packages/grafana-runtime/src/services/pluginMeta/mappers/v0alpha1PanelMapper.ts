@@ -5,6 +5,7 @@ import type { PanelPluginMetas, PanelPluginMetasMapper, PluginMetasResponse } fr
 import type { Spec as v0alpha1Spec } from '../types/meta/types.spec.gen';
 
 import {
+  angularMapper,
   isCorePlugin,
   loadingStrategyMapper,
   stateMapper,
@@ -47,6 +48,7 @@ function specMapper(spec: v0alpha1Spec): PanelPluginMeta {
   const module = spec.module.path;
   const baseUrl = spec.baseURL;
   const signature = signatureStatusMapper(spec, logPluginMetaWarning);
+  const angular = angularMapper(spec);
   const translations = spec.translations;
   const moduleHash = spec.module.hash;
   const aliasIDs = spec.aliasIds;
@@ -64,6 +66,7 @@ function specMapper(spec: v0alpha1Spec): PanelPluginMeta {
     baseUrl,
     signature,
     module,
+    angular,
     loadingStrategy,
     type,
     translations,

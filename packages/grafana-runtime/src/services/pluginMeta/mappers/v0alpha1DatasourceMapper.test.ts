@@ -51,6 +51,10 @@ describe('v0alpha1DatasourceMapper', () => {
       expect(result[pluginId].moduleHash).toEqual(spec.module.hash);
     });
 
+    it('should map angular property correctly', () => {
+      expect(result[pluginId].angular).toEqual({ detected: false });
+    });
+
     it('should map loadingStrategy property correctly', () => {
       const expected =
         spec.module.loadingStrategy === 'script' ? PluginLoadingStrategy.script : PluginLoadingStrategy.fetch;

@@ -120,6 +120,7 @@ describe('settings', () => {
 
         const response = await updateAppPluginSettings(myOrgTestAppSettings.metadata.name, {
           enabled: true,
+          pinned: true,
           jsonData: { apiUrl: 'https://example.com' },
         });
 
@@ -285,6 +286,7 @@ describe('settings', () => {
 
         const response = await updateAppPluginSettings(myOrgTestAppSettings.metadata.name, {
           enabled: false,
+          pinned: false,
           jsonData: { apiUrl: 'https://grafana.com/' },
           secureJsonData: { apiKey: 'the api key', newKey: 'the new key' },
           secureJsonFields: { apiKey: true, password: false },
@@ -370,6 +372,7 @@ describe('settings', () => {
             data: { enabled: false },
             ops: [{ op: 'replace', path: '/spec/enabled', value: false }],
           },
+          { desc: 'sends no changes when only pinned is passed', data: { pinned: true }, ops: [] },
           { desc: 'keeps the stored jsonData when jsonData is empty', data: { jsonData: {} }, ops: [] },
           {
             desc: 'keeps the stored jsonData when jsonData only has undefined values',
@@ -410,7 +413,7 @@ describe('settings', () => {
           },
           {
             desc: 'sends no secure changes for a config page save without secureJsonData',
-            data: { enabled: true, jsonData: { a: 3, b: 2 }, secureJsonFields: { k1: true, k2: true } },
+            data: { enabled: true, pinned: true, jsonData: { a: 3, b: 2 }, secureJsonFields: { k1: true, k2: true } },
             ops: [{ op: 'replace', path: '/spec/jsonData/a', value: 3 }],
           },
         ])('$desc', async ({ data, ops }) => {
@@ -449,6 +452,7 @@ describe('settings', () => {
         const before = await getCachedPromise(async () => {}, { cacheKey: 'getAppPluginSettings-myorg-test-app' });
         const response = await updateAppPluginSettings(myOrgTestAppSettings.metadata.name, {
           enabled: false,
+          pinned: false,
           jsonData: { apiUrl: 'https://grafana.com/' },
           secureJsonData: { apiKey: 'the api key', newKey: 'the new key' },
           secureJsonFields: { apiKey: true, password: false },
@@ -537,6 +541,7 @@ describe('settings', () => {
 
         const response = await updateAppPluginSettings(myOrgTestAppSettings.metadata.name, {
           enabled: false,
+          pinned: false,
           jsonData: { apiUrl: 'https://grafana.com/' },
           secureJsonData: { apiKey: 'the api key', password: 'the password', newKey: 'the new key' },
           secureJsonFields: { apiKey: true, password: false },
@@ -548,6 +553,7 @@ describe('settings', () => {
           '/api/plugins/myorg-test-app/settings',
           {
             enabled: false,
+            pinned: false,
             jsonData: { apiUrl: 'https://grafana.com/' },
             secureJsonData: { apiKey: 'the api key', password: 'the password', newKey: 'the new key' },
             secureJsonFields: { apiKey: true, password: false },
