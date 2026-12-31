@@ -877,8 +877,8 @@ package schema
 	// treated as authoritative instead of falling through to the reach map. Requires
 	// `argv` (not shell `command`) with a standalone `"{changed_files}"` element in
 	// `argv[1..]`, `fallback: "none"`, and neither a job `recorder` nor `footprints_from`.
-	// Note: `supplied` holds non-deleted paths only, so any deleted file runs the suite
-	// whole (safe side for now).
+	// Note: `supplied` holds non-deleted paths only, so any deleted non-doc file runs the suite
+	// whole unless `handles_deleted: true` is set on the rule.
 	authoritative_empty?: bool | *false
 	// Opt-in for `command`/`argv` rules whose selector classifies deleted paths itself
 	// (e.g. via `git diff --name-only --no-renames {diff_base}...HEAD`). Default `false`:
