@@ -648,7 +648,11 @@ jobs:
         if [ "${ENACT_PR_REACH_SEED_READY:-}" = true ] && [ -s "$RUNNER_TEMP/enact-recording-reach/map.bin" ]; then
           REC_REACH_ARGS=(--recording-reach-file "$RUNNER_TEMP/enact-recording-reach/map.bin")
         fi
-        MATRIX=$(enact ci matrix --pipeline .enact --workflow ci --github-output "$GITHUB_OUTPUT" --reach-hand-off "$RUNNER_TEMP/enact-reach" --selection-record .enact/state/selection.json --shard-manifest "$RUNNER_TEMP/enact-shard-manifest" --plan-artifact "$RUNNER_TEMP/enact-plan/enact-plan.json" --carried-passes-out .enact/state/carried_passes.json "${REC_REACH_ARGS[@]}" "$@" --format json) || {
+        SMOKE_ARGS=()
+        if [ "${{ github.event_name == 'pull_request' }}" = true ] && [ "${{ contains(github.event.pull_request.labels.*.name, 'enact:full') }}" = true ]; then
+          SMOKE_ARGS+=(--full-run)
+        fi
+        MATRIX=$(enact ci matrix --pipeline .enact --workflow ci --github-output "$GITHUB_OUTPUT" --reach-hand-off "$RUNNER_TEMP/enact-reach" --selection-record .enact/state/selection.json --shard-manifest "$RUNNER_TEMP/enact-shard-manifest" --plan-artifact "$RUNNER_TEMP/enact-plan/enact-plan.json" --carried-passes-out .enact/state/carried_passes.json "${REC_REACH_ARGS[@]}" "${SMOKE_ARGS[@]}" "$@" --format json) || {
           status=$?
           if [ "$status" -ge 128 ]; then
             echo "::error::enact ci matrix terminated by signal/OOM (exit $status)" >&2

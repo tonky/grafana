@@ -1,19 +1,27 @@
 #!/usr/bin/env python3
 """Fail-closed Playwright E2E spec selector for Grafana (`.enact/components.cue`).
 
-Caps discretionary browser specs to 20 per pull_request while keeping mandatory
-specs (changed specs, test-tree helpers/fixtures/plugins and their readers in
-HEAD and base, and product files imported/reexported out of the test tree)
-uncapped.
+Emits structured JSON on stdout:
+    {"status": "selected", "required": [...], "optional": [...]}
+
+- `required`: mandatory specs (changed specs, test-tree helpers/fixtures/plugins
+  and their readers in HEAD and base, and product files imported/reexported out
+  of the test tree), or the full eligible suite on `force_full` / bypasses.
+- `optional`: all ranked discretionary specs (round-robin across matched
+  `e2eAreas` suites, then remaining eligible specs by `spec_order.json` when
+  product files lie outside `e2eAreas`). No capping happens here; `enact` caps
+  `optional` via `max_optional_targets` uniformly on CI PRs and local
+  `enact run --smoke`, and lifts it on `enact:full`, pushes, dispatches, and
+  normal local `enact run`.
 
 Fail-closed contract:
 - Any git, JSON, missing-base, or unreadable PR event error exits non-zero so
   `enact` runs the full suite.
-- Non-`pull_request` events select uncapped (no 20-spec cap).
-- `pull_request` with label `enact:full` selects the full eligible suite.
-- Unknown files inside `e2e-playwright/` force the full suite.
+- `pull_request` with label `enact:full` or `ENACT_E2E_FULL=1` places the full
+  eligible suite in `required` with `optional: []`.
+- Unknown files inside `e2e-playwright/` force the full suite (`required`).
 - Unresolved imports/reexports when walking out of the test tree force the full
-  suite.
+  suite (`required`).
 """
 
 from __future__ import annotations
@@ -512,11 +520,6 @@ def read_event_decision(
     environ = os.environ if env is None else env
     event_name = (environ.get("GITHUB_EVENT_NAME") or "").strip()
     env_full = (environ.get("ENACT_E2E_FULL") or "").strip() == "1"
-    env_local_cap = (environ.get("ENACT_E2E_LOCAL_CAP") or "").strip() == "1"
-    in_ci = bool(
-        (environ.get("CI") or "").strip()
-        or (environ.get("GITHUB_ACTIONS") or "").strip()
-    )
     if event_name != "pull_request":
         if env_full:
             return EventDecision(
@@ -527,16 +530,6 @@ def read_event_decision(
                 capped=False,
                 force_full=True,
                 label_decision="ENACT_E2E_FULL=1 -> full suite",
-            )
-        if not event_name and env_local_cap and not in_ci:
-            return EventDecision(
-                event_name="local",
-                action="local",
-                pr_number=None,
-                pr_head_sha=None,
-                capped=True,
-                force_full=False,
-                label_decision="ENACT_E2E_LOCAL_CAP=1 -> capped discretionary",
             )
         return EventDecision(
             event_name=event_name or "non-pr",
@@ -597,7 +590,7 @@ def read_event_decision(
             action=action,
             pr_number=pr_number,
             pr_head_sha=pr_head_sha,
-            capped=True,
+            capped=False,
             force_full=True,
             label_decision="ENACT_E2E_FULL=1 -> full suite",
         )
@@ -607,7 +600,7 @@ def read_event_decision(
             action=action,
             pr_number=pr_number,
             pr_head_sha=pr_head_sha,
-            capped=True,
+            capped=False,
             force_full=True,
             label_decision=f"label '{full_label}' present -> full suite",
         )
@@ -616,9 +609,9 @@ def read_event_decision(
         action=action,
         pr_number=pr_number,
         pr_head_sha=pr_head_sha,
-        capped=True,
+        capped=False,
         force_full=False,
-        label_decision=f"label '{full_label}' absent -> capped discretionary",
+        label_decision=f"label '{full_label}' absent -> engine-managed optional cap",
     )
 
 
@@ -1417,13 +1410,14 @@ def pick_discretionary(
     eligible_specs: set[str],
     must_run: set[str],
     *,
-    capped: bool,
-    cap: int = DEFAULT_CAP,
     pinned_skips: frozenset[str] = frozenset(),
 ) -> list[str]:
-    """Round-robin across matched `e2eAreas`; top up from `spec_order` only for shared code.
+    """Rank all discretionary specs without capping.
 
-    `pinned_skips` are excluded ONLY from discretionary queues and shared top-up.
+    Round-robins across matched `e2eAreas` suites (each sorted by `spec_order`),
+    then appends remaining eligible specs by `spec_order` when any changed
+    product file falls outside `e2eAreas`. `pinned_skips` are excluded ONLY from
+    discretionary ranking.
     """
     rank = {spec: idx for idx, spec in enumerate(spec_order)}
     default_rank = len(spec_order)
@@ -1442,12 +1436,6 @@ def pick_discretionary(
                     if suite not in matched_suites:
                         matched_suites.append(suite)
 
-    if not capped and unmatched_product:
-        return sorted(
-            discretionary_pool,
-            key=lambda s: (rank.get(s, default_rank), s),
-        )
-
     queues: list[list[str]] = []
     for suite in matched_suites:
         prefix = f"{TEST_ROOT}{suite}/"
@@ -1460,30 +1448,23 @@ def pick_discretionary(
         if suite_specs:
             queues.append(suite_specs)
 
-    if not capped:
-        out_set: set[str] = set()
-        for q in queues:
-            out_set.update(q)
-        return sorted(out_set, key=lambda s: (rank.get(s, default_rank), s))
-
     picked: list[str] = []
     seen: set[str] = set()
-    while len(picked) < cap and any(queues):
+    while any(queues):
         for q in queues:
             while q and q[0] in seen:
                 q.pop(0)
-            if q and len(picked) < cap:
+            if q:
                 item = q.pop(0)
                 picked.append(item)
                 seen.add(item)
 
-    if unmatched_product and len(picked) < cap:
-        for spec in spec_order:
-            if len(picked) >= cap:
-                break
-            if spec in discretionary_pool and spec not in seen:
-                picked.append(spec)
-                seen.add(spec)
+    if unmatched_product:
+        remaining = sorted(
+            discretionary_pool - seen,
+            key=lambda s: (rank.get(s, default_rank), s),
+        )
+        picked.extend(remaining)
     return picked
 
 
@@ -1493,6 +1474,9 @@ def _fmt_est_time(est_s: float, missing: int) -> str:
 
 
 def format_step_summary(result: SelectionResult) -> str:
+    payload = format_stdout_payload(result)
+    required = payload["required"]
+    optional = payload["optional"]
     lines = [
         "### Grafana E2E Browser Spec Selection",
         "",
@@ -1500,9 +1484,10 @@ def format_step_summary(result: SelectionResult) -> str:
         f"- **Base ref:** `{result.base_ref}`",
         f"- **Event:** `{result.event.event_name}` (action: `{result.event.action}`)",
         f"- **Label decision:** {result.event.label_decision}",
-        f"- **Selected:** {len(result.selected)} spec(s) "
-        f"({len(result.mandatory)} mandatory, {len(result.discretionary)} discretionary)",
-        f"- **Omitted:** {len(result.omitted)} spec(s)",
+        f"- **Required:** {len(required)} spec(s)",
+        f"- **Optional (ranked):** {len(optional)} spec(s) "
+        "(capped by engine `max_optional_targets` on PRs / `--smoke`)",
+        f"- **Outside matched areas (unselected):** {len(result.omitted)} spec(s)",
     ]
     if result.skipped_by_grafana:
         lines.append(
@@ -1513,14 +1498,16 @@ def format_step_summary(result: SelectionResult) -> str:
     if result.notes:
         lines.append("- **Notes:** " + "; ".join(result.notes))
     lines.append("")
-    if result.mandatory:
-        lines.append(f"<details><summary>Mandatory specs ({len(result.mandatory)})</summary>\n")
-        for s in result.mandatory:
+    if required:
+        lines.append(f"<details><summary>Required specs ({len(required)})</summary>\n")
+        for s in required:
             lines.append(f"- `{s}`")
         lines.append("\n</details>\n")
-    if result.discretionary:
-        lines.append(f"<details><summary>Discretionary specs ({len(result.discretionary)})</summary>\n")
-        for s in result.discretionary:
+    if optional:
+        lines.append(
+            f"<details><summary>Optional specs, ranked ({len(optional)})</summary>\n"
+        )
+        for s in optional:
             lines.append(f"- `{s}`")
         lines.append("\n</details>\n")
     if result.skipped_by_grafana:
@@ -1591,6 +1578,7 @@ def format_roster_json(
     environ = os.environ if env is None else env
     run_id = (environ.get("GITHUB_RUN_ID") or "").strip() or None
     run_attempt = (environ.get("GITHUB_RUN_ATTEMPT") or "").strip() or None
+    payload = format_stdout_payload(result)
     out = {
         "event_name": result.event.event_name,
         "event_action": result.event.action,
@@ -1601,8 +1589,12 @@ def format_roster_json(
         "run_id": run_id,
         "run_attempt": run_attempt,
         "label_full": result.event.force_full,
-        "capped": result.event.capped and not result.event.force_full and not result.bypass_reasons,
+        "engine_managed_optional_cap": bool(
+            not result.event.force_full and not result.bypass_reasons
+        ),
         "bypass_reason": "; ".join(result.bypass_reasons) if result.bypass_reasons else None,
+        "required": payload["required"],
+        "optional": payload["optional"],
         "mandatory": sorted(result.mandatory),
         "discretionary": sorted(result.discretionary),
         "selected": sorted(result.selected),
@@ -1650,14 +1642,7 @@ def write_roster_json(
 
 
 def format_stderr_summary(result: SelectionResult) -> str:
-    is_capped = (
-        result.event.capped
-        and not result.event.force_full
-        and not result.bypass_reasons
-    )
     omitted_part = f"omitted={len(result.omitted)}"
-    if is_capped and result.event.event_name == "local" and result.omitted:
-        omitted_part += " (set ENACT_E2E_FULL=1 for full suite)"
     skipped_part = (
         f" skipped_by_grafana={len(result.skipped_by_grafana)}"
         if result.skipped_by_grafana
@@ -1671,10 +1656,31 @@ def format_stderr_summary(result: SelectionResult) -> str:
             f" (+{len(sh.added)}/-{len(sh.displaced)})"
         )
     return (
-        f"[e2e-select] selected={len(result.selected)} "
-        f"(mandatory={len(result.mandatory)}, discretionary={len(result.discretionary)}) "
-        f"{omitted_part}{skipped_part} capped={is_capped}{shadow_part}\n"
+        f"[e2e-select] required={len(result.mandatory)} "
+        f"optional={len(result.discretionary)} "
+        f"{omitted_part}{skipped_part}{shadow_part}\n"
     )
+
+
+def format_stdout_payload(result: SelectionResult) -> dict:
+    """Build structured Board 367 selector output with disjoint, deduped lists."""
+    required: list[str] = []
+    seen_required: set[str] = set()
+    for spec in result.mandatory:
+        if spec not in seen_required:
+            required.append(spec)
+            seen_required.add(spec)
+    optional: list[str] = []
+    seen_optional: set[str] = set()
+    for spec in result.discretionary:
+        if spec not in seen_required and spec not in seen_optional:
+            optional.append(spec)
+            seen_optional.add(spec)
+    return {
+        "status": "selected",
+        "required": required,
+        "optional": optional,
+    }
 
 
 def write_step_summary(result: SelectionResult, env: dict[str, str] | None = None) -> None:
@@ -1768,20 +1774,6 @@ def select_specs(
             notes=classification.notes,
         )
 
-    if not event.capped and has_unmatched_product_file(changed_files, areas):
-        selected = sorted(eligible_specs)
-        return SelectionResult(
-            event=event,
-            head_sha=head_sha,
-            base_ref=base_sha,
-            mandatory=selected,
-            discretionary=[],
-            selected=selected,
-            omitted=[],
-            bypass_reasons=["shared-code-outside-areas (non-pull_request)"],
-            notes=classification.notes,
-        )
-
     active_skips = resolve_active_pinned_skips(
         repo_root, head_sha, head_test_tree, effective_pinned
     )
@@ -1792,8 +1784,6 @@ def select_specs(
         spec_order,
         eligible_specs,
         set(mandatory),
-        capped=event.capped,
-        cap=cap,
         pinned_skips=active_skips,
     )
     selected_set = set(mandatory) | set(discretionary)
@@ -1802,13 +1792,13 @@ def select_specs(
     omitted = sorted(eligible_specs - selected_set - set(skipped_by_grafana))
 
     shadow: ShadowComparison | None = None
-    if trace_map is not None and event.capped:
+    if trace_map is not None and event.event_name == "pull_request":
         try:
             shadow = compute_rule_b_shadow(
                 changed_files,
                 mandatory,
-                discretionary,
-                omitted,
+                discretionary[:cap],
+                discretionary[cap:] + omitted,
                 eligible_specs,
                 trace_map,
                 cap=cap,
@@ -1855,7 +1845,12 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--areas-json", default="", help="JSON array of {match, suites}")
     parser.add_argument("--spec-order", default="", help="Path to spec_order.json")
     parser.add_argument("--trace-map", default="", help="Path to trace_map.json (shadow)")
-    parser.add_argument("--cap", type=int, default=DEFAULT_CAP, help="Discretionary spec cap")
+    parser.add_argument(
+        "--cap",
+        type=int,
+        default=DEFAULT_CAP,
+        help="Shadow-only cap for Rule B comparison (engine caps optional via max_optional_targets)",
+    )
     parser.add_argument("changed_files", nargs="*", help="Changed paths ({changed_files})")
     args = parser.parse_args(argv)
 
@@ -1902,7 +1897,7 @@ def main(argv: list[str] | None = None) -> int:
     write_step_summary(result)
     write_roster_json(result, repo_root)
     sys.stderr.write(format_stderr_summary(result))
-    sys.stdout.write(json.dumps({"status": "selected", "targets": result.selected}) + "\n")
+    sys.stdout.write(json.dumps(format_stdout_payload(result)) + "\n")
     return 0
 
 
