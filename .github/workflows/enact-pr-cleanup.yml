@@ -114,11 +114,11 @@ jobs:
       run: |
         set -euo pipefail
         case "$(uname -m)" in
-          aarch64|arm64) P=linux-aarch64; S_enact="8400abf5349ee3996f51ecf2364d120afb7c6d1c0f9e0d84c4740332380405aa"; S_enve="1029babc67170a925fc6445e37a061239d97e66077becfbdd0a2424fab39ed71"; S_loader="a7914a8d73503d652491cf18a14e98fdc25a0d39c5d6fa8198ebb486ca2e453a" ;;
-          *) P=linux-x86_64; S_enact="aa4ed9940dcd8c57d2feefdb0d94ef584233dfb149aef49b10c8400034475182"; S_enve="5a938ee6d520488af9d428df1b17fb6f13d222f355272d76ba7ffb2fc70e44d4"; S_loader="d8b91824946f75dd30ff316dbcd242adeb934490b2efdd647759a6caacf5d789" ;;
+          aarch64|arm64) P=linux-aarch64; S_enact="a648981644c9a7d9b89e10aa634673b258ae215c02650c20c821c9521a2ad7ac"; S_enve="1029babc67170a925fc6445e37a061239d97e66077becfbdd0a2424fab39ed71"; S_loader="a7914a8d73503d652491cf18a14e98fdc25a0d39c5d6fa8198ebb486ca2e453a" ;;
+          *) P=linux-x86_64; S_enact="dd417cb43603bdd510022057922f559857e84d2f56b3369bbedc77dd7d7b0c13"; S_enve="5a938ee6d520488af9d428df1b17fb6f13d222f355272d76ba7ffb2fc70e44d4"; S_loader="d8b91824946f75dd30ff316dbcd242adeb934490b2efdd647759a6caacf5d789" ;;
         esac
         C_enact="7219bbf55f48"
-        tag="v0.1.0-dev.97"
+        tag="v0.1.0-dev.98"
         base="https://github.com/tonky/grafana/releases/download/$tag"
         dest="${ENACT_BINARIES_DIR:?}/$P"
         mkdir -p "$dest"

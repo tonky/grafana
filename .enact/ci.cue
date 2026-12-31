@@ -142,9 +142,8 @@ pipeline: schema.#Pipeline & {
 				// self-hosted keeps ax102 x64 (mac1/ibp8/l7 offline; avoids noisy ubuntu-24.04-arm VMs).
 				preset: "github-public", labels: ["ubuntu-26.04"], quota_group: "github-public"
 				tier: "on_demand", available: 20, cost_per_min: 0
-				// Initial values carried over from PostHog (Grafana's own hosted prep measured 58-87 s);
-				// recalibrate from the first dev.72 Grafana runs.
-				setup_overhead_sec: 61
+				// 34 s total with 30 s preset boot + 2 s base warm setup (Board 346).
+				setup_overhead_sec: 2
 				throughput:         1.0
 				timeout_minutes:    90
 			}
@@ -216,8 +215,8 @@ pipeline: schema.#Pipeline & {
 				tier:               "dedicated"
 				available:          1
 				cost_per_min:       0.008
-				// 70 s with the 2 s warm start, the median of its test jobs.
-				setup_overhead_sec: 68
+				// 26 s total with 2 s base warm setup (Board 346).
+				setup_overhead_sec: 24
 				// Measured 1.28 over 1,611 test files; 1.35 to 1.45 plan a large PR best.
 				throughput:         1.4
 				timeout_minutes:    90
