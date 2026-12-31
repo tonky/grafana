@@ -107,7 +107,8 @@ let databaseDeps = {
 let jestTest = {
 	_up: string
 	out: {
-		pr_pass_reuse: true
+		pr_pass_reuse:            true
+		literal_skips_everywhere: true
 		tasks: [{command: "\(_up)helpers/jest.sh \(_up). {shard_index} {shard_total} . -- {relative_targets}", timeout: "30m"}]
 	}
 }
@@ -760,7 +761,7 @@ pipeline: {
 					(circularDepsVerify & {_include: ["packages/grafana-test-utils/**/*.{ts,tsx}"]}).out,
 				]
 			}).out & {parallel_safe: true}
-			jobs: test: {pr_pass_reuse: true, tasks: [{command: "../../helpers/jest.sh . {shard_index} {shard_total} . -- {relative_targets}", timeout: "20m"}]}
+			jobs: test: {pr_pass_reuse: true, literal_skips_everywhere: true, tasks: [{command: "../../helpers/jest.sh . {shard_index} {shard_total} . -- {relative_targets}", timeout: "20m"}]}
 			recorder:     "own_linux"
 			recorded_by:  ["enact-node"]
 			target_scope: (jestScope & {_root: "packages/grafana-test-utils"}).out
@@ -800,7 +801,7 @@ pipeline: {
 				resources:        p.resources
 				record_resources: p.resources
 				workspace_scope: include: list.Concat([eslintLintIncludes, ["packages/grafana-test-utils"]])
-				jobs: test: {pr_pass_reuse: true, tasks: [{command: "../../../../../helpers/jest.sh . {shard_index} {shard_total} . -- {relative_targets}", timeout: "20m"}]}
+				jobs: test: {pr_pass_reuse: true, literal_skips_everywhere: true, tasks: [{command: "../../../../../helpers/jest.sh . {shard_index} {shard_total} . -- {relative_targets}", timeout: "20m"}]}
 				recorder:     "own_linux"
 				recorded_by:  ["enact-node"]
 				target_scope: (jestScope & {_root: "public/app/plugins/datasource/\(p.dir)"}).out
@@ -858,7 +859,7 @@ pipeline: {
 				}
 				tasks: [{command: "helpers/e2e-build-frontend.sh", timeout: "30m"}]
 			}
-			jobs: test:       {pr_pass_reuse: true, tasks: [{command: "ENACT_JEST_MAX_TRACE=1 helpers/jest.sh . {shard_index} {shard_total} \(frontendTests) -- @{targets_file}", timeout: "45m"}]}
+			jobs: test:       {pr_pass_reuse: true, literal_skips_everywhere: true, tasks: [{command: "ENACT_JEST_MAX_TRACE=1 helpers/jest.sh . {shard_index} {shard_total} \(frontendTests) -- @{targets_file}", timeout: "45m"}]}
 			recorder:         "own_linux"
 			recorded_by:      ["enact-node"]
 			// 4c/5120M (c4m6g) on recording shards matches resources ({cpus: 4, memory_mb: 5120}) so
