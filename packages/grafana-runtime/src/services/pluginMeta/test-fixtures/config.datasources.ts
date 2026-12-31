@@ -1,6 +1,12 @@
 /* eslint-disable @grafana/no-restricted-img-srcs */
 /* eslint-disable @typescript-eslint/consistent-type-assertions */
-import { type DataSourcePluginMeta, PluginLoadingStrategy, PluginSignatureStatus, PluginType } from '@grafana/data';
+import {
+  type AngularMeta,
+  type DataSourcePluginMeta,
+  PluginLoadingStrategy,
+  PluginSignatureStatus,
+  PluginType,
+} from '@grafana/data';
 
 import type { DatasourcePluginMetas } from '../types';
 
@@ -27,6 +33,7 @@ export const prometheusMeta: DataSourcePluginMeta = structuredClone({
   baseUrl: 'public/app/plugins/datasource/prometheus',
   signature: PluginSignatureStatus.internal,
   module: 'public/app/plugins/datasource/prometheus/module.js',
+  angular: { detected: false } as AngularMeta,
   loadingStrategy: PluginLoadingStrategy.script,
   type: PluginType.datasource,
   metrics: true,
@@ -58,6 +65,7 @@ const lokiMeta: DataSourcePluginMeta = structuredClone({
   baseUrl: 'public/app/plugins/datasource/loki',
   signature: PluginSignatureStatus.internal,
   module: 'public/app/plugins/datasource/loki/module.js',
+  angular: { detected: false } as AngularMeta,
   loadingStrategy: PluginLoadingStrategy.script,
   type: PluginType.datasource,
   logs: true,

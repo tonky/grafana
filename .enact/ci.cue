@@ -8,7 +8,7 @@ import (
 let J = pipeline.#jobs
 
 _stages: [
-	{name: "preflight", select: [J.lint, J.codegen], fail_fast: true, services: "disabled"},
+	{name: "preflight", select: [J.lint, J.codegen], fail_fast: true, services: "disabled", max_cpus: 4},
 	{name: "tests", matrix: true, select: [J.typecheck, J.test], fail_fast: false, services: "on_demand"},
 ]
 

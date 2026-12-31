@@ -30,7 +30,7 @@ jobs:
       ENACT_BIN_TAG: v0.1.0-dev.105
       ENACT_BIN_SHA256: d0bc7f31305cd9a8a0827f626357ed67dfaeae55bef7c22b8608b14661a427ed
       ENVE_BIN_SHA256: 5a938ee6d520488af9d428df1b17fb6f13d222f355272d76ba7ffb2fc70e44d4
-      ENACT_WORKFLOW_SHA256: sha256:6faf6c18f1c0c31713a16508491801260dfada2a2c8ebcce2e649cbecf704324
+      ENACT_WORKFLOW_SHA256: sha256:73dc15d3b89770ba6963210bfd30fec796e91b3b02a60308998ea1500282e369
       TARGET_SHA: ${{ inputs.merge_sha || github.sha }}
     steps:
       - name: Fetch and verify enact binary
