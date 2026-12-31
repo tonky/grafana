@@ -469,6 +469,10 @@ package schema
 	bypass_basenames?:       [...string & !=""]
 	bypass_owner_threshold?: int & >0
 	full_run_label?:         string & !=""
+	// Path or glob patterns whose matching test targets are kept when their suite is
+	// smoke-capped (per chosen suite only: suites dropped by `max_total_suites` still
+	// omit all their targets, including protected ones, as `SuiteCap`).
+	protected_targets?:      [...string & !=""]
 	// The Python test suites a smoke run may cap (`<component>` or `<component>:test`).
 	// Nothing infers them from a suite's command: an unlisted suite is never capped, and
 	// an entry naming no component's `test` job is refused.
