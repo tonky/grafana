@@ -44,6 +44,7 @@ if [[ -n "${ENACT_HOST_CACHE:-}" && -d "${ENACT_HOST_CACHE}" && -w "${ENACT_HOST
     fi
 fi
 
+echo "tsc compiler: $(pnpm exec tsc --version 2>&1 | tr '\n' ' ') (bin=$(readlink "${GRAFANA_ROOT}/node_modules/.bin/tsc" 2>/dev/null || echo n/a))" >&2
 pnpm exec tsc --noEmit --incremental --tsBuildInfoFile "${local_file}"
 
 if [[ -n "${host_file}" && -f "${local_file}" ]]; then

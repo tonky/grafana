@@ -858,7 +858,7 @@ pipeline: {
 				}
 				tasks: [{command: "helpers/e2e-build-frontend.sh", timeout: "30m"}]
 			}
-			jobs: test:       {pr_pass_reuse: true, tasks: [{command: "helpers/jest.sh . {shard_index} {shard_total} \(frontendTests) -- @{targets_file}", timeout: "45m"}]}
+			jobs: test:       {pr_pass_reuse: true, tasks: [{command: "ENACT_JEST_MAX_TRACE=1 helpers/jest.sh . {shard_index} {shard_total} \(frontendTests) -- @{targets_file}", timeout: "45m"}]}
 			recorder:         "own_linux"
 			recorded_by:      ["enact-node"]
 			// 4c/5120M (c4m6g) on recording shards matches resources ({cpus: 4, memory_mb: 5120}) so
