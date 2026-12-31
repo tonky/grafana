@@ -211,8 +211,9 @@ package schema
 	paths: [string, ...string]
 	key: [string, ...string]
 	exclude?: [...string]
-	arch_independent?: bool
-	consumer_scope?:   #ConsumerOutputScope
+	arch_independent?:   bool
+	consumer_scope?:     #ConsumerOutputScope
+	local_smoke_unread?: bool
 }
 
 // Trigger configuration for pipeline activation.
@@ -473,10 +474,12 @@ package schema
 	// smoke-capped (per chosen suite only: suites dropped by `max_total_suites` still
 	// omit all their targets, including protected ones, as `SuiteCap`).
 	protected_targets?:      [...string & !=""]
-	// The Python test suites a smoke run may cap (`<component>` or `<component>:test`).
-	// Nothing infers them from a suite's command: an unlisted suite is never capped, and
-	// an entry naming no component's `test` job is refused.
-	python_suites: [string & !="", ...string & !=""]
+	// The test suites a smoke run may cap (`<component>` or `<component>:test`).
+	// Set `suites` or the deprecated 1-release alias `python_suites`, never both.
+	// Nothing infers eligibility from a suite's command: an unlisted suite is never
+	// capped, and an entry naming no component's `test` job is refused.
+	suites?:        [string & !="", ...string & !=""]
+	python_suites?: [string & !="", ...string & !=""]
 }
 
 // An opt-in remote cache: enve closures (pulled on a miss, pushed on save events), task
@@ -817,6 +820,10 @@ package schema
 	shard_order?: #ShardOrder
 	// Parent test targets whose recorded subtests may be split across adjacent shards.
 	split_targets?: [...string]
+	// Maximum ranked `optional` targets kept from structured `{required, optional}` selector
+	// rules on capped runs (CI `pull_request` without `--full-run` / `enact:full`, and local
+	// `enact run --smoke`). `0` keeps only mandatory (`required` + reach) targets.
+	max_optional_targets?: int & >=0
 }
 
 #TestHandoff: {
