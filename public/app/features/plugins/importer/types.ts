@@ -42,6 +42,7 @@ export interface PluginImportInfo {
   loadingStrategy: PluginLoadingStrategy;
   pluginName: string;
   version?: string;
+  hasUpdate?: boolean;
   moduleHash?: string;
   translations?: Record<string, string>;
 }
