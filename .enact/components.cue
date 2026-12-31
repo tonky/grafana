@@ -948,6 +948,7 @@ pipeline: {
 			}
 			target_scope: {
 				fallback: "all", tests: ["e2e-playwright/**/*.spec.ts"]
+				max_optional_targets: 20
 				not_run: [{
 					tests:  [
 						"e2e-playwright/dashboards-search-suite/dashboards-search.spec.ts",

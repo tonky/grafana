@@ -1,14 +1,16 @@
 #!/usr/bin/env python3
-"""Unit tests for Board 302 pinned skip list and Step 4 Rule B shadow mode."""
+"""Unit tests for Grafana E2E selector (Board 367 structured {required, optional}, pinned skip list, Rule B shadow)."""
 
 from __future__ import annotations
 
 import hashlib
+import io
 import json
 import subprocess
 import sys
 import tempfile
 import unittest
+from contextlib import redirect_stderr, redirect_stdout
 from pathlib import Path
 
 HERE = Path(__file__).resolve().parent
@@ -115,7 +117,7 @@ class PinnedSkipListTests(unittest.TestCase):
         base_sha, _ = _init_mini_repo(repo, files)
         return repo, base_sha, pinned_hashes, spec_order
 
-    def test_various_only_fills_20_runnable_and_reports_skipped_by_grafana(self) -> None:
+    def test_various_returns_all_22_runnable_uncapped_and_reports_skipped_by_grafana(self) -> None:
         with tempfile.TemporaryDirectory() as td:
             tmp = Path(td)
             repo, base_sha, pinned_hashes, spec_order = self._build_various_repo(tmp)
@@ -141,7 +143,13 @@ class PinnedSkipListTests(unittest.TestCase):
                 env=_pr_env(tmp),
                 product_consumer_fn=_noop_product_consumers,
             )
-            self.assertEqual(len(result.discretionary), 20)
+            # No capping inside select_e2e_specs.py: all 22 runnable specs are emitted in order.
+            expected_runnable = [
+                f"e2e-playwright/various-suite/runnable-{i:02d}.spec.ts" for i in range(22)
+            ]
+            self.assertEqual(result.mandatory, [])
+            self.assertEqual(result.discretionary, expected_runnable)
+            self.assertEqual(len(result.discretionary), 22)
             self.assertNotIn(PINNED_APP, result.selected)
             self.assertNotIn(PINNED_DS, result.selected)
             self.assertNotIn(PINNED_VIEW, result.selected)
@@ -152,6 +160,10 @@ class PinnedSkipListTests(unittest.TestCase):
             )
             for sp in (PINNED_APP, PINNED_DS, PINNED_VIEW):
                 self.assertNotIn(sp, result.omitted)
+            payload = sel.format_stdout_payload(result)
+            self.assertEqual(payload["status"], "selected")
+            self.assertEqual(payload["required"], [])
+            self.assertEqual(payload["optional"], expected_runnable)
             summary = sel.format_step_summary(result)
             self.assertIn("Skipped by Grafana", summary)
             self.assertIn("skipped by Grafana", summary)
@@ -247,8 +259,12 @@ class PinnedSkipListTests(unittest.TestCase):
             self.assertIn(PINNED_APP, result.selected)
             self.assertIn(PINNED_DS, result.selected)
             self.assertIn(PINNED_VIEW, result.selected)
+            self.assertEqual(result.discretionary, [])
             self.assertEqual(result.skipped_by_grafana, [])
             self.assertEqual(result.omitted, [])
+            payload = sel.format_stdout_payload(result)
+            self.assertEqual(payload["optional"], [])
+            self.assertEqual(payload["required"], result.selected)
 
 
 class RuleBShadowTests(unittest.TestCase):
@@ -481,6 +497,372 @@ class RuleBShadowTests(unittest.TestCase):
                 p = Path(td) / f"{name}.json"
                 p.write_text(payload, encoding="utf-8")
                 self.assertIsNone(sel.load_trace_map(p), f"{name} must return None, not raise")
+
+
+class StructuredOptionalContractTests(unittest.TestCase):
+    def _build_multi_suite_repo(self, tmp: Path) -> tuple[Path, str, list[str]]:
+        repo = tmp / "repo"
+        repo.mkdir()
+        files: dict[str, str] = {
+            "public/app/features/alpha/a.ts": "export const a = 1;\n",
+            "public/app/features/beta/b.ts": "export const b = 1;\n",
+            "public/app/core/shared.ts": "export const s = 1;\n",
+        }
+        spec_order: list[str] = []
+        for i in range(15):
+            sa = f"e2e-playwright/alpha-suite/a-{i:02d}.spec.ts"
+            sb = f"e2e-playwright/beta-suite/b-{i:02d}.spec.ts"
+            files[sa] = f"test('a{i}', () => {{}});\n"
+            files[sb] = f"test('b{i}', () => {{}});\n"
+            spec_order.append(sa)
+            spec_order.append(sb)
+        for i in range(4):
+            sc = f"e2e-playwright/gamma-suite/g-{i:02d}.spec.ts"
+            files[sc] = f"test('g{i}', () => {{}});\n"
+            if i < 2:
+                spec_order.append(sc)
+        base_sha, _ = _init_mini_repo(repo, files)
+        return repo, base_sha, spec_order
+
+    def _areas(self) -> list[dict]:
+        return [
+            {"match": ["public/app/features/alpha/**"], "suites": ["alpha-suite"]},
+            {"match": ["public/app/features/beta/**"], "suites": ["beta-suite"]},
+        ]
+
+    def test_round_robin_ranking_and_unmatched_top_up_uncapped(self) -> None:
+        with tempfile.TemporaryDirectory() as td:
+            tmp = Path(td)
+            repo, base_sha, spec_order = self._build_multi_suite_repo(tmp)
+            head_sha = _commit_changes(
+                repo,
+                {
+                    "public/app/features/alpha/a.ts": "export const a = 2;\n",
+                    "public/app/features/beta/b.ts": "export const b = 2;\n",
+                    "public/app/core/shared.ts": "export const s = 2;\n",
+                },
+            )
+            result_pr = sel.select_specs(
+                repo,
+                [],
+                base_ref=base_sha,
+                head_ref=head_sha,
+                areas=self._areas(),
+                spec_order=spec_order,
+                cap=20,
+                pinned_skips={},
+                env=_pr_env(tmp),
+                product_consumer_fn=_noop_product_consumers,
+            )
+            result_local = sel.select_specs(
+                repo,
+                [],
+                base_ref=base_sha,
+                head_ref=head_sha,
+                areas=self._areas(),
+                spec_order=spec_order,
+                cap=20,
+                pinned_skips={},
+                env={},
+                product_consumer_fn=_noop_product_consumers,
+            )
+            expected_rr = []
+            for i in range(15):
+                expected_rr.append(f"e2e-playwright/alpha-suite/a-{i:02d}.spec.ts")
+                expected_rr.append(f"e2e-playwright/beta-suite/b-{i:02d}.spec.ts")
+            expected_tail = [
+                "e2e-playwright/gamma-suite/g-00.spec.ts",
+                "e2e-playwright/gamma-suite/g-01.spec.ts",
+                "e2e-playwright/gamma-suite/g-02.spec.ts",
+                "e2e-playwright/gamma-suite/g-03.spec.ts",
+            ]
+            expected_optional = expected_rr + expected_tail
+            self.assertEqual(result_pr.mandatory, [])
+            self.assertEqual(result_pr.discretionary, expected_optional)
+            self.assertEqual(result_local.mandatory, [])
+            self.assertEqual(result_local.discretionary, expected_optional)
+            self.assertEqual(result_pr.omitted, [])
+            self.assertEqual(result_local.omitted, [])
+            self.assertFalse(result_pr.event.capped)
+            self.assertFalse(result_local.event.capped)
+
+    def test_enact_e2e_local_cap_removed_and_ignored(self) -> None:
+        with tempfile.TemporaryDirectory() as td:
+            tmp = Path(td)
+            repo, base_sha, spec_order = self._build_multi_suite_repo(tmp)
+            head_sha = _commit_changes(
+                repo,
+                {"public/app/features/alpha/a.ts": "export const a = 2;\n"},
+            )
+            decision = sel.read_event_decision(env={"ENACT_E2E_LOCAL_CAP": "1"})
+            self.assertFalse(decision.capped)
+            self.assertFalse(decision.force_full)
+            self.assertEqual(decision.event_name, "non-pr")
+            self.assertNotIn("ENACT_E2E_LOCAL_CAP", decision.label_decision)
+
+            res_with_env = sel.select_specs(
+                repo,
+                [],
+                base_ref=base_sha,
+                head_ref=head_sha,
+                areas=self._areas(),
+                spec_order=spec_order,
+                cap=5,
+                pinned_skips={},
+                env={"ENACT_E2E_LOCAL_CAP": "1"},
+                product_consumer_fn=_noop_product_consumers,
+            )
+            self.assertEqual(len(res_with_env.discretionary), 15)
+            stderr = sel.format_stderr_summary(res_with_env)
+            self.assertIn("required=0 optional=15", stderr)
+            self.assertNotIn("ENACT_E2E_FULL=1", stderr)
+            self.assertNotIn("capped=", stderr)
+
+    def test_no_overlap_and_deduplication_between_required_and_optional(self) -> None:
+        with tempfile.TemporaryDirectory() as td:
+            tmp = Path(td)
+            repo, base_sha, spec_order = self._build_multi_suite_repo(tmp)
+            direct_spec = "e2e-playwright/alpha-suite/a-00.spec.ts"
+            head_sha = _commit_changes(
+                repo,
+                {
+                    "public/app/features/alpha/a.ts": "export const a = 2;\n",
+                    direct_spec: "test('a0 edited', () => {});\n",
+                },
+            )
+            result = sel.select_specs(
+                repo,
+                [],
+                base_ref=base_sha,
+                head_ref=head_sha,
+                areas=self._areas(),
+                spec_order=spec_order,
+                cap=20,
+                pinned_skips={},
+                env=_pr_env(tmp),
+                product_consumer_fn=_noop_product_consumers,
+            )
+            payload = sel.format_stdout_payload(result)
+            self.assertEqual(payload["status"], "selected")
+            self.assertEqual(payload["required"], [direct_spec])
+            self.assertNotIn(direct_spec, payload["optional"])
+            self.assertEqual(len(payload["optional"]), 14)
+
+        # Also verify format_stdout_payload deduplicates and removes overlap defensively.
+        synthetic = sel.SelectionResult(
+            event=sel.EventDecision("local", "local", None, None, False, False, "n/a"),
+            head_sha="abc",
+            base_ref="base",
+            mandatory=["s1", "s2", "s1"],
+            discretionary=["s2", "s3", "s4", "s3", "s1"],
+            selected=["s1", "s2", "s3", "s4"],
+            omitted=[],
+            bypass_reasons=[],
+            notes=[],
+        )
+        self.assertEqual(
+            sel.format_stdout_payload(synthetic),
+            {"status": "selected", "required": ["s1", "s2"], "optional": ["s3", "s4"]},
+        )
+
+    def test_main_emits_structured_json_and_accepts_cap_flag(self) -> None:
+        with tempfile.TemporaryDirectory() as td:
+            tmp = Path(td)
+            repo, base_sha, spec_order = self._build_multi_suite_repo(tmp)
+            order_path = tmp / "spec_order.json"
+            order_path.write_text(json.dumps(spec_order), encoding="utf-8")
+            head_sha = _commit_changes(
+                repo,
+                {
+                    "public/app/features/alpha/a.ts": "export const a = 2;\n",
+                    "public/app/features/beta/b.ts": "export const b = 2;\n",
+                },
+            )
+            out = io.StringIO()
+            err = io.StringIO()
+            with redirect_stdout(out), redirect_stderr(err):
+                rc = sel.main(
+                    [
+                        f"--repo-root={repo}",
+                        f"--base={base_sha}",
+                        f"--head={head_sha}",
+                        f"--spec-order={order_path}",
+                        f"--trace-map={tmp / 'absent-trace.json'}",
+                        "--cap=3",
+                        "--areas-json=" + json.dumps(self._areas()),
+                        "--",
+                        "public/app/features/alpha/a.ts",
+                        "public/app/features/beta/b.ts",
+                    ]
+                )
+            self.assertEqual(rc, 0)
+            payload = json.loads(out.getvalue())
+            self.assertEqual(set(payload.keys()), {"status", "required", "optional"})
+            self.assertEqual(payload["status"], "selected")
+            self.assertEqual(payload["required"], [])
+            # --cap=3 must NOT truncate optional; all 30 specs from alpha+beta appear.
+            self.assertEqual(len(payload["optional"]), 30)
+            self.assertEqual(
+                payload["optional"][:4],
+                [
+                    "e2e-playwright/alpha-suite/a-00.spec.ts",
+                    "e2e-playwright/beta-suite/b-00.spec.ts",
+                    "e2e-playwright/alpha-suite/a-01.spec.ts",
+                    "e2e-playwright/beta-suite/b-01.spec.ts",
+                ],
+            )
+            roster = json.loads(
+                (repo / sel.DEFAULT_ROSTER_REL).read_text(encoding="utf-8")
+            )
+            self.assertNotIn("capped", roster)
+            self.assertTrue(roster["engine_managed_optional_cap"])
+            self.assertEqual(roster["required"], payload["required"])
+            self.assertEqual(roster["optional"], payload["optional"])
+
+    def test_step_summary_and_roster_match_ranked_stdout_payload(self) -> None:
+        synthetic = sel.SelectionResult(
+            event=sel.EventDecision("pull_request", "synchronize", 7, "abc", False, False, "absent"),
+            head_sha="abc",
+            base_ref="base",
+            mandatory=["req-b.spec.ts", "req-a.spec.ts", "req-b.spec.ts"],
+            discretionary=["opt-z.spec.ts", "req-a.spec.ts", "opt-a.spec.ts", "opt-z.spec.ts"],
+            selected=["opt-a.spec.ts", "opt-z.spec.ts", "req-a.spec.ts", "req-b.spec.ts"],
+            omitted=["other-1.spec.ts", "other-2.spec.ts"],
+            bypass_reasons=[],
+            notes=[],
+        )
+        summary = sel.format_step_summary(synthetic)
+        self.assertIn("- **Required:** 2 spec(s)", summary)
+        self.assertIn(
+            "- **Optional (ranked):** 2 spec(s) (capped by engine `max_optional_targets` on PRs / `--smoke`)",
+            summary,
+        )
+        self.assertIn("- **Outside matched areas (unselected):** 2 spec(s)", summary)
+        self.assertNotIn("**Selected:**", summary)
+        self.assertNotIn("**Omitted:**", summary)
+        self.assertIn("<details><summary>Required specs (2)</summary>", summary)
+        self.assertIn("<details><summary>Optional specs, ranked (2)</summary>", summary)
+        # Preserve exact ranked order in the optional section (opt-z before opt-a).
+        opt_section = summary.split("Optional specs, ranked (2)", 1)[1].split("</details>", 1)[0]
+        self.assertLess(opt_section.index("opt-z.spec.ts"), opt_section.index("opt-a.spec.ts"))
+        self.assertNotIn("req-a.spec.ts", opt_section)
+
+        roster = sel.format_roster_json(synthetic, env={})
+        self.assertNotIn("capped", roster)
+        self.assertTrue(roster["engine_managed_optional_cap"])
+        self.assertEqual(roster["required"], ["req-b.spec.ts", "req-a.spec.ts"])
+        self.assertEqual(roster["optional"], ["opt-z.spec.ts", "opt-a.spec.ts"])
+
+    def test_force_full_and_bypasses_put_all_specs_in_required(self) -> None:
+        with tempfile.TemporaryDirectory() as td:
+            tmp = Path(td)
+            repo, base_sha, spec_order = self._build_multi_suite_repo(tmp)
+            _commit_changes(repo, {"playwright.config.ts": "export default {};\n"})
+            bypass_head = _git(repo, "rev-parse", "HEAD")
+
+            # Bypass case (playwright.config.ts).
+            bypass_res = sel.select_specs(
+                repo,
+                [],
+                base_ref=base_sha,
+                head_ref=bypass_head,
+                areas=self._areas(),
+                spec_order=spec_order,
+                pinned_skips={},
+                env=_pr_env(tmp),
+                product_consumer_fn=_noop_product_consumers,
+            )
+            bypass_payload = sel.format_stdout_payload(bypass_res)
+            self.assertEqual(len(bypass_payload["required"]), 34)
+            self.assertEqual(bypass_payload["optional"], [])
+            bypass_roster = sel.format_roster_json(bypass_res, env={})
+            self.assertFalse(bypass_roster["engine_managed_optional_cap"])
+
+            # ENACT_E2E_FULL=1 case (both local and PR).
+            normal_head = _commit_changes(
+                repo,
+                {"public/app/features/alpha/a.ts": "export const a = 2;\n"},
+            )
+            for label, env in (
+                ("local", {"ENACT_E2E_FULL": "1"}),
+                ("pr", _pr_env(tmp) | {"ENACT_E2E_FULL": "1"}),
+            ):
+                with self.subTest(case=label):
+                    res = sel.select_specs(
+                        repo,
+                        [],
+                        base_ref=bypass_head,
+                        head_ref=normal_head,
+                        areas=self._areas(),
+                        spec_order=spec_order,
+                        pinned_skips={},
+                        env=env,
+                        product_consumer_fn=_noop_product_consumers,
+                    )
+                    payload = sel.format_stdout_payload(res)
+                    self.assertEqual(len(payload["required"]), 34)
+                    self.assertEqual(payload["optional"], [])
+                    full_roster = sel.format_roster_json(res, env=env)
+                    self.assertFalse(full_roster["engine_managed_optional_cap"])
+
+    def test_shadow_runs_on_pr_against_top_cap_prefix_without_truncating_optional(self) -> None:
+        with tempfile.TemporaryDirectory() as td:
+            tmp = Path(td)
+            repo, base_sha, spec_order = self._build_multi_suite_repo(tmp)
+            head_sha = _commit_changes(
+                repo,
+                {"public/app/features/alpha/a.ts": "export const a = 2;\n"},
+            )
+            a0 = "e2e-playwright/alpha-suite/a-00.spec.ts"
+            a14 = "e2e-playwright/alpha-suite/a-14.spec.ts"
+            tmap = sel.TraceMap(
+                frontend_build_key="k",
+                specs=(a0, a14),
+                complete_specs=frozenset({a0, a14}),
+                partial_specs=frozenset(),
+                none_specs=frozenset(),
+                file_to_loaders={"public/app/features/alpha/a.ts": frozenset({a14})},
+                no_loader_files=frozenset(),
+                durations_s={a0: 5.0, a14: 6.0},
+            )
+            res = sel.select_specs(
+                repo,
+                [],
+                base_ref=base_sha,
+                head_ref=head_sha,
+                areas=self._areas(),
+                spec_order=spec_order,
+                cap=5,
+                pinned_skips={},
+                trace_map=tmap,
+                env=_pr_env(tmp),
+                product_consumer_fn=_noop_product_consumers,
+            )
+            self.assertEqual(len(res.discretionary), 15)
+            self.assertIsNotNone(res.shadow)
+            assert res.shadow is not None
+            self.assertEqual(len(res.shadow.today_discretionary), 5)
+            self.assertEqual(res.shadow.added, [a14])
+
+    def test_main_fail_closed_exits_nonzero_with_no_stdout(self) -> None:
+        with tempfile.TemporaryDirectory() as td:
+            tmp = Path(td)
+            repo, _base_sha, spec_order = self._build_multi_suite_repo(tmp)
+            order_path = tmp / "spec_order.json"
+            order_path.write_text(json.dumps(spec_order), encoding="utf-8")
+            out = io.StringIO()
+            err = io.StringIO()
+            with redirect_stdout(out), redirect_stderr(err):
+                rc = sel.main(
+                    [
+                        f"--repo-root={repo}",
+                        f"--spec-order={order_path}",
+                        "--areas-json=[]",
+                    ]
+                )
+            self.assertEqual(rc, 1)
+            self.assertEqual(out.getvalue(), "")
+            self.assertIn("fail-closed -> full suite", err.getvalue())
 
 
 if __name__ == "__main__":
