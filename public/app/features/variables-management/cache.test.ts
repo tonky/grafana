@@ -25,7 +25,14 @@ describe('invalidateVariablesAfterFolderDelete', () => {
       reducer: {
         [dashboardAPIv2beta1.reducerPath]: dashboardAPIv2beta1.reducer,
       },
-      middleware: (getDefaultMiddleware) => getDefaultMiddleware().concat(dashboardAPIv2beta1.middleware),
+      // Keep mutation and serializability checks active, but raise their 32ms dev timing
+      // warning: on a loaded CI runner a dispatch can exceed 32ms and jest-fail-on-console
+      // fails the test on the warning (matching patch 0014).
+      middleware: (getDefaultMiddleware) =>
+        getDefaultMiddleware({
+          immutableCheck: { warnAfter: 256 },
+          serializableCheck: { warnAfter: 256 },
+        }).concat(dashboardAPIv2beta1.middleware),
     });
     setStore(store as unknown as Store);
 
